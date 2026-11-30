@@ -56,6 +56,53 @@ subscriptions:
           source: manual
           note: ''
       updated_at: '2026-11-30T03:14:14.178Z'
+    - tag: oracle-vlm
+      description: 多模态大语言模型甲骨文研究
+      enabled: true
+      paper_sources:
+        - arxiv
+        - biorxiv
+      keywords:
+        - keyword: oracle bone script
+          keyword_cn: 甲骨文
+          query: oracle bone script and ancient Chinese inscription analysis
+        - keyword: oracle bone inscriptions
+          keyword_cn: 甲骨卜辞
+          query: oracle bone inscription recognition and decipherment
+        - keyword: multimodal large language model
+          keyword_cn: 多模态大语言模型
+          query: multimodal large language models for ancient text understanding
+        - keyword: ancient Chinese characters
+          keyword_cn: 古汉字
+          query: recognition and interpretation of ancient Chinese characters
+        - keyword: character recognition
+          keyword_cn: 字符识别
+          query: character recognition for low-resource historical scripts
+        - keyword: inscription decipherment
+          keyword_cn: 铭文释读
+          query: automated decipherment of archaeological inscriptions
+      intent_queries:
+        - query: How can multimodal large language models support the decipherment of oracle bone inscriptions?
+          query_cn: 多模态大语言模型如何支持甲骨文释读？
+          enabled: true
+          source: manual
+          note: ''
+        - query: Vision language model methods for recognizing ancient Chinese characters in oracle bone script
+          query_cn: 用于识别甲骨文中古汉字的视觉语言模型方法
+          enabled: true
+          source: manual
+          note: ''
+        - query: Multimodal approaches for low resource historical character recognition and inscription analysis
+          query_cn: 面向低资源历史字符识别与铭文分析的多模态方法
+          enabled: true
+          source: manual
+          note: ''
+        - query: Digital humanities workflows that integrate multimodal models for ancient script research
+          query_cn: 整合多模态模型的古代文字研究数字人文工作流
+          enabled: true
+          source: manual
+          note: ''
+      updated_at: '2026-11-30T03:18:03.841Z'
 source_backends:
   arxiv:
     papers_table: arxiv_papers
