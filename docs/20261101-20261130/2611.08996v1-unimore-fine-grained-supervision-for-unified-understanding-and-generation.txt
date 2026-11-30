@@ -1,0 +1,1603 @@
+UniMore: Fine-Grained Supervision for
+Unified Understanding and Generation
+Haoyue Bai1, Yinyi Luo2, Yicheng He3,
+Qingsong Wen4, Sharon Li5, Jindong Wang1,∗
+1William & Mary
+2Carnegie Mellon University
+3University of Illinois Urbana-Champaign
+4Squirrel Ai Learning
+5University of Wisconsin–Madison
+∗Corresponding author: jdw@wm.edu
+Unified multimodal models combine image understanding and generation within one system, creating an
+opportunity to improve both capabilities through paired image–text supervision. We examine the outputs
+of a pretrained unified model in both directions and observe a loss of specificity: generated images
+can contain the requested objects with incorrect attributes, while captions identify a scene without
+expressing its distinguishing details. These failures call for supervision that specifies both the visual
+content to realize and the descriptive differences to distinguish. We propose UniMore, a post-training
+method that derives these complementary learning tasks from the fine-grained content of image–text
+pairs. The generation route predicts grounded crops from their corresponding phrases, matching the
+scope of the condition and visual target while using the native visual objective. The understanding route
+combines positive-caption fitting with ranking against captions that omit or alter details, conditioned on
+the full image. The two routes are optimized independently, and their learned updates are combined
+into a single unified model without changing its inference procedure. Experiments show gains across
+multiple understanding and generation benchmarks. The code is available at https://github.c
+om/AIFrontierLab/TorchUMM/tree/main/src/umm/post_training/UniMore.
+1
+Introduction
+Unified multimodal models combine image understanding and generation within a common sys-
+tem (Chameleon Team, 2024; Wang et al., 2026b; Zhou et al., 2024). Their shared architecture allows
+image–text pairs to support both visual understanding and image generation (Deng et al., 2025; Chen et al.,
+2025b; Xie et al., 2025c). A shared architecture alone does not guarantee gains in both understanding and
+generation (Luo et al., 2026b). A central post-training question is how to organize the information in these
+paired observations into effective supervision for the two prediction directions. To examine where more
+focused supervision is needed, we inspect what a pretrained unified model preserves when it generates an
+image from a description and when it describes an image.
+Our diagnostics of pretrained BAGEL (Deng et al., 2025) reveal a gap between object-level success
+and the preservation of specific details (Figure 1). Given a request for pink broccoli and a red sink, the
+model generates both objects but leaves the broccoli green. When describing an image of three rocks with
+googly eyes, it identifies the objects and their arrangement but omits the largest rock’s gray-and-black color
+and rough texture. These examples accompany a broader difference in the corresponding diagnostics. On
+GenEval’s two-object color subset (Ghosh et al., 2023), both objects are detected in 88.50% of images, but
+only 53.75% meet both color requirements. On DOCCI (Onoe et al., 2024), free captions retain 56.95% of
+reference object facts and 28.22% of detail facts.
+arXiv:2611.08996v1  [cs.MM]  6 Nov 2026
+
+
+(a) Generating specified details
+Prompt
+a photo of a pink broccoli and a
+red sink
+Observed color error
+Broccoli is green, but pink was
+requested.
+GenEval
+Both objects detected
+88.50%
+Both objects with correct colors
+53.75%
+(b) Describing visible details
+Reference caption (excerpt)
+The largest stone and furthest up is a rough, gray and black granite
+texture, it has a large set of googly eyes stuck to it.
+Generated caption
+Three rocks with googly eyes are placed on a wooden surface. The
+largest rock is on the top right, the medium-sized rock is on the
+bottom right, and the smallest rock is on the bottom left.
+DOCCI
+Caption coverage
+Object facts retained
+56.95%
+Detail facts retained
+28.22%
+Figure 1: Object-level success can miss specific details. Examples and aggregate diagnostics from pretrained
+BAGEL (Deng et al., 2025) compare (a) object detection with color fidelity on GenEval (Ghosh et al., 2023) and (b)
+object-fact with detail-fact retention in DOCCI captions (Onoe et al., 2024).
+These failures motivate post-training that improves the realization and discrimination of specific visual
+content. Existing approaches strengthen the two capabilities through cross-task feedback (Jiang et al., 2025;
+Su et al., 2026; Jin et al., 2026), reconstruction and latent alignment (Xie et al., 2026; Luo et al., 2026c), or
+adaptive coordination during reasoning (Bai et al., 2026). We focus on how the correspondences already
+present in paired observations can specify the visual content to predict and the descriptive differences to
+distinguish. For generation, a phrase and its grounded region define a prediction task with a matching scope.
+For understanding, captions that share scene content but omit or alter a detail specify which differences
+should affect the model’s preference.
+We introduce UniMore to turn these two uses of paired observations into post-training tasks. The
+generation route pairs a caption phrase with its grounded crop and trains the backbone with its native visual
+prediction objective. The understanding route combines positive-caption likelihood with ranking against
+detail-deleted, detail-corrupted, and unrelated captions under full-image conditioning. Both routes start from
+the same pretrained model and are optimized independently. Static task-vector addition (Ilharco et al., 2023)
+combines their updates into a single unified model. The method reorganizes supervision from paired data
+while using the model’s existing prediction interfaces for visual and textual outputs.
+Extensive experiments on BAGEL (Deng et al., 2025), Janus-Pro (Chen et al., 2025b), and Show-o2 (Xie
+et al., 2025c) demonstrate the effectiveness of UniMore across understanding and generation benchmarks and
+targeted detail diagnostics.
+Our contributions are:
+• A diagnosis of detail failures. We connect concrete generation and captioning errors to the gap between
+object-level success and the preservation of specific semantic content.
+2
+
+
+• Supervision construction from paired data. We construct grounded phrase-to-crop prediction and
+full-image caption discrimination from paired data, then compose the adaptations in one model.
+• Evaluation across prediction interfaces. Experiments across three backbones show improvements on
+understanding and generation benchmarks, with target comparisons and paired diagnostics examining the
+effects of the supervision design.
+2
+Related Work
+2.1
+Unified multimodal architectures
+Unified systems differ in how they connect language and visual prediction. NExT-GPT (Wu et al., 2024) con-
+nects a language model to modality-specific encoders and decoders through learned adapters. VITRON (Fei
+et al., 2024) combines regional visual inputs with specialist modules for generation, segmentation, and editing.
+X-Fusion (Mo et al., 2025) instead introduces modality-specific weights around a frozen language model to
+support understanding and generation.
+Native unified models also differ in their visual representations and prediction objectives. Chameleon
+and Emu3 use autoregressive prediction over discrete multimodal tokens (Chameleon Team, 2024; Wang
+et al., 2026b). Tar (Han et al., 2025) aligns visual tokens with the language vocabulary through a text-
+aligned codebook. Show-o combines autoregressive text modeling with discrete image diffusion (Xie
+et al., 2025b), while Transfusion couples next-token text prediction with diffusion over continuous image
+representations (Zhou et al., 2024). FlexUMM (Luo et al., 2026a) dynamically allocates shared and specialized
+computation and adjusts processing depth across inputs. Among the backbones studied here, BAGEL (Deng
+et al., 2025) and Show-o2 (Xie et al., 2025c) support continuous image generation, while Janus-Pro (Chen
+et al., 2025b) separates visual encoding for understanding and generation within an autoregressive model.
+This diversity motivates post-training targets that can be expressed through each backbone’s native prediction
+interface for visual and textual outputs.
+2.2
+Post-training and capability coordination
+One post-training approach uses cross-task feedback to guide optimization. CoRL (Jiang et al., 2025) and
+UniGame (Su et al., 2026) formulate this interaction through co-reinforcement learning and adversarial
+training, respectively. UniRL (Mao et al., 2025) uses generated images to train understanding and under-
+standing outputs to supervise generation in a self-improvement loop. GvU (Pan et al., 2026) and SRUM (Jin
+et al., 2026) use understanding-derived rewards to guide generation. Another approach connects the tasks
+through their representations. RecA (Xie et al., 2026) reconstructs an image from its visual-understanding
+embeddings. UNO (Liu et al., 2026b) passes noised generative representations to a frozen understanding
+expert, using captioning and visual-regression objectives to supervise the generator.
+LatentUMM (Luo et al., 2026c) explicitly aligns cross-modal representations and generation–re-encoding
+transformations, then stabilizes latent trajectories through stochastic rollouts and preference optimization.
+Coordination can also occur during reasoning. UniPath (Bai et al., 2026) uses a lightweight planner to
+select an input-dependent coordination path and an executor trained on role-aligned trajectories to carry it
+out. AD-Loop (Wu et al., 2026c) learns to interleave textual analysis and visual drafting during problem
+solving. Controlled studies of native unified models further show that transfer depends on computational
+specialization and shared task knowledge (Wu et al., 2026b). UniMore studies the supervision targets used
+during adaptation, combining grounded visual prediction with full-image caption discrimination.
+2.3
+Fine-grained vision-language supervision
+Fine-grained image–text matching requires sensitivity to how objects, attributes, and relations are composed.
+Winoground probes this ability using image pairs and captions with the same words in different orders (Thrush
+et al., 2022). ARO evaluates attribute, relation, and order sensitivity, and NegCLIP augments contrastive
+3
+
+
+fine-tuning with composition-aware hard negatives (Yuksekgonul et al., 2023). Negative-caption quality also
+affects what such comparisons measure. SugarCrepe shows that linguistic artifacts can allow correct choices
+without grounding the decision in the relevant visual evidence (Hsieh et al., 2023).
+Regional correspondence and detail-sensitive text supervision provide a foundation for learning beyond
+whole-image semantics. GLaMM (Rasheed et al., 2024) links natural-language responses to pixel-level
+segmentation masks, while GenerateU (Lin et al., 2024) learns to translate detected visual regions into
+free-form object names. CLIP-based caption rewards encourage descriptions to express distinctive visual
+content (Cho et al., 2022). FG-CLIP (Xie et al., 2025a) combines global and regional feature alignment with
+hard negative descriptions that alter local attributes. TokenCompose (Wang et al., 2024) uses segmentation
+masks to supervise token-level cross-attention in text-to-image diffusion. These methods make fine-grained
+correspondence explicit through region–language grounding, representation alignment, and supervision of
+the text-to-image generation process.
+UniMore places detail constraints in the native prediction targets of a unified model. For generation, a
+caption phrase conditions visual prediction with its grounded image crop as the output target. For under-
+standing, the full image conditions both a positive caption and alternatives that change specific details, and
+their conditional likelihoods define the ranking objective. This formulation gives the two directions distinct
+responsibilities: predicting the visual evidence associated with a phrase and distinguishing descriptions that
+differ in how they express that evidence.
+3
+Method
+3.1
+Problem formulation and overview
+We are given a pretrained unified multimodal model with parameters θ0 and a collection of paired images and
+captions D = {(xi, yi)}N
+i=1, where xi is an image, yi is its description, and N is the number of pairs. The
+model supports image generation conditioned on text and text prediction conditioned on an image. Our goal
+is to adapt it so that generated images better realize the details specified in language and textual predictions
+better distinguish the details supported by visual evidence, while retaining both capabilities in one model.
+UniMore turns specific content in paired images and captions into visual prediction and textual comparison
+tasks through the backbone’s native prediction interfaces (Figure 2). For generation, the model learns to
+predict an image crop c from its corresponding phrase p, matching the scope of the text condition and visual
+target. For understanding, it uses the full image x to score a positive caption y+ and alternatives that omit or
+change its details, making their relative preference part of the supervision. We use the resulting generation
+and understanding datasets, DG and DU, to adapt two copies of the same pretrained model independently.
+Their parameter updates are then composed into the final model θ∗.
+3.2
+Grounded targets for local visual realization
+The generation route uses a phrase–region correspondence within an image–caption pair to define a local
+prediction task. Whole-image prediction supervises an entire scene, including background and objects beyond
+a particular phrase. We pair that phrase with its grounded crop so that the text condition and visual target
+refer to the same local content. To construct this supervision, we first locate candidate regions for descriptive
+phrases and select pairs that agree in both location and semantic content. We then train the model to predict
+each retained crop from its phrase using the backbone’s native visual objective.
+Constructing reliable local targets.
+We construct supervised phrase–crop pairs, using each text phrase
+as the input condition and a corresponding region cropped from the source image as the visual target. The
+selected crop must contain the named object and match the description used to predict it. We therefore begin
+by extracting object phrases together with their modifiers and grounding them in the paired image. We then
+assess each candidate through its detection confidence and its semantic agreement with the phrase.
+4
+
+
+Paired image and caption (x, y)
+A clear glass vase with a pink ribbon tied around it,
+containing a yellow flower, is placed on a white table.
+The vase is surrounded by a few white flowers and greenery.
+Local visual target
+Full-image textual target
+(a) Text to local image
+(b) Image to full caption
+Grounded pairs
+p1
+c1
+p2
+c2
+⋮
+Grounding confidence
+sground(pi, ci)
+Semantic agreement
+ssem(pi, ci)
+s(pi, ci) = λsground + (1 −λ)ssem
+Filter + select highest-scoring valid pair
+yellow flower
+Selected phrase p
+Selected
+crop c
+θG
+LoRA
+Initialize from θ0
+Native targets
++ inputs
+ξ
+G
+Target
+Flow matching / visual-token CE
+Full image x
+Caption candidates (excerpts)
+y +
+... a yellow flower ...
+y −
+1
+... a flower ...
+y −
+2
+... a green flower ...
+y −
+3
+A dog on grass.
+-
+~
+θU
+LoRA
+Initialize from θ0
+Mean token NLL: ℓ+ , ℓ−
+1 , ℓ−
+2 , ℓ−
+3
+U = positive CE + caption ranking
+ΔG
+ΔU
+Static composition
+θ * = θ0 + αΔG + βΔU
+Unified model
+Figure 2: Overview of UniMore. An image–caption pair supports (a) scored phrase–crop selection for visual prediction
+and (b) full-image caption fitting and ranking against detail-deleted, detail-corrupted, and unrelated alternatives. Both
+routes adapt independently from the same backbone, then combine their updates into one model. Candidate cards are
+schematic, and captions are excerpted.
+For grounding confidence, we use a frozen text-conditioned detector, GroundingDINO (Liu et al., 2024a),
+with the full image and the extracted phrases as its inputs. Let ac,k be its matching logit between the box
+used to obtain crop c and text-token position k. After matching the box’s decoded text label to phrase p, we
+retain its detector confidence. With σ denoting the sigmoid function, this score is
+sground(p, c) = max
+k
+σ(ac,k),
+(1)
+where the maximum spans all detector text-token positions in the joint phrase query. The score is retained
+from the proposed box when constructing the corresponding crop from the full source image.
+To evaluate the cropped content against the complete phrase, we encode them with the frozen image and
+text encoders of CLIP (Radford et al., 2021). Let vc and tp denote their visual and textual feature vectors.
+Semantic agreement is their cosine similarity rescaled to [0, 1]:
+ssem(p, c) = 1
+2
+
+1 +
+v⊤
+c tp
+∥vc∥2∥tp∥2
+
+.
+(2)
+5
+
+
+This crop–phrase comparison complements the detector’s response to the original image. Both scores lie in
+[0, 1], and we combine them as
+s(p, c) = λsground(p, c) + (1 −λ)ssem(p, c).
+(3)
+The weight λ ∈[0, 1] balances localization confidence and semantic agreement. After confidence and
+geometric filtering, we retain the highest-scoring valid phrase–crop match from each source pair. Pairs
+without a suitable visual target are excluded. The resulting dataset DG = {(p, c)} uses the phrase as the text
+condition and the selected crop as the complete visual target.
+Learning to realize the phrase.
+With these pairs in place, we train the model to reproduce the selected
+visual content from its description. We retain the backbone’s native visual objective, so the same target
+construction can be used with different visual representations. For a flow-matching generator, let z0 = E(c)
+be the crop encoded by the visual encoder E, let ϵ ∼N(0, I) be Gaussian noise, and let zt = (1 −t)z0 + tϵ
+be the noised latent at interpolation time t. Under this data-to-noise convention, the target velocity is ϵ −z0,
+and the phrase-conditioned velocity predictor vθ is trained with
+Lflow
+G
+= E(p,c),t,ϵ [MSE(vθ(zt, t, p), ϵ −z0)] .
+(4)
+The mean squared error averages over supervised latent positions and channels. Other continuous generators
+retain their native transport convention and time sampling. For an autoregressive visual generator, the crop is
+encoded as M visual tokens q1, . . . , qM, and the objective is
+LAR
+G
+= −1
+M
+M
+X
+j=1
+log pθ(qj | p, q<j).
+(5)
+Here q<j is the preceding visual-token sequence. The native visual input ξ in Figure 2 denotes the noised
+latent and time (zt, t) for continuous prediction, or the token prefix q<j for autoregressive prediction. In both
+forms, the phrase specifies what to generate and the grounded crop supplies the matching visual content that
+the model learns to predict.
+3.3
+Full-context targets for caption discrimination
+The understanding route uses the specific content of a paired caption to define comparisons between related
+descriptions. Positive-caption fitting teaches the model to reproduce a reference description, but it does
+not explicitly require that description to outrank alternatives with missing or altered details. We retain
+this direct supervision and add a ranking constraint that makes the relative preference explicit. To do so,
+we first construct caption alternatives, then score all candidates using the full image, and jointly optimize
+positive-caption likelihood and their separation. The full image preserves the scene context needed to judge
+object attributes and relationships between objects.
+Constructing informative comparisons.
+To specify which content the model should distinguish, we pair
+the positive caption y+ with alternatives from three sources. Detail deletion removes specific content, detail
+corruption substitutes a detail, and unrelated text provides a coarse semantic contrast. The first two retain
+shared content with the reference, allowing the comparison to focus on what has been omitted or changed. A
+deleted caption can remain true, but the objective favors the fuller reference description. Thus, the target
+distinction concerns both fidelity to the image and completeness relative to the supplied reference. The
+resulting image–caption groups form the understanding dataset DU used for caption discrimination under
+full-image conditioning.
+6
+
+
+Learning caption preferences.
+Ranking supplements positive-caption fitting with an explicit preference
+over related descriptions. We use a margin-based hinge loss so that a comparison stops contributing to the
+ranking penalty once the required separation is reached. This is useful for incomplete descriptions that
+may still be valid, since they need to rank below the reference without being continually suppressed. We
+score the candidates using the model’s own caption likelihood, keeping the supervision within its existing
+text-prediction interface. To compare candidates of different lengths, we use the mean negative log likelihood
+over the |y| supervised caption tokens, conditioned on the full image:
+ℓθ(y | x) = −1
+|y|
+|y|
+X
+j=1
+log pθ(yj | x, y<j).
+(6)
+Here y<j denotes the preceding caption tokens, and prompt and image tokens are excluded from the loss.
+Length normalization removes the direct sum-over-tokens effect. For training example i, let Ni index its
+available negative captions y−
+k . We combine positive-caption cross entropy with a hinge ranking term:
+LU = ℓθ(y+ | x) +
+1
+|Ni|
+X
+k∈Ni
+
+m + ℓθ(y+ | x) −ℓθ(y−
+k | x)
+
++ .
+(7)
+The margin m > 0 specifies the desired separation, and [a]+ = max(0, a). The first term fits the reference
+caption, while the second penalizes alternatives whose mean loss is less than m above the mean token loss of
+the reference caption.
+3.4
+Independent adaptation and static composition
+The generation and understanding objectives update shared backbone parameters but need not favor the
+same changes. In alternating training, an update that improves local visual prediction can increase caption-
+ranking loss, or vice versa, partially undoing progress on the other objective. Such conflicting updates are a
+known source of interference in multi-task optimization (Yu et al., 2020). We therefore train the two routes
+independently from the same initialization, keeping one route’s updates from overwriting the other’s during
+training. After adaptation, we use task-vector addition (Ilharco et al., 2023) to combine the learned updates
+into a single unified model. Separate composition weights control their contributions and can be adjusted
+without retraining either route. Let θG and θU be the parameters learned from DG and DU, respectively.
+Their updates relative to the shared initialization are
+∆G = θG −θ0,
+∆U = θU −θ0.
+(8)
+The final model is obtained by linear composition:
+θ∗= θ0 + α∆G + β∆U.
+(9)
+The scalar weights α and β control the contributions of the two updates and accommodate differences in
+their scales. They are calibrated empirically and fixed for the evaluated models. No post-merge training is
+performed. Composition preserves the backbone’s parameter shapes, so the final model serves both tasks
+through its original inference interfaces.
+4
+Experiments
+4.1
+Experimental setup
+Implementation and baselines.
+Our implementation builds on TorchUMM (Luo et al., 2026d), using its
+model interfaces and benchmark suite. The main comparisons include native unified multimodal models
+7
+
+
+and post-training alternatives based on BAGEL (Deng et al., 2025). SFT provides a supervised fine-tuning
+reference. RecA (Xie et al., 2026) trains image reconstruction from understanding embeddings, while
+UniGame (Su et al., 2026) uses adversarial perturbations at the shared token interface to challenge un-
+derstanding. IRG (Huang et al., 2026) alternates textual reasoning and reflection with image generation.
+LatentUMM (Luo et al., 2026c) aligns cross-modal representations and generation–re-encoding transforma-
+tions through dual latent alignment.
+Backbones and training data.
+We evaluate BAGEL-7B-MoT, Janus-Pro-7B (Chen et al., 2025b), and
+Show-o2-7B (Xie et al., 2025c). Training pairs are drawn from text-to-image-2M (Zou et al., 2026).
+The generation dataset contains 2,460 phrase–crop pairs retained from 2,500 source pairs, and the caption-
+discrimination dataset contains 4,000 image–caption pairs.
+Phrase–crop construction.
+Lexical and regular-expression rules extract predefined object nouns and
+nearby modifiers, producing phrases of one to seven words and at most eight candidates per image. Ground-
+ingDINO (Liu et al., 2024a) proposes regions with box and text thresholds of 0.25 and 0.20. CLIP ViT-
+B/32 (Radford et al., 2021) supplies semantic agreement, with cosine similarity mapped to (1 + cos)/2.
+Equation 3 uses λ = 0.65, assigning weights of 0.65 and 0.35 to grounding confidence and semantic agree-
+ment. The final score threshold is 0.25. Boxes are padded by 0.08 and filtered to occupy between 0.01 and
+0.80 of the image area, after which the highest-scoring accepted match is retained. Pairs dominated by text or
+logos, and pairs without a valid grounded region, are excluded.
+Caption alternatives.
+Lexical rules construct and deduplicate up to three alternatives per positive caption.
+Detail deletion removes attribute, count, relation, or object-noun terms. Fallback candidates retain a first
+sentence or approximately the first 60% of a sufficiently long caption. Detail corruption uses fixed substitutions
+such as red/blue, two/three, and left/right. Sampling is seeded by the example identity, and selection cycles
+through deletion, corruption, and unrelated text with deduplication and random-caption fallback. The ranking
+margin in Equation 7 is m = 0.2.
+Backbone-specific implementation.
+BAGEL uses 256 × 256 crops with the flow objective in Equation 4.
+Janus-Pro uses the visual-token objective in Equation 5, while Show-o2 retains its native continuous visual
+loss, transport direction, and time sampling. Both retain their native preprocessing. Show-o2 caption targets
+are limited to 220 tokens, including the end-of-sequence token.
+Table 1: Training settings. G/U denote
+generation/understanding.
+Backbone
+G/U
+LR Steps Warm. Procs
+BAGEL
+G
+5×10−5 1,000
+50
+4
+U
+1.8×10−5
+600
+60
+2
+Janus-Pro
+G
+1×10−5
+250
+25
+1
+U
+1.8×10−5
+600
+60
+1
+Show-o2
+G
+5×10−6
+500
+50
+1
+U
+1.8×10−5
+300
+30
+1
+Optimization.
+All routes use LoRA (Hu
+et al., 2021) with rank 16, alpha 32, and dropout
+0.05. Learning rates (LR), warmup steps, and
+training processes (Procs) are listed in Table 1,
+while visual encoders or tokenizers remain
+fixed. The implementations use AdamW with
+momentum coefficients (0.9, 0.95), an epsilon
+of 10−15, zero weight decay, gradient norm
+clipping at 1.0, and a constant learning rate af-
+ter linear warmup. For Janus-Pro and Show-o2,
+generation and caption adaptation accumulate
+four and two examples per optimizer step, re-
+spectively. BAGEL uses packed token batches, with expected/maximum token budgets of 256/512 for
+generation and 768/1,536 for understanding. In addition to LoRA, BAGEL trains the generation bridge
+and time components or the visual connector for the corresponding route. Janus-Pro and Show-o2 adapt
+language-model attention and MLP projections through LoRA.
+8
+
+
+For BAGEL, Equation 7 is evaluated only for groups containing a positive caption and at least one
+associated negative in the same packed batch. Thus, Ni contains the negatives available with that positive in
+the batch. Groups lacking either contribute neither the positive-caption term nor the ranking term. Janus-Pro
+and Show-o2 keep each positive caption and its associated negatives together when computing the ranking
+objective for each image–caption group.
+Evaluation protocol.
+Adapted variants share evaluation data, inference settings, and scorers within each
+controlled comparison. Paired diagnostics also evaluate the corresponding pretrained model under the same
+settings. Our BAGEL generation uses 512 × 512 images, 50 sampling steps, and seed 42. Janus-Pro and
+Show-o2 retain their native generation sizes of 384 and 432 pixels, respectively, so comparisons are made
+within each architecture. WISE (Niu et al., 2026) uses Qwen2.5-VL-72B-Instruct (Bai et al., 2025) to evaluate
+the generated images.
+Understanding benchmarks comprise MMMU (Yue et al., 2024) (900 examples), MathVista (Lu et al.,
+2024) (1,000), MMStar (Chen et al., 2024) (1,500), MMBench-EN, and MM-Vet (Yu et al., 2023). For
+Janus-Pro and Show-o2, MMBench uses TEST EN V11 with 7,299 examples and the official aggregation.
+Generation benchmarks comprise GenEval (553 prompts, four images each), WISE (1,000 prompts), and
+UEval (Li et al., 2026) (1,000 questions). GenEval and WISE evaluate text-to-image generation, while UEval
+evaluates instruction following in joint image–text generation. RealUnify (Shi et al., 2026) and Unison (Liu
+et al., 2026a) evaluate cross-task interaction and consistency between understanding and generation, with task
+definitions and evaluation sizes given in Section 4.4. The detail-diagnostic protocols are specified alongside
+their results in Sections 4.3 and 4.8.
+Benchmark scores use a 0–100 scale, and “–” in tables denotes an unavailable result.
+Model composition.
+All three backbones use α = 1.0 and β = 0.02 in Equation 9. We select β on BAGEL
+using accuracy on 500 MMBench-Dev (Liu et al., 2024b) questions and the GenEval (Ghosh et al., 2023)
+macro-average score on 100 prompts (Section 4.6). BAGEL adds parameter updates sequentially in BF16.
+For Janus-Pro and Show-o2, updates are accumulated in FP32 before casting to the model precision. No
+additional training follows composition of the two route-specific updates.
+4.2
+Main understanding and generation results
+In Table 2, MathVista includes multiple-choice (MC), free-form (FF), and overall (All) scores. Avg. is the
+unweighted mean of the five benchmarks, using MathVista All. Table 3 reports overall UEval scores and the
+six WISE categories together with their overall score (All).
+Understanding performance.
+We first test whether detail-targeted adaptation improves general visual
+understanding. Table 2 compares native unified models and BAGEL post-training methods on five benchmarks
+covering perception and reasoning. UniMore achieves the highest scores among the BAGEL post-training
+methods on MMMU, MM-Vet, MMStar, and MathVista. The clearest improvement over the base model is
+on MMStar, which rises from 63.20 to 70.13. MathVista also improves by 2.20 points, with gains in both
+multiple-choice and free-form questions. These results show that the benefits extend to answering visual
+questions, consistent with the goal of learning more discriminative image–text correspondences through
+caption supervision.
+Generation performance.
+We next examine whether learning from local phrase–crop pairs benefits
+complete-image generation and joint image–text generation. Table 3 evaluates WISE and UEval under their
+standard protocols. On WISE, UniMore improves BAGEL from 39.89 to 43.48 and outperforms the strongest
+post-training baseline, RecA, by 1.23 points. It improves all six categories over BAGEL and leads the
+post-training group in four. The accompanying UEval improvement extends the gains to instruction following
+in responses containing both images and text. Together, these results suggest that supervision concentrated
+on local visual content can transfer to broader generation tasks.
+9
+
+
+Table 2: Multimodal understanding. Bold and underline mark the best and second-best results within the BAGEL
+post-training group.
+MathVista
+Method
+Size
+MMMU MMBench MM-Vet MMStar
+MC
+FF
+All
+Avg.
+Native unified multimodal models
+BAGEL (2025)
+7B
+51.90
+82.65
+65.90
+63.20 80.19 61.52 71.60 67.05
+Janus-Pro (2025b)
+7B
+40.70
+67.64
+33.70
+42.00 51.30 32.83 42.80 45.37
+Janus (2025)
+1.3B
+27.30
+27.69
+27.00
+26.67 35.37 16.30 26.60 27.05
+JanusFlow (2025)
+1.3B
+29.00
+64.16
+31.80
+39.19 39.07 29.78 34.80 39.79
+Show-o2 (2025c)
+7B
+47.90
+77.25
+47.10
+54.53 63.52 37.39 51.50 55.66
+Show-o2 (2025c)
+1.5B
+37.10
+65.09
+46.10
+43.87 53.33 19.78 37.90 46.01
+Show-o (2025b)
+1.3B
+26.10
+43.48
+23.30
+27.87 44.07 11.30 29.00 29.95
+Emu3 (2026b)
+8B
+31.40
+59.53
+30.00
+43.60 57.59 30.00 44.90 41.89
+OmniGen2 (2026a)
+7B
+46.00
+76.36
+62.70
+52.47 71.67 53.91 63.50 60.21
+MMaDA (2025b)
+8B
+28.90
+28.16
+11.40
+31.73 38.70
+8.70 24.90 25.02
+Ovis-U1 (2025)
+3.6B
+43.70
+78.55
+62.80
+58.27 75.74 60.00 68.50 62.36
+Emu3.5 (2025)
+34B
+29.20
+17.56
+28.00
+30.27 41.67 17.61 30.60 27.13
+BAGEL post-training
+SFT
+7B
+52.60
+82.65
+61.20
+68.27 80.00 65.00 73.10 67.56
+RecA (2026)
+7B
+52.30
+82.65
+66.10
+68.47 79.81 64.57 72.80 68.46
+UniGame (2026)
+7B
+52.40
+82.75
+60.70
+68.73 79.63 63.48 72.20 67.36
+IRG (2026)
+7B
+48.00
+60.47
+40.70
+61.53 73.52 61.52 68.00 55.74
+LatentUMM (2026c)
+7B
+53.20
+81.04
+67.20
+65.33 80.37 65.65 73.60 68.07
+UniMore
+7B
+53.30
+82.75
+67.30
+70.13 80.74 65.65 73.80 69.46
+Table 3: Generation performance. Bold and underline mark the best and second-best results within the BAGEL
+post-training group.
+WISE
+Method
+UEval
+Culture
+Time
+Space
+Bio.
+Phys.
+Chem.
+All
+Native unified multimodal models
+BAGEL
+30.90
+38.83
+43.86
+47.14
+36.20
+42.05
+29.40
+39.89
+Janus-Pro
+20.60
+36.16
+38.53
+47.89
+36.05
+47.45
+24.85
+38.11
+Janus
+–
+20.80
+27.07
+35.08
+17.05
+19.10
+10.95
+22.22
+JanusFlow
+–
+27.31
+32.22
+39.47
+32.15
+28.60
+19.05
+29.64
+Show-o2 (7B)
+29.10
+36.41
+34.97
+45.19
+34.55
+36.90
+23.90
+35.95
+Show-o2 (1.5B)
+22.10
+31.11
+35.63
+43.57
+31.50
+38.40
+23.10
+33.49
+Show-o
+–
+28.65
+32.25
+41.32
+27.50
+33.00
+19.80
+30.37
+Emu3
+–
+34.63
+34.82
+37.11
+33.10
+36.85
+21.30
+33.73
+OmniGen2
+25.80
+41.80
+40.42
+48.87
+36.35
+38.75
+28.10
+40.29
+MMaDA
+4.40
+65.02
+68.14
+74.92
+66.20
+74.20
+42.05
+65.60
+Ovis-U1
+34.20
+36.43
+39.91
+48.31
+34.05
+40.90
+23.90
+37.55
+Emu3.5
+–
+70.01
+56.83
+69.44
+64.35
+60.85
+40.60
+63.31
+BLIP3-o (2025a)
+–
+40.28
+41.86
+52.59
+40.25
+42.55
+30.00
+41.38
+TokenFlow (2025)
+–
+32.53
+36.26
+33.57
+29.15
+26.05
+15.10
+30.56
+DeepGen (2026a)
+–
+59.89
+49.55
+61.02
+47.65
+55.15
+40.80
+54.70
+BAGEL post-training
+SFT
+31.40
+22.01
+21.17
+34.66
+17.30
+25.45
+15.10
+22.74
+RecA
+31.00
+40.35
+41.47
+54.32
+39.85
+46.30
+33.40
+42.25
+UniGame
+31.00
+39.56
+41.38
+48.76
+35.90
+43.55
+31.55
+40.32
+IRG
+9.10
+36.74
+40.81
+46.50
+35.75
+44.95
+26.55
+38.42
+LatentUMM
+31.80
+41.31
+41.55
+55.47
+35.90
+46.95
+32.06
+41.80
+UniMore
+31.60
+42.86
+43.89
+52.26
+41.15
+47.00
+32.40
+43.48
+10
+
+
+4.3
+Detail retention and realization
+26
+28
+30
+BAGEL
+G-only
+U-only
+UniMore
+28.22
+28.79
+28.32
+29.77
+50
+55
+60
+65
+53.75
+62.50
+56.00
+62.00
+(a) DOCCI
+Detail retention (%)
+(b) GenEval
+Color binding (%)
+Figure 3: Detail retention and realization on BAGEL.
+Horizontal axes are truncated. Bold labels mark the
+highest score in each panel.
+We revisit the diagnostics in Figure 1 to exam-
+ine whether the benchmark gains also address
+the observed detail failures.
+Figure 3 com-
+pares pretrained BAGEL, generation-only adapta-
+tion (G-only), understanding-only adaptation (U-
+only), and UniMore under common evaluation set-
+tings. DOCCI (Onoe et al., 2024) measures the detail
+facts retained in free captions, while GenEval tests
+whether both requested objects have their specified
+colors in the same generated image.
+The caption-coverage diagnostic in Figures 1
+and 3 uses 500 images from the official DOCCI
+test set, a common free-description prompt, greedy
+decoding, and a 500-token limit. A Qwen3-32B
+judge (Yang et al., 2025a) scores reference facts de-
+rived from the dataset’s Davidsonian Scene Graph questions (Cho et al., 2024) and checked against the human
+descriptions. The inventory contains 22,620 supported facts, including 13,578 detail facts. Coverage is the
+fraction of reference facts expressed in a generated caption and does not measure recognition when the model
+is explicitly asked about individual visual attributes.
+UniMore improves detail retention by 1.55 percentage points and color-binding accuracy by 8.25 points
+over BAGEL. Both single routes yield smaller gains in caption detail retention and improve color binding
+on this diagnostic. Composition further raises detail retention above either route and retains nearly all of
+G-only’s color-binding gain. It therefore brings improvements in both caption detail retention and visual
+detail realization into a single model, addressing the two failures examined in Figure 1.
+4.4
+Cross-task consistency and synergy
+Table 4: Cross-task consistency and synergy on BAGEL.
+RealUnify
+Unison
+Method
+GEU
+UEG
+IC
+UGG
+GGU
+ME
+Mean
+BAGEL
+39.00
+22.00
+80.51
+72.68
+32.65
+35.41
+55.31
+UniMore
+40.00
+23.67
+79.57
+71.33
+33.20
+57.40
+60.37
+Separate task scores do not establish how well understanding and generation work together within a
+task. We therefore evaluate their interaction on RealUnify and Unison (Table 4). RealUnify measures
+generation-enhanced understanding (GEU, 400 examples) and understanding-enhanced generation (UEG,
+600 examples). Both use the Direct protocol, with Qwen2.5-VL-72B-Instruct judging UEG. Unison covers
+internal consistency (IC, 556 examples), understanding-guided generation (UGG, 543), generation-guided
+understanding (GGU, 542), and mutual enhancement (ME, 264), and summarizes these capabilities using an
+equally weighted mean across the four tasks.
+UniMore improves both RealUnify directions and raises the mean Unison score from 55.31 to 60.37. The
+largest change is in mutual enhancement. Part of this gain comes from better completion of the required
+response format: examples without a parseable mismatch list fall from 234 to 25 out of 264, and the evaluator
+assigns zero understanding credit to such responses. The ME increase therefore reflects improved format
+compliance as well as task performance. The gains in GEU, UEG, and GGU show benefits across several
+interaction patterns, while the lower IC and UGG scores indicate that adaptation does not improve every form
+of cross-task consistency.
+11
+
+
+4.5
+Transfer across architectures
+We test whether the target construction remains
+useful when the backbone’s visual prediction
+objective changes. Table 5 applies the same two
+routes and composition rule to the autoregressive
+Janus-Pro and continuous-generation Show-o2,
+retaining each model’s native objective. Both
+backbones improve on MMMU, MathVista,
+MMStar, and overall WISE. Janus-Pro gains
+5.93 points on MMStar, while Show-o2 gains
+0.98 points on WISE. This agreement across
+architectures supports constructing
+detail-targeted supervision at the image–text
+level, where it can be used by different native
+generators.
+Table 5: Transfer across backbones. Base denotes the
+TorchUMM reference, and Ours denotes UniMore.
+Janus-Pro
+Show-o2
+Benchmark
+Base Ours
+Base Ours
+Understanding
+MMMU
+40.70 41.00 47.90 48.00
+MMBench
+67.64 68.05 77.25 77.25
+MathVista
+42.80 44.20 51.50 51.60
+MMStar
+42.00 47.93 54.53 55.60
+Generation (WISE)
+Culture
+36.16 35.05 36.41 36.78
+Time
+38.53 39.34 34.97 37.46
+Space
+47.89 47.03 45.19 47.74
+Biology
+36.05 41.30 34.55 37.50
+Physics
+47.45 47.75 36.90 35.30
+Chemistry
+24.85 26.75 23.90 23.35
+Overall
+38.11 38.43 35.95 36.93
+4.6
+Ablation of the two training routes
+To separate the contributions of the two objectives, Table 6 compares generation-only adaptation (G-only),
+understanding-only adaptation (U-only), and their composition under common evaluation settings, using the
+pretrained reference reported by TorchUMM. G-only improves both generation benchmarks and all three
+reported understanding benchmarks. U-only obtains the strongest MMStar result among the adapted variants,
+but its WISE and UEval scores are slightly below the pretrained reference. Its color-binding improvement
+in Figure 3 therefore does not extend to an overall gain on these generation benchmarks. Composition
+improves all three understanding scores over G-only while preserving nearly all of its WISE gain, scoring
+43.48 compared with 43.52, and obtains the highest UEval score among the variants. Its MMMU score
+rises from 51.90 to 53.30, a gain of 1.40 percentage points over the pretrained reference. This pattern
+supports composing independently learned updates to retain strong generation performance while improving
+understanding, with the benefits depending on the evaluated capability.
+Table 6: Ablation of the two training routes on BAGEL. Bold and underline mark the best and
+second-best available results.
+Understanding
+Generation
+Variant
+MMMU
+MMStar
+MathVista
+WISE
+UEval
+BAGEL
+51.90
+63.20
+71.60
+39.89
+30.90
+G-only
+53.00
+68.73
+73.10
+43.52
+31.33
+U-only
+53.00
+70.40
+73.20
+39.67
+30.48
+UniMore
+53.30
+70.13
+73.80
+43.48
+31.60
+12
+
+
+Composition weight.
+Figure 4 varies the
+understanding-update weight β while fixing α = 1.0.
+Compared with generation-only adaptation (β = 0),
+β = 0.02 raises MMBench-Dev accuracy from 79.2%
+to 82.0% while maintaining the GenEval score at 75.0.
+Larger weights reduce generation performance. At
+β = 0.2, understanding reaches 82.6%, but GenEval
+falls to 64.0. The selected weight therefore improves
+understanding while preserving the generation score on
+the development set.
+79
+80
+81
+82
+83
+MMBench-Dev accuracy (%)
+55
+60
+65
+70
+75
+80
+GenEval dev. macro score
+BAGEL
+G-only
+β = 0
+UniMore
+β = 0.02
+β = 0.05
+β = 0.2
+β = 0.5
+Figure 4: Composition weight on BAGEL
+development data. The star marks the selected
+β = 0.02.
+4.7
+Effect of supervision targets
+The route ablation leaves open whether the gains depend on how the paired data are organized into supervision
+or merely on additional training. We therefore vary the prediction and comparison targets within each route
+while keeping its source pool and optimizer-update budget fixed (Table 7).
+Table 7: Supervision-target comparisons on BAGEL. (a) Visual prediction targets. (b) Caption supervision, where
+“+” adds ranking to positive-caption CE.
+(a) Generation targets
+Supervision
+WISE
+BAGEL
+39.89
+Caption →Image
+40.18
+Phrase →Image
+42.00
+Phrase →Crop
+43.52
+UniMore
+43.48
+(b) Caption supervision
+Supervision
+MMMU MMStar MathVista
+Avg.
+BAGEL
+51.90
+63.20
+71.60 62.23
+SFT
+52.60
+68.27
+73.10 64.66
++ Deletion
+52.20
+70.20
+73.20 65.20
++ Deletion + corruption
+53.00
+70.40
+73.20 65.53
+UniMore
+53.30
+70.13
+73.80 65.74
+Generation targets.
+We compare full-caption prediction of the full image, grounded-phrase prediction
+of the full image, and grounded-phrase prediction of the corresponding crop. All variants use 2,460 source
+records, 1,000 optimizer updates, four global packed microbatches per update, and the same WISE evaluation
+settings. The full-image variants use two GPUs with two accumulation steps, while the phrase–crop variant
+distributes its training across four GPUs.
+WISE increases from 40.18 with full-caption supervision to 42.00 with phrase conditioning, then to 43.52
+when the visual target is also restricted to the grounded crop. The additional gain from changing the visual
+target supports matching the scope of the condition and prediction. A crop concentrates the visual training
+signal on the content named by the phrase, providing a direct learning target for the requested detail. This
+progression is consistent with the design rationale.
+Caption supervision.
+We test whether detail-aware caption comparisons improve on positive-caption
+fitting. The three variants use positive-caption cross entropy alone, ranking against one detail-deleted caption
+and two random captions, or ranking against one deleted, one corrupted, and one random caption. Avg. in
+Table 7 is the unweighted mean of MMMU, MMStar, and MathVista.
+13
+
+
+The full alternative set yields the highest MMMU and MMStar scores among these variants. Adding
+corruption in place of a random alternative raises MMMU from 52.20 to 53.00 without reducing MMStar
+or MathVista. This comparison suggests that incorrect details provide a useful distinction beyond missing
+details and unrelated descriptions of other scenes.
+4.8
+Detail realization and recognition
+Color fidelity and repeated sampling.
+To examine the color-binding improvement in Figure 3, we further
+analyze object detection and success across repeated samples for pretrained BAGEL and UniMore. The
+diagnostic uses 100 GenEval color-attribution prompts, each specifying two distinct object types with different
+colors, and four images per prompt. Both models use 512 × 512 generation, 50 sampling steps, seed 42,
+text guidance 4, and image guidance 1. Object and color labels follow the same GenEval detector and
+color classifier. Each of the first three outcomes in Figure 5a requires both objects to be detected, while
+its percentage is computed over all generated images. The separate bottom row instead conditions on both
+objects being detected, for which color error decreases from 39.27% to 23.69%.
+0
+20
+40
+60
+Images (%)
+Both correct
+One color wrong
+Two colors wrong
+53.75
+62
+31
+17
+3.75
+2.25
+39.27
+23.69
+Color error
+(both objects detected)
+0
+1
+2
+3
+4
+Correct samples (out of 4)
+0
+10
+20
+30
+40
+Prompts
+19
+18
+17
+21
+25
+15
+12
+17
+22
+34
+(a) Image-level color fidelity
+(b) Success across four samples
+BAGEL
+UniMore
+Figure 5: Color fidelity and repeated sampling. (a) Color outcomes, with the bottom row conditioned on both objects
+being detected. (b) Prompts grouped by correct samples out of four.
+UniMore improves joint object-and-color correctness from 215 to 248 of the 400 images, a gain of 8.25
+percentage points (Figure 5a). Color accuracy also improves by 14.10 points on the 305 matched pairs with
+complete detections for both models. This matched comparison supports improved attribute realization when
+both models generate detectable target objects. Figure 5b groups prompts by their number of correct images
+among four, showing that the gain extends to repeated success on the same prompt. The number of prompts
+with four correct images increases from 25 to 34. Thus, the improvement includes more prompts for which
+all four samples realize the requested details.
+14
+
+
+Images with at least one unmet color request
+BAGEL
+66.67%
+33.33%
+UniMore
+72.15%
+27.85%
+Both answers match the color reference
+At least one answer differs
+Figure 6: Describing colors after generation failure. Among
+images with at least one unmet color request, colored segments
+indicate agreement with the automatic reference for both
+objects.
+Color recognition on self-generated images.
+We examine whether failure to generate a re-
+quested color also entails failure to describe
+the color that appears in the generated image.
+BAGEL and UniMore each answer questions
+about their own color-attribution images de-
+scribed above. We ask about each target object
+separately. Each question uses a fresh image
+context without the original prompt or requested
+color. Decoding is greedy without thinking, with
+a 500-token limit. Answers use 11 basic colors
+or indicate that the object is missing, unclear,
+multicolored, or transparent.
+Qwen2.5-VL-32B-Instruct annotates object
+colors from the image and object question, inde-
+pendently of the requested colors and model answers. We evaluate images with two definite reference colors,
+counting incorrect or unparseable model answers as errors. Generation fulfillment requires both reference
+colors to match the request, while recognition agreement requires both model answers to match the reference.
+Both measures use these automatic reference annotations.
+We focus on images where at least one reference color differs from the requested color. Each full bar
+in Figure 6 represents this failure subset, and its colored segment shows images where both model answers
+still match the reference. BAGEL does so on 66.67% of these images, and UniMore on 72.15%. Agreement
+also remains frequent for individual incorrectly colored objects, at 71.43% and 75.82%, respectively. Thus, a
+model can describe the color that appears in its image even when it fails to produce the requested color. This
+separation helps explain why supervision for visual realization remains useful alongside the model’s ability
+to answer questions about visual details.
+Qualitative generation results.
+We compare generated images to show how the quantitative gains appear
+in concrete attribute, relation, and count requirements (Figure 7). Under the same prompts and sampling
+settings, UniMore assigns the requested colors to a brown mouse and purple bottle, and to a yellow suitcase
+and brown bus. It also places a ball to the left of an umbrella and generates the requested three books and
+four bowls, where the reference outputs contain an extra object. These successful examples show that the
+improved details can affect both an object’s appearance and the spatial arrangement or exact number of
+objects depicted in a scene.
+4.9
+Adaptation cost
+We report training time and adapter size to characterize the cost of applying UniMore to additional backbones.
+Janus-Pro and Show-o2 each use one H100 GPU per route. Their two routes require approximately 0.595
+and 0.356 GPU-hours in total, respectively. These measurements cover the training loop and adapter writing,
+excluding model loading, target construction, evaluation, and hyperparameter search.
+Each route trains 37.48 million LoRA parameters for Janus-Pro and 40.37 million for Show-o2, with
+saved adapters of approximately 71.5 and 77.0 MiB. Thus, the measured adaptation requires less than one
+GPU-hour on each backbone and stores only compact parameter updates. Static composition incorporates
+these updates into the original model without adding deployed parameters.
+15
+
+
+Base BAGEL
+SFT
+RecA
+UniGame
+UniMore
+(a)  a photo of a brown computer mouse and a purple bottle
+(b)  a photo of a yellow suitcase and a brown bus
+(c)  a photo of a sports ball left of an umbrella
+(d)  a photo of three books
+(e)  a photo of four bowls
+Figure 7: Qualitative comparisons on GenEval, covering colors (a, b), spatial relations (c), and object counts (d, e).
+5
+Conclusion
+We introduced UniMore to learn more from image–text pairs by organizing their specific content into
+visual prediction and textual comparison tasks. The method pairs grounded phrase-to-crop prediction with
+full-image caption discrimination, then composes the independently adapted updates into a single model.
+Evaluation across three backbones shows that this target construction works with different native visual
+16
+
+
+objectives and improves understanding and generation benchmarks. Paired diagnostics identify improved
+compositional color fidelity, while the training studies examine how supervision and composition affect
+downstream performance. These results support supervision construction as a practical approach to adapting
+both prediction directions of unified multimodal models using existing image–text pairs.
+Code and Data
+Data availability
+The UniMore dataset is available at https://huggingface.co/datasets/Hu
+ggingSelf/UniMore.
+Code and model availability
+The code is available in TorchUMM at https://github.com/AIF
+rontierLab/TorchUMM/tree/main/src/umm/post_training/UniMore. The model
+checkpoints are available at https://huggingface.co/HuggingSelf/UniMore.
+References
+Hayes Bai, Yinyi Luo, Wenwen Wang, Qingsong Wen, and Jindong Wang. UniPath: Adaptive Coordination
+of Understanding and Generation for Unified Multimodal Reasoning. In Advances in Neural Information
+Processing Systems (NeurIPS), 2026.
+Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie
+Wang, Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhaohai Li, Jianqiang Wan, Pengfei
+Wang, Wei Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang,
+Zhibo Yang, Haiyang Xu, and Junyang Lin. Qwen2.5-VL Technical Report, 2025. URL https:
+//arxiv.org/abs/2502.13923.
+Chameleon Team. Chameleon: Mixed-Modal Early-Fusion Foundation Models, 2024. URL https:
+//arxiv.org/abs/2405.09818.
+Jiuhai Chen, Zhiyang Xu, Xichen Pan, Yushi Hu, Can Qin, Tom Goldstein, Lifu Huang, Tianyi Zhou, Saining
+Xie, Silvio Savarese, Le Xue, Caiming Xiong, and Ran Xu. BLIP3-o: A Family of Fully Open Unified
+Multimodal Models-Architecture, Training and Dataset, 2025a. URL https://arxiv.org/abs/25
+05.09568.
+Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang,
+Yu Qiao, Dahua Lin, and Feng Zhao. Are We on the Right Way for Evaluating Large Vision-Language
+Models?, 2024. URL https://arxiv.org/abs/2403.20330.
+Xiaokang Chen, Zhiyu Wu, Xingchao Liu, Zizheng Pan, Wen Liu, Zhenda Xie, Xingkai Yu, and Chong Ruan.
+Janus-Pro: Unified Multimodal Understanding and Generation with Data and Model Scaling, 2025b. URL
+https://arxiv.org/abs/2501.17811.
+Jaemin Cho, Seunghyun Yoon, Ajinkya Kale, Franck Dernoncourt, Trung Bui, and Mohit Bansal. Fine-
+grained Image Captioning with CLIP Reward. In Findings of the Association for Computational Linguistics:
+NAACL 2022, pages 517–527, 2022. doi: 10.18653/v1/2022.findings-naacl.39. URL https:
+//aclanthology.org/2022.findings-naacl.39/.
+Jaemin Cho, Yushi Hu, Roopal Garg, Peter Anderson, Ranjay Krishna, Jason Baldridge, Mohit Bansal, Jordi
+Pont-Tuset, and Su Wang. Davidsonian Scene Graph: Improving Reliability in Fine-grained Evaluation for
+Text-to-Image Generation, 2024. URL https://arxiv.org/abs/2310.18235.
+Yufeng Cui, Honghao Chen, Haoge Deng, Xu Huang, Xinghang Li, Jirong Liu, Yang Liu, Zhuoyan Luo,
+Jinsheng Wang, Wenxuan Wang, Yueze Wang, Chengyuan Wang, Fan Zhang, Yingli Zhao, Ting Pan,
+Xianduo Li, Zecheng Hao, Wenxuan Ma, Zhuo Chen, Yulong Ao, Tiejun Huang, Zhongyuan Wang, and
+Xinlong Wang. Emu3.5: Native multimodal models are world learners. arXiv preprint arXiv:2510.26583,
+2025. URL https://arxiv.org/abs/2510.26583.
+17
+
+
+Chaorui Deng, Deyao Zhu, Kunchang Li, Chenhui Gou, Feng Li, Zeyu Wang, Shu Zhong, Weihao Yu,
+Xiaonan Nie, Ziang Song, Guang Shi, and Haoqi Fan. Emerging Properties in Unified Multimodal
+Pretraining, 2025. URL https://arxiv.org/abs/2505.14683.
+Hao Fei, Shengqiong Wu, Hanwang Zhang, Tat-Seng Chua, and Shuicheng Yan. VITRON: A Unified
+Pixel-level Vision LLM for Understanding, Generating, Segmenting, Editing. In Advances in Neural
+Information Processing Systems, volume 37, 2024. URL https://proceedings.neurips.cc
+/paper_files/paper/2024/hash/68bad5506f0f9eea7ae75f01ae00d5e2-Abstrac
+t-Conference.html.
+Dhruba Ghosh, Hanna Hajishirzi, and Ludwig Schmidt. GenEval: An Object-Focused Framework for
+Evaluating Text-to-Image Alignment, 2023. URL https://arxiv.org/abs/2310.11513.
+Jiaming Han, Hao Chen, Yang Zhao, Hanyu Wang, Qi Zhao, Ziyan Yang, Hao He, Xiangyu Yue, and Lu Jiang.
+Vision as a Dialect: Unifying Visual Understanding and Generation via Text-Aligned Representations. In
+Advances in Neural Information Processing Systems, volume 38, 2025. URL https://papers.nips.
+cc/paper_files/paper/2025/hash/e87b1e06be8c3594c810e8991e77ea40-Abstr
+act-Conference.html.
+Cheng-Yu Hsieh, Jieyu Zhang, Zixian Ma, Aniruddha Kembhavi, and Ranjay Krishna. SugarCrepe: Fixing
+Hackable Benchmarks for Vision-Language Compositionality. In Thirty-Seventh Conference on Neural
+Information Processing Systems Datasets and Benchmarks Track, 2023. URL https://arxiv.org/
+abs/2306.14610.
+Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and
+Weizhu Chen. LoRA: Low-Rank Adaptation of Large Language Models, 2021. URL https://arxiv.
+org/abs/2106.09685.
+Wenxuan Huang, Shuang Chen, Zheyong Xie, Shaosheng Cao, Shixiang Tang, Yufan Shen, Qingyu Yin,
+Wenbo Hu, Xiaoman Wang, Yuntian Tang, Junbo Qiao, Hangyu Guo, Yao Hu, Zhenfei Yin, Philip
+Torr, Yu Cheng, Wanli Ouyang, and Shaohui Lin. Interleaving Reasoning for Better Text-to-Image
+Generation. In International Conference on Learning Representations, pages 106153–106182, 2026. URL
+https://proceedings.iclr.cc/paper_files/paper/2026/hash/ad48f017e6c3
+d474caf511208e600459-Abstract-Conference.html.
+Gabriel Ilharco, Marco Tulio Ribeiro, Mitchell Wortsman, Suchin Gururangan, Ludwig Schmidt, Hannaneh
+Hajishirzi, and Ali Farhadi. Editing Models with Task Arithmetic, 2023. URL https://arxiv.org/
+abs/2212.04089.
+Jingjing Jiang, Chongjie Si, Jun Luo, Hanwang Zhang, and Chao Ma. Co-Reinforcement Learning for Unified
+Multimodal Understanding and Generation, 2025. URL https://arxiv.org/abs/2505.17534.
+Weiyang Jin, Yuwei Niu, Jiaqi Liao, Chengqi Duan, Aoxue Li, Shenghua Gao, and Xihui Liu. SRUM:
+Fine-Grained Self-Rewarding for Unified Multimodal Models, 2026. URL https://arxiv.org/ab
+s/2510.12784.
+Bo Li, Yida Yin, Wenhao Chai, Xingyu Fu, and Zhuang Liu. UEval: A Benchmark for Unified Multimodal
+Generation, 2026. URL https://arxiv.org/abs/2601.22155.
+Chuang Lin, Yi Jiang, Lizhen Qu, Zehuan Yuan, and Jianfei Cai. Generative Region-Language Pretraining
+for Open-Ended Object Detection. In Proceedings of the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, pages 13958–13968, 2024. URL https://openaccess.thecvf.com/cont
+ent/CVPR2024/html/Lin_Generative_Region-Language_Pretraining_for_Open
+-Ended_Object_Detection_CVPR_2024_paper.html.
+Jinyu Liu, Xincheng Shuai, Henghui Ding, and Yu-Gang Jiang. Unison: Benchmarking unified multimodal
+models via synergistic understanding and generation. In International Conference on Machine Learning,
+2026a. URL https://github.com/FudanCVL/Unison.
+Shilong Liu, Zhaoyang Zeng, Tianhe Ren, Feng Li, Hao Zhang, Jie Yang, Qing Jiang, Chunyuan Li, Jianwei
+18
+
+
+Yang, Hang Su, Jun Zhu, and Lei Zhang. Grounding DINO: Marrying DINO with Grounded Pre-Training
+for Open-Set Object Detection, 2024a. URL https://arxiv.org/abs/2303.05499.
+Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang,
+Conghui He, Ziwei Liu, Kai Chen, and Dahua Lin. MMBench: Is Your Multi-modal Model an All-around
+Player?, 2024b. URL https://arxiv.org/abs/2307.06281.
+Zeyu Liu, Zanlin Ni, Yang Yue, Cheng Da, Huan Yang, Di Zhang, Kun Gai, and Gao Huang. Steering
+Visual Generation in Unified Multimodal Models with Understanding Supervision, 2026b. URL https:
+//arxiv.org/abs/2605.05781.
+Pan Lu, Hritik Bansal, Tony Xia, Jiacheng Liu, Chunyuan Li, Hannaneh Hajishirzi, Hao Cheng, Kai-Wei
+Chang, Michel Galley, and Jianfeng Gao. MathVista: Evaluating Mathematical Reasoning of Foundation
+Models in Visual Contexts, 2024. URL https://arxiv.org/abs/2310.02255.
+Yinyi Luo, Haoyue Bai, Yi Ge, Nilton Cesar Rojas Vales, Marios Savvides, and Jindong Wang. FlexUMM:
+Flexible representation learning for unified multimodal models. arXiv preprint arXiv:2610.22682, 2026a.
+URL https://arxiv.org/abs/2610.22682.
+Yinyi Luo, Hayes Bai, Yiqiao Jin, Wenyue Hua, Srijan Kumar, Marios Savvides, Qingsong Wen, and Jindong
+Wang. Beyond structural unification: A perspective and roadmap on unified multimodal models. arXiv
+preprint arXiv:2610.35906, 2026b. URL https://arxiv.org/abs/2610.35906.
+Yinyi Luo, Wenwen Wang, Hayes Bai, Marios Savvides, and Jindong Wang. LatentUMM: Dual Latent
+Alignment for Unified Multimodal Models, 2026c. URL https://arxiv.org/abs/2605.17766.
+Yinyi Luo, Wenwen Wang, Hayes Bai, Hongyu Zhu, Hao Chen, Pan He, Marios Savvides, Sharon Li,
+and Jindong Wang. TorchUMM: A Unified Multimodal Model Codebase for Evaluation, Analysis, and
+Post-training. In Advances in Neural Information Processing Systems (NeurIPS), 2026d.
+Yiyang Ma, Xingchao Liu, Xiaokang Chen, Wen Liu, Chengyue Wu, Zhiyu Wu, Zizheng Pan, Zhenda
+Xie, Haowei Zhang, Xingkai Yu, Liang Zhao, Yisong Wang, Jiaying Liu, and Chong Ruan. JanusFlow:
+Harmonizing autoregression and rectified flow for unified multimodal understanding and generation. In
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pages
+7739–7751, 2025. URL https://openaccess.thecvf.com/content/CVPR2025/html/
+Ma_JanusFlow_Harmonizing_Autoregression_and_Rectified_Flow_for_Unifi
+ed_Multimodal_Understanding_CVPR_2025_paper.html.
+Weijia Mao, Zhenheng Yang, and Mike Zheng Shou. UniRL: Self-Improving Unified Multimodal Models via
+Supervised and Reinforcement Learning, 2025. URL https://arxiv.org/abs/2505.23380.
+Sicheng Mo, Thao Nguyen, Xun Huang, Siddharth Srinivasan Iyer, Yijun Li, Yuchen Liu, Abhishek Tandon,
+Eli Shechtman, Krishna Kumar Singh, Yong Jae Lee, Bolei Zhou, and Yuheng Li. X-Fusion: Introducing
+New Modality to Frozen Large Language Models.
+In Proceedings of the IEEE/CVF International
+Conference on Computer Vision, pages 228–238, 2025. URL https://openaccess.thecvf.co
+m/content/ICCV2025/html/Mo_X-Fusion_Introducing_New_Modality_to_Froz
+en_Large_Language_Models_ICCV_2025_paper.html.
+Yuwei Niu, Munan Ning, Mengren Zheng, Weiyang Jin, Bin Lin, Peng Jin, Jiaqi Liao, Chaoran Feng, Fanqing
+Meng, Kunpeng Ning, Bin Zhu, and Li Yuan. WISE: A World Knowledge-Informed Semantic Evaluation
+for Text-to-Image Generation, 2026. URL https://arxiv.org/abs/2503.07265.
+Yasumasa Onoe, Sunayana Rane, Zachary Berger, Yonatan Bitton, Jaemin Cho, Roopal Garg, Alexander Ku,
+Zarana Parekh, Jordi Pont-Tuset, Garrett Tanzer, Su Wang, and Jason Baldridge. DOCCI: Descriptions of
+Connected and Contrasting Images, 2024. URL https://arxiv.org/abs/2404.19753.
+Jiadong Pan, Liang Li, Yuxin Peng, Yu-Ming Tang, Shuohuan Wang, Yu Sun, Hua Wu, Qingming Huang,
+and Haifeng Wang. Learning to Generate via Understanding: Understanding-Driven Intrinsic Rewarding
+for Unified Multimodal Models, 2026. URL https://arxiv.org/abs/2603.06043.
+19
+
+
+Liao Qu, Huichao Zhang, Yiheng Liu, Xu Wang, Yi Jiang, Yiming Gao, Hu Ye, Daniel K. Du, Zehuan Yuan,
+and Xinglong Wu. TokenFlow: Unified Image Tokenizer for Multimodal Understanding and Generation. In
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 2545–2555,
+2025. URL https://openaccess.thecvf.com/content/CVPR2025/html/Qu_Token
+Flow_Unified_Image_Tokenizer_for_Multimodal_Understanding_and_Genera
+tion_CVPR_2025_paper.html.
+Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish
+Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen Krueger, and Ilya Sutskever. Learning
+Transferable Visual Models From Natural Language Supervision, 2021. URL https://arxiv.org/
+abs/2103.00020.
+Hanoona Rasheed, Muhammad Maaz, Sahal Shaji, Abdelrahman Shaker, Salman Khan, Hisham Cholakkal,
+Rao M. Anwer, Eric Xing, Ming-Hsuan Yang, and Fahad S. Khan. GLaMM: Pixel Grounding Large
+Multimodal Model. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern
+Recognition, pages 13009–13018, 2024. URL https://openaccess.thecvf.com/content/
+CVPR2024/html/Rasheed_GLaMM_Pixel_Grounding_Large_Multimodal_Model_C
+VPR_2024_paper.html.
+Yang Shi, Yuhao Dong, Yue Ding, Yuran Wang, Xuanyu Zhu, Sheng Zhou, Wenting Liu, Haochen Tian,
+Rundong Wang, Huanqian Wang, Zuyan Liu, Bohan Zeng, Ruizhe Chen, Qixun Wang, Zhuoran Zhang,
+Xinlong Chen, Chengzhuo Tong, Bozhou Li, Qiang Liu, Haotian Wang, Wenjing Yang, Yuanxing Zhang,
+Pengfei Wan, Yi-Fan Zhang, and Ziwei Liu. RealUnify: Do Unified Models Truly Benefit from Unification?
+A Comprehensive Benchmark, 2026. URL https://arxiv.org/abs/2509.24897.
+Zhaolong Su, Wang Lu, Hao Chen, Sharon Li, and Jindong Wang. UniGame: Turning a Unified Multimodal
+Model Into Its Own Adversary. In Proceedings of the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, pages 37632–37641, 2026. URL https://openaccess.thecvf.com/cont
+ent/CVPR2026/html/Su_UniGame_Turning_a_Unified_Multimodal_Model_Into
+_Its_Own_Adversary_CVPR_2026_paper.html.
+Tristan Thrush, Ryan Jiang, Max Bartolo, Amanpreet Singh, Adina Williams, Douwe Kiela, and Candace
+Ross. Winoground: Probing Vision and Language Models for Visio-Linguistic Compositionality. In
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pages 5238–5248,
+2022. URL https://arxiv.org/abs/2204.03162.
+Dianyi Wang, Ruihang Li, Feng Han, Chaofan Ma, Wei Song, Siyuan Wang, Yibin Wang, Yi Xin, Hongjian
+Liu, Zhixiong Zhang, Shengyuan Ding, Tianhang Wang, Zhenglin Cheng, Tao Lin, Cheng Jin, Kaicheng
+Yu, Jingjing Chen, Wenjie Wang, Zhongyu Wei, and Jiaqi Wang. DeepGen 1.0: A Lightweight Unified
+Multimodal Model for Advancing Image Generation and Editing, 2026a. URL https://arxiv.org/
+abs/2602.12205.
+Guo-Hua Wang, Shanshan Zhao, Xinjie Zhang, Liangfu Cao, Pengxin Zhan, Lunhao Duan, Shiyin Lu,
+Minghao Fu, Xiaohao Chen, Jianshan Zhao, Yang Li, and Qing-Guo Chen. Ovis-U1 technical report.
+arXiv preprint arXiv:2506.23044, 2025. URL https://arxiv.org/abs/2506.23044.
+Xinlong Wang, Yufeng Cui, Jinsheng Wang, Fan Zhang, Yueze Wang, Xiaosong Zhang, Zhengxiong Luo,
+Quan Sun, Zhen Li, Yuqi Wang, Qiying Yu, Yingli Zhao, Yulong Ao, Xuebin Min, Chunlei Men, Boya
+Wu, Bo Zhao, Bowen Zhang, Liangdong Wang, Guang Liu, Zheqi He, Xi Yang, Jingjing Liu, Yonghua
+Lin, Zhongyuan Wang, and Tiejun Huang. Multimodal learning with next-token prediction for large
+multimodal models. Nature, 650(8101):327–333, 2026b. doi: 10.1038/s41586-025-10041-x. URL
+https://www.nature.com/articles/s41586-025-10041-x.
+Zirui Wang, Zhizhou Sha, Zheng Ding, Yilin Wang, and Zhuowen Tu. TokenCompose: Text-to-Image
+Diffusion with Token-level Supervision, 2024. URL https://arxiv.org/abs/2312.03626.
+Chengyue Wu, Xiaokang Chen, Zhiyu Wu, Yiyang Ma, Xingchao Liu, Zizheng Pan, Wen Liu, Zhenda
+Xie, Xingkai Yu, Chong Ruan, and Ping Luo. Janus: Decoupling visual encoding for unified multimodal
+20
+
+
+understanding and generation. In Proceedings of the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition (CVPR), pages 12966–12977, 2025. URL https://openaccess.thecvf.co
+m/content/CVPR2025/html/Wu_Janus_Decoupling_Visual_Encoding_for_Unif
+ied_Multimodal_Understanding_and_Generation_CVPR_2025_paper.html.
+Chenyuan Wu, Jiahao Wang, Pengfei Zheng, Ruiran Yan, Shitao Xiao, Xin Luo, Yueze Wang, Wanli Li, Xiyan
+Jiang, Yexin Liu, Junjie Zhou, Ziyi Xia, Ze Liu, Chaofan Li, Haoge Deng, Kun Luo, Bo Zhang, Jiajun
+Zhang, Dong Liu, Defu Lian, Xinlong Wang, Zhongyuan Wang, Tiejun Huang, and Zheng Liu. OmniGen2:
+Towards instruction-aligned multimodal generation. In Proceedings of the IEEE/CVF Conference on
+Computer Vision and Pattern Recognition (CVPR), pages 21964–21975, 2026a. URL https://open
+access.thecvf.com/content/CVPR2026/html/Wu_OmniGen2_Towards_Instruct
+ion-Aligned_Multimodal_Generation_CVPR_2026_paper.html.
+Penghao Wu, Haiwen Diao, Weichen Fan, Lewei Lu, Dahua Lin, and Ziwei Liu. Uncovering Understanding-
+Generation Synergy in Native Unified Multimodal Models: From Representation, Task to System, 2026b.
+URL https://arxiv.org/abs/2609.01607.
+Shengqiong Wu, Hao Fei, Leigang Qu, Wei Ji, and Tat-Seng Chua. NExT-GPT: Any-to-Any Multimodal LLM.
+In Proceedings of the 41st International Conference on Machine Learning, volume 235 of Proceedings of
+Machine Learning Research, pages 53366–53397. PMLR, 2024. URL https://proceedings.mlr.
+press/v235/wu24e.html.
+Shengqiong Wu, Bobo Li, Xinkai Wang, Xiangtai Li, Lei Cui, Furu Wei, Shuicheng Yan, Hao Fei, and
+Tat-Seng Chua. Synergizing Understanding and Generation with Interleaved Analyzing-Drafting Thinking.
+In International Conference on Learning Representations, 2026c. URL https://openreview.net
+/forum?id=GtqmPJf00A.
+Chunyu Xie, Bin Wang, Fanjing Kong, Jincheng Li, Dawei Liang, Gengshen Zhang, Dawei Leng, and Yuhui
+Yin. FG-CLIP: Fine-Grained Visual and Textual Alignment, 2025a. URL https://arxiv.org/ab
+s/2505.05071.
+Ji Xie, Trevor Darrell, Luke Zettlemoyer, and Xudong Wang. Reconstruction Alignment Improves Unified
+Multimodal Models. In International Conference on Learning Representations, pages 120095–120137,
+2026. URL https://proceedings.iclr.cc/paper_files/paper/2026/hash/c34d
+dd05eb089991f06f3c5dc36836e0-Abstract-Conference.html.
+Jinheng Xie, Weijia Mao, Zechen Bai, David Junhao Zhang, Weihao Wang, Kevin Qinghong Lin, Yuchao
+Gu, Zhijie Chen, Zhenheng Yang, and Mike Zheng Shou. Show-o: One Single Transformer to Unify
+Multimodal Understanding and Generation. In International Conference on Learning Representations,
+pages 28240–28264, 2025b. URL https://proceedings.iclr.cc/paper_files/paper/
+2025/hash/45f0d179ef7e10eb7366550cd4e574ae-Abstract-Conference.html.
+Jinheng Xie, Zhenheng Yang, and Mike Zheng Shou. Show-o2: Improved Native Unified Multimodal
+Models. In Advances in Neural Information Processing Systems, volume 38, pages 47490–47518. Curran
+Associates, Inc., 2025c. doi: 10.52202/085713-1584. URL https://proceedings.neurips.cc
+/paper_files/paper/2025/hash/43e8fd8b9581faa71a6a61602bc28435-Abstrac
+t-Conference.html.
+An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao,
+Chengen Huang, Chenxu Lv, Chujie Zheng, Dayiheng Liu, Fan Zhou, Fei Huang, Feng Hu, Hao Ge,
+Haoran Wei, Huan Lin, Jialong Tang, Jian Yang, Jianhong Tu, Jianwei Zhang, Jianxin Yang, Jiaxi Yang,
+Jing Zhou, Jingren Zhou, Junyang Lin, Kai Dang, Keqin Bao, Kexin Yang, Le Yu, Lianghao Deng,
+Mei Li, Mingfeng Xue, Mingze Li, Pei Zhang, Peng Wang, Qin Zhu, Rui Men, Ruize Gao, Shixuan
+Liu, Shuang Luo, Tianhao Li, Tianyi Tang, Wenbiao Yin, Xingzhang Ren, Xinyu Wang, Xinyu Zhang,
+Xuancheng Ren, Yang Fan, Yang Su, Yichang Zhang, Yinger Zhang, Yu Wan, Yuqiong Liu, Zekun
+Wang, Zeyu Cui, Zhenru Zhang, Zhipeng Zhou, and Zihan Qiu. Qwen3 Technical Report, 2025a. URL
+https://arxiv.org/abs/2505.09388.
+21
+
+
+Ling Yang, Ye Tian, Bowen Li, Xinchen Zhang, Ke Shen, Yunhai Tong, and Mengdi Wang. MMaDA:
+Multimodal large diffusion language models. In Advances in Neural Information Processing Systems,
+volume 38, pages 138867–138907, 2025b. doi: 10.52202/085713-4636. URL https://proceeding
+s.neurips.cc/paper_files/paper/2025/hash/caa934a507a952698d54efb2484
+5fc4b-Abstract-Conference.html.
+Tianhe Yu, Saurabh Kumar, Abhishek Gupta, Sergey Levine, Karol Hausman, and Chelsea Finn. Gradient
+surgery for multi-task learning. In Advances in Neural Information Processing Systems, volume 33, pages
+5824–5836. Curran Associates, Inc., 2020. URL https://proceedings.neurips.cc/paper
+_files/paper/2020/file/3fe78a8acf5fda99de95303940a2420c-Paper.pdf.
+Weihao Yu, Zhengyuan Yang, Linjie Li, Jianfeng Wang, Kevin Lin, Zicheng Liu, Xinchao Wang, and
+Lijuan Wang. MM-Vet: Evaluating Large Multimodal Models for Integrated Capabilities, 2023. URL
+https://arxiv.org/abs/2308.02490.
+Xiang Yue, Yuansheng Ni, Kai Zhang, Tianyu Zheng, Ruoqi Liu, Ge Zhang, Samuel Stevens, Dongfu Jiang,
+Weiming Ren, Yuxuan Sun, Cong Wei, Botao Yu, Ruibin Yuan, Renliang Sun, Ming Yin, Boyuan Zheng,
+Zhenzhu Yang, Yibo Liu, Wenhao Huang, Huan Sun, Yu Su, and Wenhu Chen. MMMU: A Massive
+Multi-discipline Multimodal Understanding and Reasoning Benchmark for Expert AGI, 2024. URL
+https://arxiv.org/abs/2311.16502.
+Mert Yuksekgonul, Federico Bianchi, Pratyusha Kalluri, Dan Jurafsky, and James Zou. When and why Vision-
+Language Models behave like Bags-of-Words, and what to do about it? In International Conference on
+Learning Representations, 2023. URL https://openreview.net/forum?id=KRLUvxh8uaX.
+Chunting Zhou, Lili Yu, Arun Babu, Kushal Tirumala, Michihiro Yasunaga, Leonid Shamis, Jacob Kahn,
+Xuezhe Ma, Luke Zettlemoyer, and Omer Levy. Transfusion: Predict the Next Token and Diffuse Images
+with One Multi-Modal Model, 2024. URL https://arxiv.org/abs/2408.11039.
+Kai Zou, Zhiwei Zhao, Bin Liu, and Nenghai Yu. Advancing aesthetic image generation via composition
+transfer. International Journal of Computer Vision, 134:252, 2026. doi: 10.1007/s11263-026-02862-8.
+URL https://doi.org/10.1007/s11263-026-02862-8.
+22

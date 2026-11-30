@@ -1,0 +1,1312 @@
+Q-CamTuning: A Multimodal Large Language Model for Fine-Grained Quality
+Reasoning in Livestreaming Camera Tuning
+Yanchao Bi1, Pengfei Chen1, Yulong Yan2, Qian Zhang2, Biao Wang2, Leida Li1∗
+1School of Artificial Intelligence, Xidian University
+2Huawei Technologies Ltd.
+25171111423@stu.xidian.edu.cn, chenpengfei@xidian.edu.cn, ldli@xidian.edu.cn, ylyan17@fudan.edu.cn,
+qian.zh@huawei.com, wang-biao106@huawei.com
+Abstract
+With the popularization of livestreaming applications, auto-
+matic camera tuning has become indispensable for ordinary
+users to enjoy high Quality of Experience (QoE). However,
+the existing Image Quality Assessment (IQA) methods face
+two challenges in camera tuning. First, they struggle to iden-
+tify subtle quality difference between images, which is com-
+mon in camera tuning. Second, the ability to explain fine-
+grained differences and to provide suggestions for camera
+tuning are even more lacking. To address these challenges,
+we first construct FGLive-Comments, an instruction tuning
+dataset with rich annotations of both preferences for fine-
+grained image pairs and quality reasoning from global and
+local visual evidence, which supports selective adjustment
+recommendations of camera parameters. Based on FGLive-
+Comments, we develop Q-CamTuning, a multimodal large
+language model for livestreaming camera tuning. Its progres-
+sive perception–evidence–guidance framework learns quality-
+aware visual representations, enhances fine-grained reason-
+ing with global–local evidence, and maps quality issues to
+camera-parameter adjustment directions. Extensive experi-
+mental results demonstrate that Q-CamTuning outperforms
+existing IQA models in both quality scoring and fine-grained
+image pair ranking. User study also validates its ability to
+recommend camera tuning suggestions.
+Introduction
+With the rapid growth of mobile livestreaming in entertain-
+ment, e-commerce, and content creation, automatic camera
+tuning has become increasingly important for image quality
+and user experience (Gilstrap and Gilstrap 2023; Hamilton,
+Garretson, and Kerne 2014). Unlike traditional photography,
+livestreaming does not allow for post-capture correction, i.e.
+camera settings must be adjusted in real time as scenes and
+parameter configurations change. A typical tuning system
+generates candidate images of the scene under different con-
+figurations and uses image quality assessment (IQA) to per-
+form parameter selection and refinement (Sheng et al. 2026).
+Therefore, IQA should not only compare the relative qual-
+ity of candidate images but also guide subsequent quality
+improvement.
+Most existing blind image quality assessment (BIQA)
+methods represent image quality using a single scalar
+score (Mittal, Moorthy, and Bovik 2012; Su et al. 2020;
+Ke et al. 2021; Yang et al. 2022). Although effective for
+∗Corresponding author.
+Copyright © 2027, Association for the Advancement of Artificial
+Intelligence (www.aaai.org). All rights reserved.
+Global Exposure: …... Image B has more visible detail and better 
+visibility......
+Face Quality: Image B shows clearer facial feature visibility …... 
+Conclusion: Image B has …... clearer facial features and more 
+usable detail, while Image A has darker tones……
+Therefore, Image B has better quality.
+Image A 
+Image B 
+<think>
+...... Image A seems slightly more detailed in
+terms of texture and color, but both are
+equally clear and exhibit minimal noise or
+distortion …... Based on the clarity and detail,
+Image A might be the cleaner option…...
+</think>
+<answer>Image A</answer>
+Sharpness
+WB Temp.
+(a) Coarse-grained Comparison Reasoning 
+(b) Dimension-aware Adjustment Guidance (Ours)
+Adjustment Guidance for Preferred Image
+Q-Insight
+Q-CamTuning-G
+Soft around edges
+Warm color cast
+Adjustable Issues:
+Suggestion:
+Issue 
+Diagnosis
+Guided
+Adjustment
+✗
+✓
+✓
+Figure 1: Motivation. Coarse-grained preference reasoning
+may yield incorrect attribute-aware judgment, while the pro-
+posed Q-CamTuning performs comparison and further rec-
+ommends camera-parameter adjustment directions.
+distinguishing pronounced quality differences, they provide
+limited support for fine-grained camera adjustment. Small
+parameter variations often produce images with highly sim-
+ilar content whose differences appear only in specific at-
+tributes, such as noise, sharpness, exposure, and face quality.
+To address the above challenge, TuningIQA (Sheng et al.
+2026) introduced FGLive-10K and jointly learns overall
+quality regression and pairwise ranking from multi-attribute
+quality and fine-grained preference annotations. However, it
+provides only numerical quality predictions and preference
+results, without explaining the visual evidence underlying
+its judgments. Such interpretability is essential for camera
+tuning, where reliable parameter adjustment requires under-
+standing which quality attributes determine the preference.
+Multimodal large language models (MLLMs) have ex-
+tended image quality assessment beyond score prediction
+to degradation perception and quality reasoning (Wu et al.
+2024a; You et al. 2024; Wu et al. 2024b). Existing meth-
+ods model quality using text-defined levels, pairwise com-
+parisons, or score distributions (Wu et al. 2023; Zhu et al.
+2024; You et al. 2025), while reinforcement-learning-based
+approaches further improve degradation perception and qual-
+ity reasoning (Li et al. 2026).
+MLLM-based IQA extends quality assessment beyond
+score prediction to distortion identification, image compari-
+arXiv:2611.03007v1  [cs.CV]  2 Nov 2026
+
+
+son, and quality reasoning. However, two limitations remain
+in camera-tuning scenarios. First, these methods may fail to
+perceive subtle differences between visually similar images,
+even when producing plausible explanations. Second, they
+stop at quality assessment and cannot identify actionable is-
+sues in the preferred image or recommend camera-parameter
+adjustment directions. Thus, the process from fine-grained
+quality perception to tuning guidance remains incomplete.
+To address these limitations, we build FGLive-Comments,
+a
+multi-modal
+dataset
+for
+camera
+tuning
+with
+hu-
+man–machine collaborative annotation, and based upon
+which we further propose Q-CamTuning, a new multimodal
+large language model for camera tuning quality reasoning.
+FGLive-Comments provides global and local evidence for
+perceptible differences in sharpness, noise, exposure, and
+face quality, together with residual quality issues and selec-
+tive parameter adjustment suggestions. Q-CamTuning adopts
+a progressive perception–evidence–guidance framework: it
+first establishes quality perception through scoring and pair-
+wise ranking, then organizes visual evidence to support fine-
+grained preference reasoning, and finally maps actionable
+issues recommendations to camera-parameter adjustment.
+The main contributions of this work are summarized as
+follows:
+• We construct FGLive-Comments, an instruction-tuning
+dataset that provides evidence-grounded explanations of
+fine-grained quality differences and selective parameter
+guidance for livestreaming camera tuning.
+• We propose Q-CamTuning, a new multimodal large lan-
+guage model that progressively learns quality perception,
+evidence-based reasoning, and parameter-direction rec-
+ommendation, unifying fine-grained quality assessment
+with camera-tuning guidance.
+• We validate Q-CamTuning through quantitative evalua-
+tion of quality scoring and ranking, and subjective evalua-
+tion of quality reasoning and parameter guidance, demon-
+strating reliable quality discrimination capability and use-
+ful tuning recommendations.
+Related Work
+Blind and Fine-Grained Image Quality Assessment
+BIQA predicts perceptual quality without a reference image.
+Early methods, such as BRISQUE (Mittal, Moorthy, and
+Bovik 2012) and NIQE (Mittal, Soundararajan, and Bovik
+2012), measured deviations from natural scene statistics.
+Deep models, including MetaIQA (Zhu et al. 2020), Hy-
+perIQA (Su et al. 2020), TReS (Golestaneh, Dadsetan, and
+Kitani 2022), MUSIQ (Ke et al. 2021), and MANIQA (Yang
+et al. 2022), improved quality prediction by learning content-
+and distortion-aware representations. However, most BIQA
+methods output a single quality score and cannot explic-
+itly distinguish subtle differences between images. Pairwise
+methods such as RankIQA (Liu, Van De Weijer, and Bag-
+danov 2017) and PieAPP (Prashnani et al. 2018) address this
+limitation by directly learning relative quality preferences.
+For camera tuning, TuningIQA (Sheng et al. 2026) in-
+troduced FGLive-10K, which provides overall and multi-
+attribute quality annotations together with fine-grained pair-
+wise preferences. TuningIQA jointly learns quality regres-
+sion and pairwise ranking to distinguish similar candidate
+images captured under different camera settings. Neverthe-
+less, existing methods primarily output scores, attribute pre-
+dictions, or preference results, without explaining the sup-
+porting visual evidence or translating residual quality issues
+in the preferred image into camera-parameter guidance.
+MLLM-based Image Quality Assessment
+MLLMs have extended IQA from numerical prediction
+to language-based quality perception and reasoning. Q-
+Bench, Q-Bench+, and Q-Instruct evaluate low-level per-
+ception, quality judgment, and degradation understanding.
+Q-Align (Wu et al. 2023), Compare2Score (Zhu et al.
+2024), and DeQA-Score (You et al. 2025) estimate quality
+through discrete levels, quality comparisons, or score distri-
+butions. DepictQA (You et al. 2024) and Co-Instruct (Wu
+et al. 2024b) support quality description and comparative
+explanation, while Q-Ground (Chen et al. 2024), ViDA-
+UGC (Liao et al. 2025), and iDETEX (Zhao et al. 2025)
+further model localized degradations. Q-Insight (Li et al.
+2026) and VisualQuality-R1 (Wu et al. 2026) employ rein-
+forcement learning to improve quality scoring and reasoning.
+Despite these advances, existing MLLM-based IQA meth-
+ods struggle to distinguish the subtle quality differences com-
+monly encountered in camera tuning or provide explanations
+grounded in such differences. Moreover, they cannot diag-
+nose actionable issues in the preferred image or recommend
+corresponding camera-parameter adjustment directions. The
+objective of this work is to unify fine-grained quality discrim-
+ination, evidence-based explanation, and selective parameter
+guidance for livestreaming camera tuning.
+FGLive-Comments
+Data Source
+We construct FGLive-Comments based on FGLive-10K, a
+fine-grained BIQA dataset for livestreaming camera tun-
+ing (Sheng et al. 2026). FGLive-10K contains 10,185 high-
+resolution images captured under diverse scenes and camera
+settings, with 50,925 annotations for overall quality, sharp-
+ness, noise, exposure, and face quality, as well as 19,234
+fine-grained pairwise preferences. It comprises 451 training
+scenes and 104 test scenes. The training split contains 8,148
+images and 72,678 image pairs, including 57,149 coarse-
+grained pairs and 15,529 fine-grained pairs, while the test
+split contains 2,037 images and 3,705 fine-grained pairs.
+Because our task requires a clear preferred image, we dis-
+card pairs labeled as similar and retain 13,365 fine-grained
+pairs. We expand their attribute annotations and pairwise
+preferences into structured instructions containing quality-
+difference explanations, global or local visual evidence,
+image-level summaries, and selective parameter-adjustment
+directions for residual issues in preferred images.
+Human–Machine Collaborative Annotation
+As illustrated in Fig. 2, we construct FGLive-Comments
+through a human–machine collaborative annotation pipeline.
+
+
+Step-1: Differentiation 
+Dimensions Identification
+Assessment Dimensions:
+Sharpness :
+A   >   B
+Noise:
+A   <   B
+Exposure:
+A   =   B
+Overall: Image A Better
+Differential Dimensions：
+Assess only dimensions with 
+quality differences
+Sharpness
+(0 vs 50)
+Parameter
+Interaction
+Graph
+Contrast
+(5 vs -35)
+Saturation
+(49 vs 49)
+ISO
+(160 vs 160)
+Shutter
+Speed
+(1/60 vs 
+1/60)
+Aperture
+(F1.2 vs F1.2)
+Color Temperature
+(4800 vs 4800)
+Camera Parameter
+Step-2: Quality Analysis Across Difference Dimensions & Parameter Tuning
+Image A
+Image B
+Face Quality:
+A   >   B
+Sharpness :
+A   >   B
+Noise :
+A   <   B
+Face Quality : A   >   B
+Global Quality Assessment
+Visual Quality Summary​
+Parameter Tuning Recommendations​ ​ 
+Step-3: Description
+Parameter Tuning Recommendations
+Global/ Local Quality Assessment
+Image-level Quality Summary
+Dimensional Quality Analysis
+Four-part Composition:
+Local Region Analysis
+Other Dimensions
+Global Sharpness/Noise/Exposure: Image A/B
+looks ……, while Image B/A appears …....
+A / B Better
+Known Dimensions GT
+Unknown dimension GT
+Description-wise GT Verification
+Dimension-wise Description Generation
+(value optional)
+Comparing the two images, quality differences are
+observed in the dimensions of sharpness, noise, and
+face quality.
+Global Sharpness: Image A looks sharper overall,
+with more distinct edges and finer texture detail
+across the frame, while Image B appears slightly
+softer and shows less definition in its textures.
+Cardigan Sleeve Texture Noise: Both images
+show visible grain on the fabric, but Image B
+appears slightly less noisy on the sleeve surface,
+while Image A has more noticeable speckles across
+the knit pattern.
+Face Quality: Both images show some softness on
+the skin, but Image A shows more detail in the
+eyelashes and skin texture, while Image B appears
+noticeably blurrier with less distinct facial features.
+Conclusion: Image A is superior due to clearer
+sharpness and facial detail, while Image B suffers
+from
+noticeable
+softness
+and
+reduced
+texture
+definition. Therefore, Image A has better quality.
+Camera Parameter Recommended: Image A
+delivers superior quality, but noise shows slight
+shadow grain. A slight decrease in Contrast softens
+noise, while a slight decrease in Color Temperature
+corrects the warm cast, preserving natural skin
+tones. Therefore, recommend slightly decreasing
+Contrast and slightly decreasing Color Temperature.
+Recommended 
+regions
+region_name Sharpness/Noise/Exposure: Both
+images show…, but Image B/A appears…,
+while Image A/B has more….
+Local description 
+Suggested Region
+region_name: Cardigan Sleeve
+box_A: [0.42, 0.13, 0.82, 0.29]
+box_B: [0.42, 0.13, 0.82, 0.29]
+reason: …mid-tone textures …
+face detection
+Face Quality
+Face Quality: Both images show…, but Image A
+shows more detail…, while Image B appears
+noticeably blurrier with less ….
+A / B Better
+A / B Better
+No more than 3
+Conclusion
+Conclusion: Image A is superior due to clearer
+sharpness…, while Image B suffers from noticeable….
+Therefore, Image A has better quality.
+success
+failure
+Retry
+noise
+Camera Parameter Recommended: Image A delivers superior
+quality, but noise shows slight shadow grain. A slight ….
+Therefore,
+recommend
+slightly
+decreasing
+Contrast
+and
+slightly decreasing Color Temperature.
+Parameter Tuning Recommendations
+Recommended 
+Dimension
+(optional)
+√
+Quality Tuning 
+＋
+crop
+Global description
+All tried regions
+A / B Better
+Visual Quality Summary​
+Regional Description
+Facial Region Description
+Match?
+Shared
+Quality-Dimension
+Verifier
+Inferred Dimension
+Match
+failure
+Description 
+Tk
+Visual 
+Evidence Ik
+Retry
+(≤3)
+Local Evidence Search
+Try Next Region (≤3)
+Reference 
+GT
+Verification Pair (Ik, Tk)
+Regenerate
+Accept Tk
+Global
+Local
+Face
+Figure 2: Dimension-wise Data Generation and Verification Pipeline.
+For each image pair, we determine the preferred image from
+the overall preference label. Among sharpness, noise, expo-
+sure, and face quality, we retain only dimensions with a clear
+A/B preference and exclude those labeled as similar. Rather
+than directly converting these labels into text, we generate vi-
+sually grounded explanations that identify quality differences
+and explain their contributions to the overall preference.
+Evidence-Constrained Quality Description. For each
+selected dimension, we adopt a global-to-local evidence gen-
+eration strategy. For sharpness, noise, and exposure, a global
+description is first generated from the image pair. A quality-
+dimension validator, without access to the ground-truth at-
+tribute label, then infers the relative quality from the images
+and description. The description is retained if its prediction
+matches the label; otherwise, local evidence search is per-
+formed to identify discriminative regions and generate crop-
+level descriptions. Each description undergoes the same ver-
+ification, with up to three candidate regions examined. For
+face quality, facial regions are directly cropped and processed
+using the same generation and verification procedure. This
+process reduces unsupported or label-inconsistent descrip-
+tions while grounding quality explanations in discriminative
+visual evidence.
+Image-Level Quality Summary. Using the validated
+dimension-level descriptions and their global and/or local
+evidence, we generate an image-level summary that inte-
+grates quality differences, identifies the main factors under-
+lying the overall preference, and determines the preferred
+image. The predicted preference is extracted from the sum-
+mary and checked against the FGLive-10K label. Inconsis-
+tent summaries are regenerated, ensuring alignment between
+the quality explanation and pairwise supervision.
+Selective Camera-Parameter Guidance. After deter-
+mining the preferred image, we assess whether it contains
+residual actionable quality issues rather than continuing the
+pairwise comparison. A dominant issue in sharpness, noise,
+or exposure is identified from the validated descriptions and
+visual evidence, which is then mapped to the correspond-
+ing parameter-adjustment direction. Color-temperature devi-
+ations are assessed independently, with an additional direc-
+tion provided for a cool or warm color cast when necessary.
+Thus, each sample contains at most one primary adjustment
+and one optional color-temperature adjustment. No recom-
+mendation is generated when the evidence is insufficient or
+no actionable issue exists.
+Each instruction contains attribute-level analysis, global
+or local evidence, an image-level summary, and selective pa-
+rameter guidance. After generating annotations for 13,365
+training pairs, we discard samples that fail dimension-level
+or image-level consistency checks or lack reliable evidence
+after repeated attempts. The resulting training and test sets
+contain 12,077 and 3,291 image-description pairs, respec-
+tively. All test samples are manually verified and corrected
+for evidence consistency, issue validity, and compliance with
+the predefined parameter-mapping rules.
+Q-CamTuning
+As illustrated in Fig. 3, Q-CamTuning adopts a two-stage pro-
+gressive training strategy that separates foundational quality
+perception from evidence-grounded tuning guidance. Stage-
+I optimizes the visual encoder and image projector while
+keeping the LLM frozen, using multi-attribute quality rating
+and fine-grained pairwise ranking supervision. The resulting
+model is termed Q-CamTuning-P, where “P” denotes percep-
+tion, as it establishes overall and attribute-level quality per-
+
+
+Stage1: Q-CamTuning-P 
+Stage2: Q-CamTuning-G 
+Image
+Encoder
+Image
+Projector
+Text
+Tokenizer
+Image
+Encoder
+Image
+Projector
+Text
+Tokenizer
+LoRA
+Weights
+Frozen
+Weights
+Image A
+Image B
+Image A Image B
+LLM
+Trainable
+Frozen
+Which image has better quality?
+Select Image A or Image B……
+How would you rate …? …using: 
+Excellent, Good, Fair, Poor, Bad.
+Question
+Question
+Which image shows better visual 
+quality?......not describe subtle… 
+dimension...For the better image, 
+identify at most one remaining 
+absolute issue…Independently 
+recommend Color Temperature ...
+FDEA
+LLM
+PQPM
+Multi-attribute Rating
+Fine-grained Rank
+𝑝p𝑎𝐵𝑎𝑑. . . 𝐸𝑥𝑐. , 𝑝𝑑
+𝑏𝐵𝑎𝑑. . . 𝐸𝑥𝑐.
+→ො𝑞𝑑
+𝑎, ො𝑞𝑑
+𝑏
+𝑑1 Overall
+Sharpness 
+Noise 
+Exposure
+Face Quality
+𝑑2
+𝑑3
+𝑑4
+𝑑5
+A < B
+A < B
+A < B
+A < B
+A < B
+Raw Patches
+Visual Tokens
+Image A/B
+Global Sharpness: Image B has more visible detail...
+Plaid Shirt Local Noise: Image B shows clearer fabric texture ...
+Global Exposure: Image B shows clearer fabric texture ....
+Face Quality: Image B shows clearer facial features and more visible detail ...
+Conclusion: ….Therefore, Image B has better quality.
+Camera Parameter Recommended: Image B has better quality, but it has a visible warm bias. 
+Therefore, recommend reducing Color Temperature.
+✓
+✓
+Figure 3: Progressive Training Strategy of Q-CamTuning.
+ception. Initialized from Q-CamTuning-P, Stage-II performs
+instruction tuning on FGLive-Comments to organize visual
+evidence into structured quality explanations, reason about
+image-level preferences, identify actionable issues in the pre-
+ferred image, and provide selective camera-parameter rec-
+ommendations. This stage produces Q-CamTuning-G, where
+“G” denotes guidance. Such progressive training ensures that
+camera-parameter recommendations are grounded in reliable
+fine-grained quality perception.
+Progressive Perception–Evidence–Guidance
+Training
+Stage-I: Perceptual Alignment. Stage-I focuses on visual
+perceptual alignment. Candidate images in livestreaming
+camera tuning usually share highly similar content and may
+differ only subtly in sharpness, noise, exposure, or face qual-
+ity. To make the visual representations sensitive to such differ-
+ences, we freeze the LLM while updating the visual encoder
+and the vision–language projection layer, thereby aligning
+the visual features with both overall and attribute-level qual-
+ity variations.
+We use three complementary supervision signals. Coarse-
+grained quality-distribution supervision establishes general
+image-level quality perception, while fine-grained pairwise
+ranking supervision enhances the discrimination of subtle
+preferences. Since fine-grained pairs contain only small qual-
+ity differences and thus provide difficult ranking signals, we
+additionally sample coarse-grained pairs with clear quality
+gaps as high-confidence ranking anchors. These samples bal-
+ance the difficulty of the ranking data and stabilize rela-
+tive preference learning. Specifically, the quality distribu-
+tion data consists of 57,149 image pairs from FGLive-10K
+whose overall quality score difference is larger than 0.8. Fol-
+lowing DeQA-Score, we convert continuous quality scores
+into probability distributions over five quality levels: Excel-
+lent, Good, Fair, Poor, and Bad. The ranking data comprises
+24,154 fine-grained pairs obtained from FGLive-Comments
+after removing textual descriptions and applying A/B flip-
+ping, together with 30,000 sampled coarse-grained pairs.
+Let P denote the training image pairs and D
+=
+{overall, sharpness, noise, exposure, face quality} denote
+the quality dimensions. For each pair (Ia, Ib) and attribute
+d, the model predicts quality distributions ˆqa
+d and ˆqb
+d, and a
+binary preference probability ˆcd
+ab. The objective of Stage-I
+is defined as:
+LS1 = λdistLdist + λdiffLdiff + λrankLrank,
+(1)
+where Ldist aligns the predicted quality distributions with the
+target distributions, Ldiff aligns the predicted distribution-
+induced score difference with the ground-truth score differ-
+ence, and Lrank is a binary cross-entropy loss for pairwise
+preference prediction:
+Lrank =
+1
+|P|
+X
+(Ia,Ib)∈P
+1
+|Dab|
+X
+d∈Dab
+BCE
+ cab
+d , ˆcab
+d
+
+,
+(2)
+where cab
+d ∈{0, 1} is the ground-truth preference label, ˆcab
+d
+is the predicted preference probability, and Dab contains the
+assessment targets with valid A/B labels.
+Through this stage, Q-CamTuning-P acquires overall and
+attribute-level quality perception, providing a stable percep-
+tual foundation for subsequent evidence selection and quality
+reasoning.
+Stage-II: Evidence-Guided Preference Reasoning and
+Parameter Guidance. As shown in Fig. 3, Stage-II is ini-
+tialized from Q-CamTuning-P to extend the quality percep-
+tion learned in Stage-I to evidence-guided image-level pref-
+erence reasoning and camera-parameter guidance. Although
+Q-CamTuning-P captures overall and attribute-level quality
+cues, different attributes depend on distinct visual evidence,
+which may not be adequately preserved by a shared fea-
+ture representation for attribute-level descriptions. We there-
+fore introduce the Frequency-Dimension Evidence Adapter
+(FDEA), which decouples evidence extraction into four
+attribute-aware branches to identify cues relevant to sharp-
+ness, noise, exposure, and face quality. Meanwhile, the stan-
+dard autoregressive CE objective over the full response may
+
+
+…
+Frequency 
+Decomposition
+LL
+LH
+HL
+HH
+Dimension-wise 
+Physics-guided 
+Pooling
+Dimension 
+Attention
+Fused Overall 
+Evidence E
+Exposure
+Expert
+Sharpness
+Expert
+Noise
+Expert
+Face Quality
+Expert
+Auxiliary 
+Quality Heads
+𝐿𝑎𝑢𝑥
+…
+Projected Visual
+Tokens 𝐻𝑣
+𝐻𝑣′
+×𝛼
+Training Only
+LL
+LH+HL
+LH+HL+HH
+All Bands
+Frequency-Dimension Evidence Adapter (FDEA)
+Figure 4: Frequency-Dimension Evidence Adapter.
+not reliably align diagnosed quality issues with controllable
+camera parameters. We thus introduce the Physical-Prior
+Quality-to-Parameter Mapping (PQPM) module to incorpo-
+rate physical quality-to-parameter priors into recommenda-
+tion generation. Together, these modules enable Stage-II to
+organize attribute-relevant evidence into structured quality
+explanations and generate selective camera-parameter rec-
+ommendations consistent with the diagnosed issues.
+Accordingly, Stage-II adopts parameter-efficient instruc-
+tion tuning on FGLive-Comments by freezing the visual
+encoder, vision-to-language projection layer, and base lan-
+guage model while jointly optimizing the LoRA, FDEA, and
+PQPM parameters. Given an instruction x and its target re-
+sponse y = (y1, . . . , yT ), the CE loss is defined as:
+LCE = −
+1
+PT
+t=1 mt
+T
+X
+t=1
+mt log pθ (yt | y<t, Ia, Ib, x) ,
+(3)
+where mt ∈{0, 1} indicates whether the t-th response token
+is supervised. Together with the FDEA and PQPM auxiliary
+objectives defined below, the overall Stage-II objective is
+LS2 = LCE + LFDEA + λPQPMLPQPM,
+(4)
+where LFDEA denotes the combined auxiliary losses for
+attribute-aware evidence learning, and LPQPM is an ad-
+ditional CE loss computed with a mask restricted to the
+parameter-recommendation field. The coefficient λPQPM
+controls its contribution to the overall objective.
+Frequency-Dimension Evidence Adapter
+As illustrated in Fig. 4, FDEA applies a one-level Haar trans-
+form to raw image patches, obtaining the LL, LH, HL, and
+HH frequency bands. Statistics from the selected bands are
+aligned with the projected visual tokens and processed by
+four lightweight attribute-specific branches. Specifically, the
+exposure branch uses LL, the sharpness branch uses LH
+and HL, the noise branch uses LH, HL, and HH, and the
+face-quality branch integrates all four bands. This frequency
+decomposition enables each branch to extract visual evidence
+suited to its corresponding quality attribute.
+For image Ii, let Hv,i ∈RNi×C denote its Ni projected
+visual tokens and gi = Mean(Hv,i) denote the global vi-
+sual context. Given the local features Zd
+i produced by at-
+tribute branch d, FDEA aggregates, weights, and injects the
+Exposure
+Noise
+Sharpness
+Color Temp.
+Shut.
+ISO
+Aper.
+Cont.
+Sat.
+Sharp.
+WB Temp.
+ISO
+Shut.
+Aper.
+Cont.
+Sat.
+Sharp.
+WB
+LM
+Head
+Recommendation 
+Tokens Only
+Exposure
+Noise
+Sharpness
+Color Temp.
+Quality
+Signal
+Extractor
+WB Temp
+ISO
+Action 
+Projection
+Physical Prior
+…
+Pooled Context h 
+Pooling
+LLM Context States H
+𝑚𝑟𝑒𝑐
+×s
+Physics-Prior Quality-to-Parameter Mapping (PQPM)
+Figure 5: Physical-prior quality-to-parameter mapping in
+PQPM.
+attribute-relevant evidence as
+ed
+i = Poold(Zd
+i ; gi, πd
+i ),
+wd
+i = softmaxd
+ Attn(gi, ed
+i )
+
+,
+H′
+v,i = Hv,i + α 1Ni
+ X
+d∈A
+wd
+i ed
+i
+!⊤
+,
+(5)
+where πd
+i denotes the attribute-specific frequency prior, A
+contains the four quality attributes, and 1Ni broadcasts the
+fused evidence to all visual-token positions. The coefficient
+α controls the residual strength.
+FDEA is optimized using training-only auxiliary quality
+heads and an attention-balancing regularizer:
+LFDEA = λrankLFDEA
+rank
++ λdistLFDEA
+dist
++ λbalLFDEA
+bal
+, (6)
+where LFDEA
+rank
+supervises overall and attribute-level pairwise
+preferences, LFDEA
+dist
+aligns the predicted five-level quality
+distributions with their targets, and LFDEA
+bal
+prevents the at-
+tribute attention from collapsing to a single branch.
+Physical-Prior Quality-to-Parameter Mapping
+PQPM translates the diagnosed quality issues in the pre-
+ferred image into camera-parameter recommendations. As
+illustrated in Fig. 5, it extracts quality signals for exposure,
+noise, sharpness, and color temperature from the language
+context preceding the recommendation field, and routes them
+to controllable camera parameters according to predefined
+physical relationships.
+Given the context features Hctx, PQPM predicts the qual-
+ity signals and maps them to a parameter-action representa-
+tion:
+q = tanh
+ fq
+ Pool(Hctx)
+
+,
+a = q⊤M0,
+eht = ht + βmrec
+t fa(a),
+(7)
+where M0 is a fixed physical-prior mapping matrix that en-
+codes predefined quality-to-parameter relationships and re-
+mains unchanged during training. The projection fa maps a
+to the language-model hidden space, while mrec
+t
+restricts its
+injection to the recommendation field.
+Experiments
+Experimental Setup
+Datasets and Metrics. We evaluate Q-CamTuning on
+FGLive-10K and FGLive-Comments using the scene-level
+
+
+Method
+Backbone
+Score Regression
+FG Ranking
+SRCC↑
+PLCC↑
+FG-ACC↑
+DBCNN (Zhang et al. 2018)
+VGG16
+0.751
+0.750
+0.567
+HyperIQA (Su et al. 2020)
+ResNet-50
+0.847
+0.852
+0.598
+MT-A (Fang et al. 2020)
+ResNet-50
+0.882
+0.883
+0.622
+CLIP-IQA+ (Wang, Chan, and Loy 2023)
+CLIP (ResNet-50)
+0.706
+0.704
+0.557
+MUSIQ (Ke et al. 2021)
+Transformer
+0.866
+0.869
+0.686
+SARQUE (Huang et al. 2022)
+MobileNetV3-S
+0.858
+0.859
+0.610
+LIQE (Zhang et al. 2023)
+CLIP (ViT-B/32)
+0.924
+0.921
+0.653
+TuningIQA (Sheng et al. 2026)
+ResNet-50
+0.939
+0.936
+0.728
+Qwen3-VL-8B-Instruct (Bai et al. 2025)
+-
+0.807
+0.785
+0.540
+Q-Align (Wu et al. 2023)
+mPLUG-Owl2-7B
+0.872
+0.832
+0.631
+Compare2Score (Zhu et al. 2024)
+mPLUG-Owl2-7B
+0.850
+0.819
+0.627
+DeQA-Score (You et al. 2025)
+mPLUG-Owl2-7B
+0.863
+0.864
+0.637
+Q-Insight (Li et al. 2026)
+Qwen-2.5-VL-7B-Instruct
+0.853
+0.795
+0.629
+VisualQuality-R1 (Wu et al. 2026)
+Qwen-2.5-VL-7B-Instruct
+0.865
+0.801
+0.530
+Q-CamTuning-P
+Qwen3-VL-8B-Instruct
+0.962
+0.960
+0.748
+Q-CamTuning-G
+Qwen3-VL-8B-Instruct
+0.961
+0.962
+0.756
+Table 1: Overall quality scoring and fine-grained ranking performance on FGLive-10K. The best and second-best results are
+highlighted in bold and underlined, respectively.
+Method
+Metric
+Sharp. Noise Exp. Face
+CLIP-IQA
+SRCC
+0.532 0.472 0.199 0.510
+PLCC
+0.528 0.434 0.208 0.512
+FG-ACC 0.649 0.622 0.571 0.518
+MT-A
+SRCC
+0.896 0.804 0.782 0.807
+PLCC
+0.943 0.898 0.863 0.802
+FG-ACC 0.688 0.665 0.621 0.582
+SARQUE
+SRCC
+0.868 0.743 0.700 0.754
+PLCC
+0.930 0.876 0.804 0.754
+FG-ACC 0.666 0.645 0.602 0.647
+TuningIQA
+SRCC
+0.935 0.805 0.897 0.885
+PLCC
+0.963 0.905 0.949 0.880
+FG-ACC 0.773 0.746 0.776 0.725
+Q-CamTuning-P
+SRCC
+0.943 0.829 0.920 0.917
+PLCC
+0.962 0.919 0.956 0.910
+FG-ACC 0.795 0.744 0.783 0.747
+Table 2: Attribute-level quality scoring and ranking perfor-
+mance on FGLive-10K. Highlighting follows Table 1.
+split of FGLive-10K. We report SRCC and PLCC for qual-
+ity scoring and ACC for overall and attribute-level pairwise
+ranking. Following DepictQA (You et al. 2024), GPT-5.5
+evaluates quality descriptions against ground-truth descrip-
+tions to compute GPT-Score. Parameter recommendations is
+assessed through a blind subjective study using preference
+rate and acceptance score, which measure wins comparable
+cases, respectively.
+Task-Specific Evaluation Sets. For preferred-image issue
+identification, we construct the Preferred-Image Issue Eval-
+uation Set from preferred images in the FGLive-Comments
+test split. Each image is assigned a primary quality-issue la-
+bel from sharpness, noise, exposure, and no actionable issue.
+Since an image may additionally exhibit a color-temperature
+deviation, the presence of a color-temperature issue is an-
+notated independently. Labels are verified through GPT-
+assisted human review: GPT-consistent samples are checked
+by one annotator, while ambiguous or inconsistent samples
+are independently reviewed by three annotators with majority
+voting. The resulting set contains 1,058 images.
+For parameter-adjustment recommendation, we construct
+the Parameter-Guidance Evaluation Set by sampling 200
+test pairs based on the verified issue labels. The set is bal-
+anced across sharpness, noise, exposure, and no-actionable-
+issue cases, with color-temperature cases accounting for ap-
+proximately one quarter.
+Implementation Details. Q-CamTuning is initialized
+from Qwen3-VL-8B (Bai et al. 2025), which also serves
+as the baseline. Stage-I trains the visual encoder and pro-
+jection layer with learning rates of 1 × 10−5 and 5 × 10−5,
+respectively. Stage-II freezes the visual encoder, retains the
+trainable projection layer, and applies LoRA (Hu et al. 2022)
+to the language model with a learning rate of 1×10−5. Train-
+ing uses AdamW with cosine annealing, a batch size of 128,
+and one epoch on two NVIDIA RTX PRO 6000 GPUs.
+Evaluation of Quality Perception
+Overall
+Quality
+Assessment.
+Table
+1
+compares
+Q-
+CamTuning with existing BIQA methods, the task-specific
+TuningIQA model, and recent IQA-oriented MLLMs on
+FGLive-10K. Q-CamTuning-P achieves the best SRCC and
+PLCC, showing that Stage-I perceptual alignment effectively
+establishes strong image-level quality scoring ability. For
+overall fine-grained ranking, Q-CamTuning-G further im-
+proves FG-ACC after evidence-guided instruction tuning,
+
+
+Method
+Primary Quality Issue ↑Color Temp. ↑
+Qwen3-VL-8B
+0.436
+0.656
+Q-Insight
+0.423
+0.657
+GPT-5.4
+0.595
+0.614
+Q-CamTuning-G
+0.682
+0.700
+Table 3: Accuracy of dominant quality-issue identification.
+Highlighting follows Table 1.
+Method
+GPT-Score↑
+Qwen3-VL-8B-Instruct
+0.421
+Q-Insight
+0.247
+GPT-5.4
+0.515
+Q-CamTuning-P
+0.527
+Q-CamTuning-P w/ Stage-II
+0.575
+Q-CamTuning-P w/ Stage-II + FDEA
+0.599
+Table 4: GPT-Score results for quality description evaluation.
+Highlighting follows Table 1.
+demonstrating that selecting and organizing global–local ev-
+idence helps image-level preference reasoning in camera-
+tuning scenarios.
+Attribute-Level
+Quality
+Assessment.
+To
+evaluate
+attribute-aware
+quality
+perception,
+we
+compare
+Q-
+CamTuning-P with three SOTA methods that support qual-
+ity attribute prediction: CLIP-IQA, MT-A, SARQUE, and
+TuningIQA. As shown in Table 2, Q-CamTuning-P achieves
+competitive performance across all quality attributes, provid-
+ing a solid perceptual foundation for attribute-level evidence
+selection in Stage-II.
+Preferred-Image Adjustable Issue Identification. On
+the Preferred-Image Issue Evaluation Set, we compare Q-
+CamTuning-G with description-capable MLLMs, including
+Qwen3-VL-8B, Q-Insight, and GPT-5.4. As shown in Ta-
+ble 3, Q-CamTuning-G substantially outperforms the open-
+source baselines in dominant-issue and color-temperature
+identification while remaining competitive with GPT-5.4,
+validating the effectiveness of evidence-guided training.
+Evaluation of Quality Description and Parameter
+Guidance
+Quality Description Evaluation. Table 4 reports GPT-
+Score, which evaluates generated quality descriptions against
+ground-truth references. Q-CamTuning-G achieves higher
+scores than existing MLLMs. Its improvements over Q-
+CamTuning-P and the variant without FDEA demonstrate
+the effectiveness of Stage-II and FDEA, respectively, in
+evidence-grounded quality description.
+Subjective Evaluation of Parameter Guidance. We
+conduct a blind subjective study on the Parameter-
+Guidance Evaluation Set. Without access to issue labels,
+color-temperature labels, or method identities, three re-
+viewers compare anonymized recommendations from Q-
+CamTuning-G and each baseline. Each sample is classi-
+Method
+Pref.↑
+Q-CamTuning-G vs. Qwen3-VL-8B
+0.610
+Q-CamTuning-G vs. Q-Insight
+0.643
+Q-CamTuning-G vs. GPT-5.4
+0.543
+Q-CamTuning-G vs. w.o./ PQPM
+0.580
+Table 5: Subjective evaluation of parameter-direction recom-
+mendation. Pref. denote preference rate.
+fied by majority vote as favoring either method, compa-
+rable, or neither reasonable. As shown in Table 5, Q-
+CamTuning-G achieves higher preference rates, demonstrat-
+ing its parameter-recommendation capability. Its improve-
+ment over the variant without PQPM further confirms that
+PQPM enhances the reasonableness of the recommendations.
+Comparing the two images, quality differences are observed in the dimensions of sharpness, noise, exposure, 
+and face quality. 
+Global Sharpness: Both images show softness, but Image A has more visible detail in the background elements 
+and the subject's clothing, while Image B appears blurrier and less defined. 
+Background Fabric Noise : Image B has less visible noise and appears smoother, while Image A shows more 
+visible grain and speckles in the background fabric. 
+Global Exposure: Image A has more visible detail in the background and subject, while Image B appears 
+darker and less defined. 
+Face Quality: Image A shows more visible detail in the subject's face, while Image B appears blurrier and less 
+defined. 
+Conclusion: Image A has better quality because it shows more visible detail in the background and subject, 
+while Image B appears blurrier and less defined. Therefore, Image A has better quality. 
+Camera Parameter Recommended: Image A has better quality, but it has a visible grain and speckles in the 
+background fabric. Therefore, recommend reducing ISO to reduce noise.
+Comparing the two images, quality differences are observed in the dimensions of sharpness, exposure, and 
+face quality. 
+Global Sharpness: Both images show visible softness, but Image B has clearer edges and more defined 
+outlines, while Image A shows more blur and less defined edges. 
+Global Exposure: Image A maintains better visibility and preserves more usable detail, while Image B is 
+underexposed with darker tones and less visible detail.
+Face Quality: Image A shows clear facial feature visibility and a natural facial appearance, while Image B has 
+closed eyes and green artifacts over the glasses. 
+Conclusion: Image A has visible softness, but it preserves more usable detail and shows clearer facial features, 
+while Image B has closed eyes with green artifacts over the glasses. Therefore, Image A has better quality. 
+Camera Parameter Recommended: Image A has better quality, but it is soft with blurred edges. Slightly 
+increasing Sharpness would make edges crisper. Therefore, recommend slightly increasing Sharpness.
+Image A
+Image B
+Image A
+Image B
+✓
+✓
+Figure 6: Qualitative examples of evidence-grounded quality
+descriptions and camera-parameter guidance. Local evidence
+is highlighted in red.
+Qualitative Analysis
+Figure 6 presents qualitative results generated by Q-
+CamTuning-G. The model identifies subtle attribute-level
+differences using global and local visual evidence, sup-
+ports its overall preference judgment, and provides action-
+able camera-parameter recommendations for issues in the
+preferred image.
+Conclusion
+This paper presents Q-CamTuning, an MLLM for livestream-
+ing camera tuning that unifies fine-grained quality assess-
+ment, evidence-grounded reasoning, and camera-parameter
+guidance. We construct FGLive-Comments with global–
+local visual evidence and selective tuning recommendations,
+and develop a progressive perception–evidence–guidance
+framework enhanced by frequency-aware local evidence
+and quality-to-parameter mapping. Experiments demonstrate
+strong performance in quality scoring and fine-grained
+ranking, together with evidence-grounded descriptions and
+reasonable parameter recommendations. Future work will
+explore precise parameter-value prediction and real-world
+closed-loop camera tuning.
+
+
+References
+Bai, S.; Cai, Y.; Chen, R.; Chen, K.; Chen, X.; Cheng, Z.;
+Deng, L.; Ding, W.; Gao, C.; Ge, C.; et al. 2025. Qwen3-vl
+technical report. arXiv preprint arXiv:2511.21631.
+Chen, C.; Yang, S.; Wu, H.; Liao, L.; Zhang, Z.; Wang, A.;
+Sun, W.; Yan, Q.; and Lin, W. 2024. Q-ground: Image quality
+grounding with large multi-modality models. In Proceedings
+of the 32nd ACM International Conference on Multimedia,
+486–495.
+Fang, Y.; Zhu, H.; Zeng, Y.; Ma, K.; and Wang, Z. 2020.
+Perceptual quality assessment of smartphone photography.
+In In Proceedings of the IEEE/CVF Conference on Computer
+Vision and Pattern Recognition, 3677–3686.
+Gilstrap, C. A.; and Gilstrap, C. M. 2023. Mobile technolo-
+gies and live streaming commerce: A systematic review and
+lexical analysis. In 2023 46th MIPRO ICT and Electronics
+Convention, 36–44. IEEE.
+Golestaneh, S. A.; Dadsetan, S.; and Kitani, K. M. 2022.
+No-reference image quality assessment via transformers, rel-
+ative ranking, and self-consistency. In In Proceedings of the
+IEEE/CVF Winter Conference on Applications of Computer
+Vision, 1220–1230.
+Hamilton, W. A.; Garretson, O.; and Kerne, A. 2014. Stream-
+ing on twitch: fostering participatory communities of play
+within live mixed media. In Proceedings of the SIGCHI
+Conference on Human Factors in Computing Systems, 1315–
+1324.
+Hu, E. J.; Shen, Y.; Wallis, P.; Allen-Zhu, Z.; Li, Y.; Wang,
+S.; Wang, L.; Chen, W.; et al. 2022. Lora: Low-rank adapta-
+tion of large language models. International Conference on
+Learning Representations, 1(2): 3.
+Huang, Y.; Li, L.; Yang, Y.; Li, Y.; and Guo, Y. 2022. Ex-
+plainable and generalizable blind image quality assessment
+via semantic attribute reasoning. IEEE Transactions on Mul-
+timedia, 25: 7672–7685.
+Ke, J.; Wang, Q.; Wang, Y.; Milanfar, P.; and Yang, F. 2021.
+Musiq: Multi-scale image quality transformer. In In Proceed-
+ings of the IEEE/CVF International Conference on Computer
+Vision, 5148–5157.
+Li, W.; Zhang, X.; Zhao, S.; Zhang, Y.; Li, J.; Zhang, J.;
+et al. 2026. Q-insight: Understanding image quality via vi-
+sual reinforcement learning. Advances in Neural Information
+Processing Systems, 38: 36802–36827.
+Liao, W.; Yuan, J.; Xu, Y.; Guo, C.; Zhang, Z.; Li, J.; Fu, J.;
+Fan, H.; Li, T.; Cui, J.; et al. 2025. ViDA-UGC: Detailed
+Image Quality Analysis via Visual Distortion Assessment for
+UGC Images. arXiv preprint arXiv:2508.12605.
+Liu, X.; Van De Weijer, J.; and Bagdanov, A. D. 2017.
+Rankiqa: Learning from rankings for no-reference image
+quality assessment.
+In In Proceedings of the IEEE/CVF
+International Conference on Computer Vision, 1040–1049.
+Mittal, A.; Moorthy, A. K.; and Bovik, A. C. 2012. No-
+reference image quality assessment in the spatial domain.
+IEEE Transactions on Image Processing, 21(12): 4695–
+4708.
+Mittal, A.; Soundararajan, R.; and Bovik, A. C. 2012. Making
+a “completely blind” image quality analyzer. IEEE Signal
+processing letters, 20(3): 209–212.
+Prashnani, E.; Cai, H.; Mostofi, Y.; and Sen, P. 2018. Pieapp:
+Perceptual image-error assessment through pairwise prefer-
+ence. In In Proceedings of the IEEE/CVF Conference on
+Computer Vision and Pattern Recognition, 1808–1817.
+Sheng, X.; Duan, Z.; Pan, X.; Huang, Y.; Yang, Z.; Chen, P.;
+and Li, L. 2026. Tuningiqa: Fine-grained blind image quality
+assessment for livestreaming camera tuning. In Proceedings
+of the AAAI Conference on Artificial Intelligence, volume 40,
+17679–17687.
+Su, S.; Yan, Q.; Zhu, Y.; Zhang, C.; Ge, X.; Sun, J.; and
+Zhang, Y. 2020. Blindly assess image quality in the wild
+guided by a self-adaptive hyper network. In In Proceedings of
+the IEEE/CVF Conference on Computer Vision and Pattern
+Recognition, 3667–3676.
+Wang, J.; Chan, K. C.; and Loy, C. C. 2023. Exploring clip
+for assessing the look and feel of images. In Proceedings of
+the AAAI Conference on Artificial Intelligence, volume 37,
+2555–2563.
+Wu, H.; Zhang, Z.; Zhang, E.; Chen, C.; Liao, L.; Wang,
+A.; Li, C.; Sun, W.; Yan, Q.; Zhai, G.; et al. 2024a. Q-
+bench: A benchmark for general-purpose foundation models
+on low-level vision. In International Conference on Learning
+Representations, volume 2024, 12547–12573.
+Wu, H.; Zhang, Z.; Zhang, W.; Chen, C.; Liao, L.; Li, C.;
+Gao, Y.; Wang, A.; Zhang, E.; Sun, W.; et al. 2023. Q-align:
+Teaching lmms for visual scoring via discrete text-defined
+levels. arXiv preprint arXiv:2312.17090.
+Wu, H.; Zhu, H.; Zhang, Z.; Zhang, E.; Chen, C.; Liao, L.; Li,
+C.; Wang, A.; Sun, W.; Yan, Q.; et al. 2024b. Towards open-
+ended visual quality comparison. In European Conference
+on Computer Vision, 360–377. Springer.
+Wu, T.; Zou, J.; Liang, J.; Zhang, L.; and Ma, K. 2026.
+Visualquality-r1: Reasoning-induced image quality assess-
+ment via reinforcement learning to rank. Advances in Neural
+Information Processing Systems, 38: 88167–88190.
+Yang, S.; Wu, T.; Shi, S.; Lao, S.; Gong, Y.; Cao, M.; Wang,
+J.; and Yang, Y. 2022. Maniqa: Multi-dimension attention
+network for no-reference image quality assessment. In In
+Proceedings of the IEEE/CVF Conference on Computer Vi-
+sion and Pattern Recognition, 1191–1200.
+You, Z.; Cai, X.; Gu, J.; Xue, T.; and Dong, C. 2025. Teach-
+ing large language models to regress accurate image qual-
+ity scores using score distribution.
+In In Proceedings of
+the IEEE/CVF Conference on Computer Vision and Pattern
+Recognition, 14483–14494.
+You, Z.; Li, Z.; Gu, J.; Yin, Z.; Xue, T.; and Dong, C. 2024.
+Depicting beyond scores: Advancing image quality assess-
+ment through multi-modal language models. In European
+Conference on Computer Vision, 259–276. Springer.
+Zhang, W.; Ma, K.; Yan, J.; Deng, D.; and Wang, Z. 2018.
+Blind image quality assessment using a deep bilinear convo-
+lutional neural network. IEEE Transactions on Circuits and
+Systems for Video Technology, 30(1): 36–47.
+
+
+Zhang, W.; Zhai, G.; Wei, Y.; Yang, X.; and Ma, K. 2023.
+Blind image quality assessment via vision-language corre-
+spondence: A multitask learning perspective. In In Proceed-
+ings of the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, 14071–14081.
+Zhao, Z.; Yue, X.; Sun, J.; Xie, Y.; Shao, T.; Yao, L.; Xia,
+F.; and Deng, Y. 2025. iDETEX: Empowering MLLMs for
+Intelligent DETailed EXplainable IQA. In In Proceedings
+of the IEEE/CVF International Conference on Computer Vi-
+sion, 3944–3953.
+Zhu, H.; Li, L.; Wu, J.; Dong, W.; and Shi, G. 2020.
+MetaIQA: Deep meta-learning for no-reference image qual-
+ity assessment. In In Proceedings of the IEEE/CVF Confer-
+ence on Computer Vision and Pattern Recognition, 14143–
+14152.
+Zhu, H.; Wu, H.; Li, Y.; Zhang, Z.; Chen, B.; Zhu, L.; Fang,
+Y.; Zhai, G.; Lin, W.; and Wang, S. 2024. Adaptive image
+quality assessment via teaching large multimodal model to
+compare. Advances in Neural Information Processing Sys-
+tems, 37: 32611–32629.

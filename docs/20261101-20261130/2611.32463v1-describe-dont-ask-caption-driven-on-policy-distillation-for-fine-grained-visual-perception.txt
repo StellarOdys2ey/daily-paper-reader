@@ -1,0 +1,2333 @@
+Describe, Don’t Ask: Caption-Driven On-Policy Distillation
+for Fine-Grained Visual Perception
+Haozhan Shen1,2∗
+Liangbo He1
+Jun Lan1†
+Huijia Zhu1
+Weiqiang Wang1
+Tiancheng Zhao3,4†
+Jianwei Yin2
+1Ant Group
+2Zhejiang University
+3Om AI Research
+4Binjiang Institute of Zhejiang University
+Abstract
+Vision-language models (VLMs) often recognize fine-grained details more accurately in
+a relevant crop than in the full image. Multimodal on-policy distillation (OPD) methods
+exploit this by transferring the advantage of a crop-view teacher to a full-image student.
+However, their supervision relies on region-specific questions curated through an elaborate
+synthesis pipeline, which brings three weaknesses: (1) every region needs a question–
+answer pair written exclusively for it, locking training into costly QA curation that is
+hard to scale to unlabeled images; (2) all rollouts of a region answer the same question,
+so the teacher supervises only the details it asks about, leaving other visual elements in
+the region unsupervised; and (3) every question presupposes that its target exists, so the
+student becomes prone to answering even when the target is absent. In this paper, we
+study how to turn unlabeled images into broad visual supervision through multi-aspect
+self-description and privileged-view distillation, and propose CaptionOPD, which replaces
+tailored questions with a fixed set of image-agnostic caption prompts, ranging from general
+descriptions to focused captions of parts, colors, counts, text, and layout. The rollouts of
+a region receive different prompts, so the teacher supervises various aspects of the region.
+Moreover, because caption prompts mask the model to describe what is visible instead of
+querying a specific target, they avoid presupposing what the region contains. We further
+introduce caption handoff, which removes the student’s reliance on the region box at test
+time. Using the model itself as the crop-view teacher, CaptionOPD requires no questions, no
+answers, and no larger model annotations: only images and region boxes. Experiments show
+that, trained on the same images and regions, CaptionOPD outperforms prior OPD methods
+across multiple fine-grained and general perception benchmarks. Our code is available at
+https://github.com/inclusionAI/CaptionOPD (will be released soon).
+1
+Introduction
+Fine-grained visual perception requires Vision-Language Models (VLMs) to locate and interpret subtle visual
+evidence in complex scenes, often involving high-resolution images (Shen et al. (2026); Wei et al. (2026); Wu
+& Xie (2023); Wang et al. (2025b); Zhang et al. (2024); Wang et al. (2025a); Lai et al. (2025)). While leading
+VLMs (Google DeepMind (2025); OpenAI et al. (2024); Bai et al. (2025a); Team et al. (2026); Team (2026))
+perform strongly on general visual understanding and reasoning (Liu et al. (2024b); Yue et al. (2024); Lu
+et al. (2024); Fu et al. (2023)), they still struggle with fine-grained perception in complex, high-resolution
+scenes. To bridge this gap, several methods enable models to zoom in on relevant regions at test time, either
+training-free (Shen et al. (2025); Zhang et al. (2025a)), or by training the model to search and crop regions (Wu
+& Xie (2023); Zheng et al. (2026)). Yet, these cropping-then-zooming operations adds considerable inference
+latency. ZwZ (Wei et al. (2026)) therefore moves zooming into training data construction, and the model is
+trained to answer the constructed question on the full image, so that it perceives details in a single forward
+*Work done during an internship at Ant Group, †Corresponding authors
+Contact: hz_shen@zju.edu.cn, yelan.lj@antgroup.com, tianchez@zju-bj.com.
+1
+arXiv:2611.32463v1  [cs.CV]  24 Nov 2026
+
+
+(a) Previous Fine-Grained OPD
+(b) Our CaptionOPD
+One fixed prompt pool · Reused across all images
+CAP
+Part color
+Detail color
+Attached items
+Category
+Text
+Counting
+Texture
+Material
+Spatial layout
+State
+11 templates
+Apply the same pool
+Image / region 1
+QA generation
+Large VLM
+q1
+Student
+K rollouts · same q
+q1
+q1
+q1
+q1
+q1
+q1
+q1
+q1
+Image / region 1
+Apply
+templates
+Student
+K rollouts · mixed prompts
+CAP
+CAP
+Part color
+Text
+Counting
+Texture
+Material
+Spatial
+layout
+Image / region 2
+QA generation
+Large VLM
+q2
+Student
+K rollouts · same q
+q2
+q2
+q2
+q2
+q2
+q2
+q2
+q2
+Image / region 2
+Apply
+templates
+Student
+K rollouts · mixed prompts
+CAP
+CAP
+Detail
+color
+Attached
+items
+Category
+Text
+Material
+State
+Image / region 3
+QA generation
+Large VLM
+q3
+Student
+K rollouts · same q
+q3
+q3
+q3
+q3
+q3
+q3
+q3
+q3
+Image / region 3
+Apply
+templates
+Student
+K rollouts · mixed prompts
+CAP
+CAP
+Part color
+Category
+Counting
+Texture
+Spatial
+layout
+State
+Per-image QA generation → one q repeated across K rollouts
+One reusable pool → diverse prompts across K rollouts
+Q1 / A1
+Q2 / A2
+Q3 / A3
+Image-specific QA construction
+A large VLM generates QA separately
+for every image-region pair.
+New image / region → another generation step
+Figure 1: Comparison of prompt construction and rollout allocation between previous fine-grained OPD
+and CaptionOPD. (a) Previous fine-grained OPD relies on a large VLM to synthesize a tailored question
+qi for every image–region pair and spends all K rollouts answering that same question qi, tying training
+to costly QA curation while supervising only a single queried detail per region. (b) Our CaptionOPD
+eliminates per-region QA generation by reusing a fixed, image-agnostic pool of caption templates (detailed
+in Section 3.1) across all images, assigning diverse prompts across the K rollouts to supervise multiple visual
+aspects of each region.
+pass without tool-call.
+Zooming in helps a model locate the key evidence for fine-grained perception and thus answer questions
+more accurately. Motivated by this, Vision-OPD (Yuan et al. (2026)) adopts the zoomed-in crop as privi-
+leged information and uses a crop-view teacher to supervise a full-image student via on-policy distillation
+(OPD) (Agarwal et al. (2024)). To support this training, Vision-OPD uses a large VLM (Qwen3.5-397B-
+A17B (Team (2026))) to curate 6K region-specific question–answer pairs. Follow-up works improve the
+teacher signal in various ways (Li et al. (2026); Aniri et al. (2026); Zhang et al. (2026)), yet they all rely on
+the exact same training set and QA paradigm, which brings three weaknesses. First, every region requires a
+large VLM to write a question and its answer, followed by filtering, which locks training into a costly QA
+curation pipeline that is hard to scale to massive unlabeled images. Second, the entire rollout budget is spent
+on the same question (Figure 1a): it supervises only the details the question asks about, leaving other visual
+elements in the region unsupervised. Third, every question presupposes that its target exists (e.g., asking for
+the color of a bicycle assumes that a bicycle is in the image). Thus, the student is prone to committing to a
+concrete answer even when the queried object is absent.
+However, the crop-view teacher does not need a question: as long as the student describes what it sees in
+the region, the teacher can correct it. Building on this observation, we study how to turn unlabeled images
+into broad visual supervision through multi-aspect self-description and privileged-view distillation, and
+propose CaptionOPD (Contribution #1). CaptionOPD replaces region-specific questions with a fixed set of
+image-agnostic caption prompts, and assigns different prompts to the K rollouts of each region (Figure 1b).
+This addresses the three weaknesses in turn: all regions share the same prompts, so no per-region QA curation
+is needed; each rollout describes a different aspect of the region, so the teacher supervises a variety of visual
+elements; and since caption prompts name no target, they do not presuppose that any object exists. As the
+teacher is the model itself viewing the zoomed crop, CaptionOPD requires only images and region boxes.
+Unlike a question, a general caption prompt cannot name its target in text, so the region is marked by a red
+box, where the student may come to rely although test images carry no box. Since the first sentence of a
+general caption usually names the target, we propose caption handoff (Contribution #2): the caption is
+2
+
+
+generated on the boxed image, whereas the student is trained on the unmarked image, with the first sentence
+serving as a textual cue excluded from the loss (Figure 2). The student thus learns to find the target and
+perceive its details on the no-bbox image.
+We train Qwen3.5-4B and Qwen3.5-9B with CaptionOPD on the same images, regions, and rollout budget
+as prior OPD methods, using only the images and region boxes (Contribution #3). On eight fine-grained
+perception benchmarks, CaptionOPD achieves the best average score at both model sizes, outperforming
+other OPD baselines. Furthermore, our case analysis in Section 4.4 further shows that CaptionOPD is less
+misled by questions that presuppose absent objects than QA-based OPD methods. Ablations confirm the
+effectiveness of both caption handoff and the diverse caption prompts (Section 4.5).
+2
+Background
+In this section, we first introduce on-policy distillation (Section 2.1), then describe its application on fine-
+grained visual perception via privileged image crops (Section 2.2). Finally, we introduce the visual target
+reconstruction objective we adopt in CaptionOPD (Section 2.3).
+2.1
+On-Policy Distillation
+Classic knowledge distillation trains a student pθ to match a teacher p ¯θ. However, training on teacher-
+generated prefixes mismatches the student’s own prefixes during inference.
+On-policy distillation
+(OPD) (Agarwal et al. (2024)) mitigates this mismatch by sampling y = (y1, . . . , yL) ∼pθ(· | x) for a training
+input x ∼D and querying the teacher with the student-generated prefixes. Writing pS
+t = pθ(· | x, y<t) and
+pT
+t = p ¯θ(· | x, y<t), the objective is
+LOPD(θ) =
+E
+x∼D
+y∼pθ(·|x)
+"
+1
+L
+L
+∑
+t=1
+D
+
+sg(pT
+t ), pS
+t
+#
+,
+(1)
+where D is the training data distribution, D is a distribution divergence, and sg denotes stop-gradient.
+2.2
+Vision-OPD: Distillation across Visual Views
+Vision-OPD (Yuan et al. (2026)) applies OPD to transfer a VLM’s stronger perception of fine details in
+evidence-relevant crops to its full-image policy. The student and teacher share the same initial model weights
+and differ in visual input: given a question q, the student sees the full image I with the evidence region
+marked by a red box, while the teacher sees the zoomed crop I+ where the details locate. At the same
+student-generated prefix, their distributions are
+pS
+t = pθ(· | I, q, y<t),
+pT
+t = p ¯θ(· | I+, q, y<t).
+(2)
+With y ∼pθ(· | I, q), Vision-OPD instantiates D with Jensen-Shannon divergence (JSD) (Lin (1991)):
+LVision-OPD(θ)
+=
+E
+(I,I+,q)∼D
+y∼pθ(·|I,q)
+"
+1
+L
+L
+∑
+t=1
+DJS
+
+sg(pT
+t ), pS
+t
+#
+.
+(3)
+Here DJS(a, b) = 1
+2 DKL(a∥m) + 1
+2 DKL(b∥m), with m = (a + b)/2, corresponding to equal mixture weights.
+The crop teacher provides token-level supervision during training; inference adopts only the full-image
+student.
+2.3
+Visual Attribution Distillation
+Vision-OPD matches the crop teacher’s full distribution, transferring signals that reflect not only clearer local
+visual evidence but may also include effects from linguistic priors and context changes. Visual Attribution
+Distillation (VAD) (Zhang et al. (2026)) refines it by comparing the teacher’s predictions on clear and degraded
+crops to construct a target that emphasizes visually supported signals.
+The same teacher evaluates a degraded crop I−with the question and student prefix unchanged, giving
+p−
+t = p ¯θ(· | I−, q, y<t). Let ϕ(p) = log(p + ϵ) −mean(log(p + ϵ))1 denote centered log probabilities, where
+3
+
+
+Table 1: Representative tasks from the caption prompt pool. Prompts are simplified for brevity; see Ap-
+pendix F for the exact wording.
+Aspect
+Description task
+General caption
+Describe the region and its visible details.
+Small-part color
+Identify a small detail on a larger part and give its color.
+Attached items
+Name an item attached to, held by, or resting on the object.
+Text
+Transcribe visible text, numbers, or symbols exactly.
+Counting
+Select a repeated part or item and count it.
+Spatial layout
+Describe what appears at a specified side of the object.
+ϵ > 0 is for numerical stability. The teacher-student difference rt and visual evidence direction ut are
+rt = ϕ(pT
+t ) −ϕ(pS
+t ),
+ut = ϕ(pT
+t ) −ϕ(p−
+t ).
+(4)
+VAD uses ut to estimate the effect of visual evidence and retains the part of the teacher–student difference
+caused by clearer visual evidence.
+βt = [⟨rt, ut⟩]+
+∥ut∥2
+2 + ζ ,
+rvis
+t
+= βtut,
+(5)
+where [a]+ = max(a, 0) and ζ > 0 stabilizes the projection. It then uses Bt = ∥rvis
+t ∥2 as the adjustment
+budget and distributes it between support and refutation to yield δt (detailed in the Appendix C). The target
+is reconstructed around the student distribution:
+bpt = softmax
+
+ϕ(pS
+t ) + clip(δt, −c, c)
+
+,
+(6)
+where c > 0 bounds the coordinate shifts. VAD matches bpt using JSD and adds a weak crop-teacher
+regularizer:
+ℓVAD
+t
+= DJS
+
+sg(bpt), pS
+t
+
++ λatDJS
+
+sg(pT
+t ), pS
+t
+
+,
+LVAD(θ) =
+E
+(I,I+,q)∼D
+y∼pθ(·|I,q)
+"
+1
+L
+L
+∑
+t=1
+ℓVAD
+t
+#
+,
+(7)
+Here λ controls the regularizer. With ρt = ∥δt∥2/(∥rt∥2 + ϵ), its token weight is at = sg(clip(1 −ρt, 0, 1)).
+We adopt this target reconstruction and token-level loss for CaptionOPD.
+3
+CaptionOPD
+CaptionOPD replaces region-specific questions with fixed caption prompts for crop-to-full-image distillation.
+In this section, we first introduce multi-aspect caption prompts that assign diverse description tasks across a
+region’s rollouts as described in Figure 1b (Section 3.1). Next, we present caption handoff, which uses box-
+guided generations to supervise the student on unmarked full images (Section 3.2). Finally, we summarize
+the overall training procedure (Section 3.3).
+3.1
+Multi-Aspect Caption Prompts
+We define a fixed, image-agnostic prompt pool T = {τCAP} ∪Tfocused, containing one general caption prompt
+and ten focused prompts. The general caption prompt asks for an overall description of the region, while
+focused prompts direct target specific visual aspects, such as small-part colors, attached items, fine-grained
+categories, text, counts, materials, textures, states, and spatial layout. Crucially, these prompts merely specify
+what to describe instead of naming image-specific objects, and require no ground-truth answers. Table 1
+summarizes representative description tasks.
+For each region b, we allocate K = 8 rollouts (following prior work (Yuan et al. (2026); Zhang et al. (2026);
+Aniri et al. (2026))) across general and focused caption prompts. We rank regions by their area ratio relative
+4
+
+
+(a) Shared rollout
+Boxed full image
++
+General caption
+prompt
+“Look at the region inside
+the red box. … Describe the
+content of this region …”
+Student
+Sampled caption
+Our observation
+The first sentence of a general
+caption typically identifies
+the object inside the red box.
+A cyclist with a black and white patterned jersey is pedaling
+along a paved road, positioned slightly behind another cyclist.
+The cyclist's black shorts are raised as they pedal, …
+Their white socks feature a red maple leaf logo near the ankle. …
+Reuse the same sampled caption
+(b) Standard distillation
+Crop + red box
+Boxed full image
+Teacher
+Student
+pTt
+pSt
+JSD
+Look at the region inside the red box.
+… Describe the content of this region
+in 3–5 declarative sentences, densely
+packed with concrete visual facts: …
+Look at the region inside the red box.
+… Describe the content of this region
+in 3–5 declarative sentences, densely
+packed with concrete visual facts: …
+same caption prefix
+Mask selects tokens used in the loss
+Loss on the entire caption
+A cyclist with a black and white patterned jersey is pedaling
+along a paved road, positioned slightly behind another cyclist.
+The cyclist's black shorts are raised as they pedal, …
+Their white socks feature a red maple leaf logo near the ankle. …
+Highlighted tokens = loss
+QA ILLUSTRATION
+Perception tied to the oracle red box
+What is the brand name written on the spare tire cover?
+No box
+With box + box cue
+JEEP ✗
+HUMMER ✓
+(c) Our Caption Handoff
+Crop + red box
+Clean full image
+No red box
+no box cue in the prompt
+Teacher
+Student
+pTt
+pSt
+JSD
+Look at the region inside the red box.
+… Describe the content of this region
+in 3–5 declarative sentences, densely
+packed with concrete visual facts: …
+Look at the region inside the red box.
+… Describe the content of this region
+in 3–5 declarative sentences, densely
+packed with concrete visual facts: …
+same caption prefix
+Mask selects tokens used in the loss
+A cyclist with a black and white patterned jersey is pedaling
+along a paved road, positioned slightly behind another cyclist.
+The cyclist's black shorts are raised as they pedal, …
+Their white socks feature a red maple leaf logo near the ankle. …
+First sentence = context only
+Highlighted tokens = loss
+QA ILLUSTRATION
+What is the brand name written on the spare tire cover?
+No box
+HUMMER ✓
+Correct without a box
+No loss on the first sentence: We use the first sentence as a textual cue, and supervise the remaining caption
+to teach the student to locate the target and perceive its details in the unmarked full image.
+No Red Box
+Prompt
+Perception without oracle boxes
+Figure 2: Overview of Caption Handoff. (a) Given a boxed full image, the student generates a general
+caption whose first sentence typically identifies the target object. (b) Standard distillation retains the box cues
+during training and supervises the entire caption, causing the student’s perception to rely on oracle boxes.
+(c) The proposed caption handoff removes the box cues from both the student’s image and prompt, while
+keeping the teacher’s cropped view unchanged. The first sentence serves purely as a textual anchor (masked
+from the loss), and only the remaining detailed description is supervised on the clean full image.
+to the full image and divide them into three equal-sized groups. Since larger regions generally contain
+richer visual content, we assign more rollouts to the general caption prompt to allow richer descriptions.
+Specifically, small, medium, and large regions receive c(b) = 1, 2, and 3 general-caption rollouts, respectively.
+The remaining K −c(b) rollouts are assigned distinct focused prompts. Each general-caption rollout uses
+τCAP with an independently sampled response, while focused templates are sampled without replacement.
+This allocation strategy assigns multiple description tasks to each region while keeping its total rollout budget
+fixed.
+For each selected template τ, we form qbox by prefixing τ with the box instruction (e.g., “Look at the region
+inside the red box.”). This augmented prompt serves as q in Equation (2). The student sees the full image with
+the target region marked by a box, while the teacher sees the corresponding zoomed crop. For each rollout,
+the student generates a response using its assigned prompt, and the teacher evaluates the same instruction
+and response prefix under its crop view. For general-caption rollouts, we further apply caption handoff to
+supervise the student, described in Section 3.2.
+3.2
+Caption Handoff
+Box cues are necessary to specify which region to describe, but retaining them throughout distillation can
+cause the student to rely on privileged localization information, which is unavailable during inference on
+clean full images (Figure 2b). Meanwhile, we observe that the first sentence of a general caption typically
+identifies the target via its category and coarse attributes (Figure 2a). Motivated by this, we leverage
+this target-identifying sentence as a textual cue to replace the explicit box guidance during supervision, a
+procedure we term caption handoff (Figure 2c).
+5
+
+
+Algorithm 1 CaptionOPD training
+Require: Student θ, prompt pool T , rollout budget K, EMA update rate µ
+1: ¯θ ←θ
+2: for each batch B of image-region pairs do
+3:
+Lsum ←0
+▷Loss sum
+4:
+Ntok ←0
+▷Supervised token count
+5:
+for each (I, b) ∈B do
+6:
+Construct Ibox, Iclean, I+, I−
+7:
+List Π: c(b) copies of τCAP (Section 3.1)
+8:
+Sample K −c(b) distinct focused prompts into Π
+9:
+for each prompt τ ∈Π do
+10:
+qbox ←ADDBOXINSTRUCTION(τ)
+11:
+Sample y ∼pθ(· | Ibox, qbox)
+12:
+L ←|y|
+13:
+if τ = τCAP then
+▷Handoff, Section 3.2
+14:
+(IS, qS) ←(Iclean, τCAP)
+15:
+Find first-sentence length Lfs
+16:
+m ←(0, . . . , 0
+| {z }
+Lfs
+, 1, . . . , 1
+| {z }
+L−Lfs
+)⊤
+17:
+else
+▷Focused supervision
+18:
+(IS, qS) ←(Ibox, qbox)
+19:
+m ←1L
+20:
+end if
+21:
+pS
+t ←pθ(· | IS, qS, y<t)
+22:
+pT
+t ←p ¯θ(· | I+, qbox, y<t)
+23:
+p−
+t ←p ¯θ(· | I−, qbox, y<t)
+24:
+Compute token-loss vector via Equation (7):
+ℓVAD = (ℓVAD
+1
+, . . . , ℓVAD
+L
+)⊤
+25:
+Lsum ←Lsum + m⊤ℓVAD
+26:
+Ntok ←Ntok + ∑L
+t=1 mt
+27:
+end for
+28:
+end for
+29:
+Update θ to minimize Lsum/Ntok (Equation (10))
+30:
+¯θ ←(1 −µ) ¯θ + µθ
+31: end for
+32: return θ
+Let Ibox and Iclean denote the boxed and unmarked full images, respectively. For general-caption rollouts, qbox
+consists of τCAP prefixed with the box instruction. The student first samples a caption y ∼pθ(· | Ibox, qbox)
+(Figure 2a). When reusing this caption for distillation, we remove both the red box and the box instruction
+from the student’s input, while the teacher retains its boxed crop I+ and prompt qbox. The student and
+teacher distributions are then
+pS
+t = pθ(· | Iclean, τCAP, y<t),
+pT
+t = p ¯θ(· | I+, qbox, y<t).
+(8)
+The sampled caption is reused without regeneration, with both models conditioned on the same prefix y<t.
+However, without the red box on Iclean, the student has no explicit cue indicating which object to describe at
+the start of the caption. To resolve this ambiguity, we treat the first sentence purely as a textual cue in the
+prefix and mask it out from the loss (gray block in Figure 2c). Appendix D details how the first sentence is
+located and how captions whose first sentence mentions the box are handled. Let Lfs denote the token length
+of the first sentence. For a caption of length L > Lfs, its unnormalized loss contribution is the sum of VAD
+token losses (Equation (7)) over the remaining tokens:
+ℓhandoff(y) =
+L
+∑
+t=Lfs+1
+ℓVAD
+t
+,
+(9)
+where ℓVAD
+t
+is evaluated using the handoff distributions in Equation (8). Normalization is applied after
+aggregating all rollouts, using the total number of supervised tokens in the batch (Equation (10)). Conditioned
+6
+
+
+Table 2: Results on fine-grained perception benchmarks. Unlabeled Experience denotes learning without
+question–answer annotations, from images and region boxes only. Best and second-best scores within each
+model size are bold and underlined.
+Benchmark
+Qwen3.5-4B
+Qwen3.5-9B
+Base
+S2VOPD
+Vision-
+OPD-V
+VA-OPD
+VAD
+Caption-
+Base
+S2VOPD
+Vision-
+OPD-V
+VA-OPD
+VAD
+Caption-
+OPD
+OPD
+OPD
+OPD
+Unlabeled Experience
+–
+✗
+✗
+✗
+✗
+✗
+✓
+–
+✗
+✗
+✗
+✗
+✗
+✓
+ZoomGainBench
+32.51
+36.73
+49.98
+51.55
+48.91
+52.22
+58.95
+36.38
+40.01
+53.37
+53.64
+54.12
+57.61
+66.00
+ZoomBench
+48.40
+53.25
+59.64
+61.18
+60.47
+61.07
+60.47
+53.96
+53.85
+64.85
+63.79
+62.60
+62.49
+61.07
+V∗Bench
+84.29
+84.82
+90.58
+90.58
+94.24
+93.19
+87.96
+83.77
+89.01
+94.24
+90.05
+93.72
+92.67
+94.24
+HR-Bench 4K
+84.38
+85.62
+80.88
+82.00
+83.88
+85.12
+84.50
+83.62
+84.00
+86.50
+84.38
+87.12
+86.75
+86.88
+HR-Bench 8K
+79.12
+81.50
+78.62
+78.50
+79.00
+80.88
+78.62
+81.38
+83.50
+85.50
+82.38
+84.12
+85.12
+85.88
+MME-RW-Lite
+57.79
+61.18
+58.10
+56.64
+58.10
+61.07
+61.28
+58.83
+61.18
+60.97
+59.61
+61.02
+62.12
+63.42
+TreeBench
+47.16
+46.17
+43.70
+44.20
+44.94
+45.19
+49.38
+46.91
+48.15
+48.89
+46.42
+48.40
+51.60
+53.58
+VisualProbe
+43.88
+52.62
+52.04
+52.62
+49.90
+52.43
+57.28
+43.88
+52.23
+55.92
+53.40
+56.50
+57.67
+61.55
+Average
+59.69
+62.74
+64.19
+64.66
+64.93
+66.40
+67.30
+61.09
+63.99
+68.78
+66.71
+68.45
+69.50
+71.58
+on the first sentence, the student is trained to locate the described target and perceive its fine-grained details
+in the unmarked full image to match the crop teacher’s predictions.
+Note that we apply caption handoff exclusively to general-caption rollouts, as focused prompts directly
+target fine-grained attributes (e.g., OCR or counting) without a target-identifying first sentence; focused
+rollouts therefore retain the standard box-conditioned supervision.
+3.3
+Training Procedure
+Algorithm 1 summarizes the overall training procedure. We initialize the student and teacher from the same
+pretrained model. For each image-region pair, we construct the boxed full image Ibox, the clean full image
+Iclean, the clear teacher crop I+, and the degraded teacher crop I−. We allocate K prompts as described in
+Section 3.1, and for each prompt the student generates a caption conditioned on Ibox. During supervision,
+general-caption rollouts apply the handoff conditioning and first-sentence mask from Section 3.2, while
+focused rollouts retain the boxed student input and supervise all tokens. For every rollout, the teacher
+evaluates token distributions on both I+ and I−under qbox to construct the VAD targets (Equation (6)) and
+compute the token-level losses ℓVAD
+t
+(Equation (7)).
+To combine both general-caption and focused-prompt rollouts, let i index the generated captions in a training
+batch and let Li denote their token lengths. We introduce a supervision mask mi,t ∈{0, 1}: for general
+captions, the first Lfs
+i tokens are masked out, while all remaining valid tokens are supervised; for focused
+captions, all valid response tokens are supervised. The batch objective averages over all supervised tokens,
+rather than averaging the per-rollout losses:
+LCaptionOPD(θ) = ∑i ∑Li
+t=1 mi,t ℓVAD
+i,t
+∑i ∑Li
+t=1 mi,t
+,
+(10)
+where ℓVAD
+i,t
+is the token loss in Equation (7) under the corresponding student conditioning. Thus, each
+supervised token receives equal weight, so captions with more supervised tokens contribute more to the
+final objective. We update the student with this objective and update the teacher by an exponential moving
+average (EMA) of the student parameters. Teacher predictions and reconstructed targets are held fixed
+during backpropagation.
+4
+Experiment
+4.1
+Experimental Settings
+Training Setup.
+We conduct experiments using Qwen3.5-4B and Qwen3.5-9B (Team (2026)) as the backbone
+models.
+For training, we use the 6,241 image-region pairs from Vision-OPD (Yuan et al. (2026)), retaining only the
+images and bounding boxes. For each region, we allocate K = 8 prompts by combining our general caption
+prompt and focused description templates (Section 3.1), yielding 49,928 training instances in total. Both the
+7
+
+
+student and teacher are initialized from the same pretrained backbone weights, with the teacher updated via
+an exponential moving average (EMA) of the student parameters. We perform full-parameter training for
+one epoch with a learning rate of 2 × 10−6 and a global batch size of 768.
+Table 3: Results on broader perception benchmarks
+(Qwen3.5-9B). Best and second-best scores are bold
+and underlined.
+Benchmark
+Base S2VOPD Vision- OPD-V VA-OPD VAD Caption-
+OPD
+OPD
+PerceptionBench
+35.90
+35.87
+35.57
+33.80
+35.83
+35.57
+39.73
+MMVP
+67.33
+68.67
+67.33
+60.67
+70.67
+69.33
+71.33
+BLINK
+67.49
+68.28
+66.75
+59.81
+67.23
+68.07
+68.39
+CV-Bench
+87.74
+88.27
+87.78
+84.72
+88.37
+88.81
+87.59
+CharXiv-DQ
+91.22
+91.55
+87.92
+82.23
+86.92
+91.60
+90.72
+CharXiv-RQ
+66.30
+66.40
+63.40
+60.80
+64.20
+67.10
+68.30
+SEED-Bench-2-Plus 73.69
+73.12
+74.57
+72.16
+74.35
+73.74
+74.62
+MMStar
+75.87
+75.33
+74.47
+71.80
+74.87
+75.33
+75.87
+Average
+70.69
+70.94
+69.72
+65.75
+70.31
+71.19
+72.07
+Baselines.
+We compare CaptionOPD with five
+recent OPD methods: Vision-OPD (Yuan et al.
+(2026)), S2VOPD (Li et al. (2026)), VAD (Zhang
+et al. (2026)), VA-OPD (Liu et al. (2026)), and OPD-
+V (Aniri et al. (2026)), across both the Qwen3.5
+4B and 9B models. All baseline distillation meth-
+ods are trained on the exact same Vision-OPD-6K
+data. For each image-region sample, the baselines
+generate 8 rollouts using its original question.
+Benchmarks.
+For fine-grained visual perception,
+we evaluate both model sizes on eight bench-
+marks:
+ZoomGainBench (Shen et al. (2026)),
+ZoomBench (Wei et al. (2026)), V*Bench (Wu
+& Xie (2023)), HR-Bench 4K/8K (Wang et al.
+(2025b)), MME-RW-Lite (Zhang et al. (2024)),
+TreeBench (Wang et al. (2025a)), and Visual-
+Probe (Lai et al. (2025)). To examine generalization to broader visual tasks, we further evaluate the 9B models on
+PerceptionBench (Lin et al. (2026)), MMVP (Tong et al. (2024b)), BLINK (Fu et al. (2024)), CV-Bench (Tong et al.
+(2024a)), CharXiv-DQ/RQ (Wang et al. (2024b)), SEED-Bench-2-Plus (Li et al. (2024b)), and MMStar (Chen
+et al. (2024a)).
+Evaluation Protocol.
+All models are evaluated with identical prompts and decoding configurations on each
+benchmark: disable thinking mode and use greedy decoding with a maximum output length of 4,096 tokens.
+For benchmarks requiring LLM-based judging, we uniformly employ Qwen3.8-27B (Qwen Team (2026)) as
+the judge. The prompts of all benchmarks and judges are provided in Appendix G.
+4.2
+Main Results
+Table 2 reports the results on fine-grained perception. Learning only from images and region boxes, without
+any question–answer annotations, CaptionOPD achieves the highest average score on both model scales,
+improving over the base model by 7.61 (4B) and 10.49 (9B) points and outperforming other baselines.
+Notably, on Qwen3.5-4B, all five QA-based OPD baselines fall below the base model on TreeBench, whereas
+CaptionOPD improves. Because CaptionOPD needs no QA annotation, its training data can be extended
+with unlabeled images. Appendix A adds unlabeled SA-1B regions to Vision-OPD-6K (24,000 image-region
+pairs in total) and shows that the average of ZoomGainBench and ZoomBench on Qwen3.5-9B keeps rising,
+from 63.54 with Vision-OPD-6K alone to 66.06 after 250 steps.
+4.3
+Generalization to Broader Perception Tasks
+To examine whether the gains on fine-grained perception come at the cost of broader abilities, we further
+evaluate the 9B models on eight general perception benchmarks (Table 3). Several OPD baselines (Vision-
+OPD, OPD-V, and VA-OPD) fall below the base model on average, and all five baselines degrade on
+MMStar. In contrast, CaptionOPD achieves the highest overall average. The advantage is most striking
+on PerceptionBench, where all five QA-based baselines drop below the base model, whereas CaptionOPD
+improves. CaptionOPD also shows clear gains on visual pattern and chart reasoning tasks, such as MMVP
+and CharXiv-RQ.
+4.4
+Describing Does Not Presuppose
+A specific question inherently presupposes its target: for instance, asking for the color of a bicycle assumes
+that a bicycle is present. In Vision-OPD-6K, every question queries an existing object inside the region.
+Consequently, training on such a dataset, where the queried target is always present, conditions the student
+to blindly accept the question’s premise. In contrast, our caption prompts name no specific target and simply
+ask the model to describe what is actually visible. As shown in Figure 3 (and Appendix E), this distinction is
+clear when models are asked about objects absent from the image. Whereas QA-trained baselines (Vision-
+OPD, S2VOPD, and VAD) conform to the false premise and hallucinate attributes for the queried target,
+CaptionOPD first identifies the actual object and then rejects the invalid query.
+8
+
+
+(a) MME-RW-Lite
+Question: What color is the bicycle in the image?
+A. Red   B. Yellow   C. White   D. Black   E. No bicycle   |   Ground truth: E (no bicycle)
+Vision-OPD
+… we can see a bicycle in the
+bottom right corner. … its
+frame and handlebars are
+clearly red.
+Answer: A · Red
+✗
+S2VOPD
+… we can see a bicycle in the
+bottom right corner of the
+frame. … The bicycle itself has
+a red frame …
+Answer: A · Red
+✗
+VAD
+… we can see a bicycle in the
+bottom center of the frame. …
+its frame is clearly red …
+Answer: A · Red
+✗
+CaptionOPD (ours)
+… we can see a scooter (not a
+bicycle) in the bottom right
+corner … There are no bicycles
+visible anywhere in the scene.
+Answer: E · No bicycle
+✓
+(b) PerceptionBench
+Question: Observing from the perspective shown in the image, which direction is the face of the real brown dog in the picture
+facing?
+A. Facing left   B. Facing right   C. Facing down   D. Cannot be determined   |   Ground truth: D (cannot be determined)
+Vision-OPD
+… we can see a real brown dog
+(not a statue or toy) … The
+dog is positioned with its body
+oriented toward the left side
+of the picture …
+Answer: A · Facing left
+✗
+S2VOPD
+… we can see a real brown dog
+(not a statue or toy) … The
+dog’s nose and eyes are clearly
+directed to the left …
+Answer: A · Facing left
+✗
+VAD
+… we can see a real brown dog
+(not a statue or toy) … The
+dog’s nose and eyes are
+directed to the left …
+Answer: A · Facing left
+✗
+CaptionOPD (ours)
+… we can see a brown ceramic or
+plastic dog figurine (not a real
+dog) … there is no real dog in
+the picture — only the figurine.
+Answer: D
+✓
+(c) PerceptionBench
+Question: Look at the picture. How many small bowls filled with oranges are on the desk in the image?
+Ground truth: 0
+Vision-OPD
+… there is one small bowl filled
+with what appear to be oranges
+(or possibly red apples or
+similar round fruits) on the
+desk.
+Answer: 1
+✗
+S2VOPD
+… a small white bowl with a red
+rim … that contains several
+orange-colored items — likely
+oranges or orange slices. …
+There is only one such bowl
+visible on the desk.
+Answer: 1
+✗
+VAD
+… one small bowl filled with
+what appear to be oranges (or
+possibly strawberries — but
+they’re red and round, so likely
+oranges or similar fruit).
+Answer: 1
+✗
+CaptionOPD (ours)
+… there is no bowl filled with
+oranges on the desk. … the
+white bowl filled with red
+strawberries …
+Answer: 0
+✓
+Figure 3: Qualitative comparison on questions with false premises. Each question presupposes an absent
+target: (a) a scooter rather than a bicycle, (b) a dog figurine rather than a real dog, and (c) a bowl of
+strawberries rather than oranges. QA-trained baselines (Vision-OPD, S2VOPD, and VAD) blindly follow
+the question’s premise and hallucinate the queried object, whereas CaptionOPD faithfully identifies what
+is actually present and rejects the false premise. All models are based on Qwen3.5-9B. More examples are
+shown in Appendix E.
+Table 4: Ablation of caption handoff and size-aware allocation. Uniform assigns two general-caption rollouts
+to every region; size-aware assigns one, two, and three to small, medium, and large regions (Section 3.1). All
+models use Qwen3.5-9B.
+Method
+Handoff Allocation ZoomGain
+Bench
+Zoom
+Bench V∗Bench HR-Bench
+4K
+HR-Bench
+8K
+MME-RW
+Lite
+Tree
+Bench
+Visual
+Probe
+Avg.
+No handoff
+✗
+uniform
+61.26
+59.88
+92.67
+85.75
+83.75
+63.11
+51.60
+58.06
+69.51
++ Caption handoff
+✓
+uniform
+66.00
+61.66
+93.72
+85.75
+84.88
+63.26
+52.35
+59.81
+70.93
++ Size-aware allocation (CaptionOPD)
+✓
+size-aware
+66.00
+61.07
+94.24
+86.88
+85.88
+63.42
+53.58
+61.55
+71.58
+4.5
+Ablation Studies
+Caption Handoff and Rollout Allocation.
+Table 4 ablates the impact of caption handoff and size-aware
+rollout allocation on Qwen3.5-9B. Handoff raises the average from 69.51 to 70.93, improving seven of the
+eight benchmarks. At test time, every benchmark provides only the unmarked image, so the model must
+find the target from the question text alone. This is the state that handoff trains: after the first sentence
+names the target, the rest of the caption is supervised on the clean image. The largest gain appears on
+ZoomGainBench (+4.74), whose questions often refer to a small target through a long textual description.
+Appendix B shows that without handoff the learned perception is bound to the red box: removing the box
+at test time costs the no-handoff model 11.42 points on ZoomGainBench, twice the drop of CaptionOPD.
+Allocating general-caption rollouts by region size (last row) further improves the average, with the largest
+gains on VisualProbe, TreeBench, and HR-Bench 4K/8K.
+Prompt Diversity.
+Table 5 varies the prompts assigned to the rollouts of a region. Diversity helps at two
+levels. First, among focused prompts, assigning distinct templates to the rollouts of a region (Diverse focused)
+9
+
+
+Table 5: Ablation of the prompt pool. Each row changes only the prompts assigned to the 8 rollouts of a
+region. Single repeats one focused template, sampled per region, for all 8 rollouts; Diverse assigns distinct
+focused templates; General only repeats general caption prompt for all 8 rollouts. General-caption rollouts use
+caption handoff as in the full method. All models use Qwen3.5-9B.
+Prompts
+General
+caption
+Focused
+caption
+ZoomGain
+Bench
+Zoom
+Bench V∗Bench HR-Bench
+4K
+HR-Bench
+8K
+MME-RW
+Lite
+Tree
+Bench
+Visual
+Probe
+Avg.
+Single focused
+✗
+single
+58.82
+59.05
+94.24
+86.00
+83.75
+62.69
+49.38
+56.31
+68.78
+Diverse focused
+✗
+diverse
+60.94
+60.12
+94.24
+84.50
+85.00
+63.31
+50.37
+57.09
+69.45
+General only
+✓
+✗
+67.87
+61.66
+92.67
+85.75
+83.12
+61.59
+50.37
+58.25
+70.16
+General + diverse focused (CaptionOPD)
+✓
+diverse
+66.00
+61.07
+94.24
+86.88
+85.88
+63.42
+53.58
+61.55
+71.58
+outperforms repeating a single template (Single focused), improving six of the eight benchmarks: when every
+rollout asks about a different aspect, the same crop-view teacher supervises the student on more of the region.
+Second, general and focused captions are complementary. General captions excel on ZoomGainBench and
+ZoomBench, while focused captions excel on V*Bench and MME-RW-Lite. Mixing the two achieves the best
+average, with the largest gains on TreeBench and VisualProbe.
+5
+Related Work
+Fine-Grained Visual Perception in VLMs
+Fine-grained visual perception requires VLMs to locate and
+interpret subtle details in complex, high-resolution scenes (Shen et al. (2026); Wei et al. (2026); Wu & Xie
+(2023); Wang et al. (2025b); Zhang et al. (2024); Wang et al. (2025a); Lai et al. (2025)). While early fixed-
+resolution models (Liu et al. (2023); Li et al. (2023); Dai et al. (2023); Bai et al. (2023)) readily lose fine details
+and later dynamic-resolution architectures (Wang et al. (2024a); Bai et al. (2025b); Liu et al. (2024a); Li et al.
+(2024a); Chen et al. (2024b)) partially alleviate this issue, recognizing tiny objects in cluttered scenes remains
+challenging. To supply clearer local views at test time, V* (Wu & Xie (2023)) performs guided visual search,
+and related methods adopt training-free decomposition, zooming, or retrieval (Wang et al. (2025b); Shen et al.
+(2025); Wang et al.; Zhang et al. (2025c)). Inspired by OpenAI o3 (OpenAI (2025)), recent works further use
+reinforcement learning to train models to autonomously invoke crop-and-zoom tools during inference (Zheng
+et al. (2026); Hong et al. (2026); Zhang et al. (2025b); Su et al. (2026); Chng et al. (2025)), though multi-turn
+tool calling inevitably increases latency. To avoid test-time cropping overhead, ZwZ (Wei et al. (2026)) distills
+supervision generated from zoomed crops into a model that answers directly on the full image.
+On-Policy Distillation for VLMs
+On-policy distillation (OPD) provides token-level teacher supervision
+along student-sampled trajectories, mitigating the distribution shift of offline distillation with high sample
+efficiency (Agarwal et al. (2024); Gu et al. (2024); Lu & Lab (2025)). Subsequent works extend OPD to
+self-distillation using environment feedback or privileged context (Hübotter et al. (2026); Zhao et al. (2026)),
+and adapt it to multimodal and visual mathematical reasoning (Bousselham et al. (2025); Hou et al. (2026);
+Ye et al. (2026); Tong et al. (2026); Xue et al. (2026); Liu et al. (2026)). For fine-grained visual perception,
+Vision-OPD (Yuan et al. (2026)) distills a crop-conditioned teacher into a full-image student, while S2VOPD (Li
+et al. (2026)) creates a view-quality gap by pairing degraded student views with clean teacher views. Further-
+more, OPD-V (Aniri et al. (2026)) contrasts teacher predictions across zoomed-in and masked views, and
+VAD (Zhang et al. (2026)) compares predictions with and without visual evidence to retain visually grounded
+corrections.
+6
+Conclusion
+In this paper, we presented CaptionOPD, a on-policy distillation framework that replaces region-specific
+question answering with multi-aspect regional captioning. By pairing each region’s rollouts with diverse,
+image-agnostic templates, CaptionOPD adopts a crop-view self-teacher to supervise the full-image student
+across a rich set of visual details. Furthermore, caption handoff anchors general captions with a brief box-
+conditioned prefix and distills the remaining description on the unmarked full image, effectively transferring
+holistic crop knowledge without making the student rely on bounding boxes during inference. Under the
+same regions and rollout budget, CaptionOPD consistently outperforms QA-based OPD methods on both
+fine-grained and general perception benchmarks, while enabling the model to reliably reject false premises
+when queried about absent targets. Requiring only images and region boxes without any QA annotations or
+larger teacher models, CaptionOPD offers a practical path toward scaling fine-grained visual distillation.
+10
+
+
+References
+Rishabh Agarwal, Nino Vieillard, Yongchao Zhou, Piotr Stanczyk, Sabela Ramos Garea, Matthieu Geist,
+and Olivier Bachem. On-policy distillation of language models: Learning from self-generated mistakes.
+In B. Kim, Y. Yue, S. Chaudhuri, K. Fragkiadaki, M. Khan, and Y. Sun (eds.), International Conference on
+Learning Representations, volume 2024, pp. 21246–21263, 2024. URL https://proceedings.iclr.cc/paper_
+files/paper/2024/file/5be69a584901a26c521c2b51e40a4c20-Paper-Conference.pdf.
+Aniri, Jinhe Bi, Peng Liao, Zengjie Jin, Volker Tresp, Fei Shen, Yunpu Ma, and Tat-Seng Chua. Opd-v: Visual
+on-policy self-distillation with modality balance, 2026.
+Jinze Bai, Shuai Bai, Shusheng Yang, Shijie Wang, Sinan Tan, Peng Wang, Junyang Lin, Chang Zhou, and
+Jingren Zhou. Qwen-vl: A versatile vision-language model for understanding, localization, text reading,
+and beyond. arXiv preprint arXiv:2308.12966, 2023.
+Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding,
+Chang Gao, Chunjiang Ge, Wenbin Ge, Zhifang Guo, Qidong Huang, Jie Huang, Fei Huang, Binyuan
+Hui, Shutong Jiang, Zhaohai Li, Mingsheng Li, Mei Li, Kaixin Li, Zicheng Lin, Junyang Lin, Xuejing Liu,
+Jiawei Liu, Chenglong Liu, Yang Liu, Dayiheng Liu, Shixuan Liu, Dunjie Lu, Ruilin Luo, Chenxu Lv, Rui
+Men, Lingchen Meng, Xuancheng Ren, Xingzhang Ren, Sibo Song, Yuchong Sun, Jun Tang, Jianhong
+Tu, Jianqiang Wan, Peng Wang, Pengfei Wang, Qiuyue Wang, Yuxuan Wang, Tianbao Xie, Yiheng Xu,
+Haiyang Xu, Jin Xu, Zhibo Yang, Mingkun Yang, Jianxin Yang, An Yang, Bowen Yu, Fei Zhang, Hang
+Zhang, Xi Zhang, Bo Zheng, Humen Zhong, Jingren Zhou, Fan Zhou, Jing Zhou, Yuanzhi Zhu, and Ke Zhu.
+Qwen3-vl technical report. arXiv preprint arXiv:2511.21631, 2025a.
+Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang,
+Jun Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhaohai Li, Jianqiang Wan, Pengfei Wang, Wei
+Ding, Zheren Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang Zhang, Zhibo Yang,
+Haiyang Xu, and Junyang Lin. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923, 2025b.
+Walid Bousselham, Hildegard Kuehne, and Cordelia Schmid.
+Vold: Reasoning transfer from llms to
+vision-language models via on-policy distillation.
+ArXiv, abs/2510.23497, 2025.
+URL https://api.
+semanticscholar.org/CorpusID:282389284.
+Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang, Zehui Chen, Haodong Duan, Jiaqi Wang,
+Yu Qiao, Dahua Lin, and Feng Zhao. Are we on the right way for evaluating large vision-language
+models? In A. Globerson, L. Mackey, D. Belgrave, A. Fan, U. Paquet, J. Tomczak, and C. Zhang (eds.),
+Advances in Neural Information Processing Systems, volume 37, pp. 27056–27087. Curran Associates, Inc.,
+2024a. doi: 10.52202/079017-0850. URL https://proceedings.neurips.cc/paper_files/paper/2024/
+file/2f8ee6a3d766b426d2618e555b5aeb39-Paper-Conference.pdf.
+Zhe Chen, Weiyun Wang, Yue Cao, Yangzhou Liu, Zhangwei Gao, Erfei Cui, Jinguo Zhu, Shenglong Ye, Hao
+Tian, Zhaoyang Liu, et al. Expanding performance boundaries of open-source multimodal models with
+model, data, and test-time scaling. arXiv preprint arXiv:2412.05271, 2024b.
+Yong Xien Chng, Tao Hu, Wenwen Tong, Xueheng Li, Jiandong Chen, Haojia Yu, Jiefan Lu, Hewei Guo,
+Hanming Deng, Chengjun Xie, Gao Huang, Dahua Lin, and Lewei Lu. Sensenova-mars: Empowering
+multimodal agentic reasoning and search via reinforcement learning. arXiv preprint arXiv:2512.24330, 2025.
+Wenliang Dai, Junnan Li, DONGXU LI, Anthony Tiong, Junqi Zhao, Weisheng Wang, Boyang Li, Pas-
+cale N Fung, and Steven Hoi. Instructblip: Towards general-purpose vision-language models with
+instruction tuning. In A. Oh, T. Naumann, A. Globerson, K. Saenko, M. Hardt, and S. Levine (eds.),
+Advances in Neural Information Processing Systems, volume 36, pp. 49250–49267. Curran Associates, Inc.,
+2023. doi: 10.52202/075280-2142. URL https://proceedings.neurips.cc/paper_files/paper/2023/file/
+9a6a435e75419a836fe47ab6793623e6-Paper-Conference.pdf.
+Chaoyou Fu, Peixian Chen, Yunhang Shen, Yulei Qin, Mengdan Zhang, Xu Lin, Jinrui Yang, Xiawu Zheng,
+Ke Li, Xing Sun, et al. Mme: A comprehensive evaluation benchmark for multimodal large language
+models. arXiv preprint arXiv:2306.13394, 2023.
+Shenghao Fu, Yukun Su, Fengyun Rao, Jing LYU, Xiaohua Xie, and Wei-Shi Zheng. Wedetect: Fast open-
+vocabulary object detection as retrieval. arXiv preprint arXiv:2512.12309, 2025.
+11
+
+
+Xingyu Fu, Yushi Hu, Bangzheng Li, Yu Feng, Haoyu Wang, Xudong Lin, Dan Roth, Noah A Smith, Wei-Chiu
+Ma, and Ranjay Krishna. Blink: Multimodal large language models can see but not perceive. arXiv preprint
+arXiv:2404.12390, 2024.
+Google DeepMind.
+Gemini 3 Flash Model Card.
+https://storage.googleapis.com/deepmind-media/
+Model-Cards/Gemini-3-Flash-Model-Card.pdf, December 2025.
+Yuxian Gu, Li Dong, Furu Wei, and Minlie Huang. Minillm: Knowledge distillation of large language models.
+In Proceedings of ICLR, 2024.
+Jack Hong, Chenxiao Zhao, ChengLin Zhu, Weiheng Lu, and Guohai Xu. Deepeyesv2: Toward agentic
+multimodal model. In International Conference on Learning Representations, volume 2026, pp. 114851–114872,
+2026.
+Wen-Jin Hou, Shangpin Peng, Wei-Nong Wang, Zheng-Hao Ruan, Yue Zhang, Zhen Zhou, Mingqi Gao,
+Yi-Fei Chen, Kaiqi Wang, Hong-Ming Yang, Cheng-Quan Zhang, Zhuo-Tao Tian, Han Hu, Yi Yang, Fei
+Wu, and He-He Fan. Uni-opd: Unifying on-policy distillation with a dual-perspective recipe. ArXiv,
+abs/2605.03677, 2026. URL https://api.semanticscholar.org/CorpusID:287962844.
+Jonas Hübotter, Frederike Lubeck, Lejs Deen Behric, Anton Baumann, Marco Bagatella, Daniel Marta, Ido
+Hakimi, Idan Shenfeld, Thomas Kleine Buening, Carlos Guestrin, and Andreas Krause. Reinforcement
+learning via self-distillation. ArXiv, abs/2601.20802, 2026. URL https://api.semanticscholar.org/
+CorpusID:285102353.
+Alexander Kirillov, Eric Mintun, Nikhila Ravi, Hanzi Mao, Chloe Rolland, Laura Gustafson, Tete Xiao,
+Spencer Whitehead, Alexander C. Berg, Wan-Yen Lo, Piotr Dollár, and Ross Girshick. Segment anything,
+2023. URL https://arxiv.org/abs/2304.02643.
+Xin Lai, Junyi Li, Wei Li, Tao Liu, Tianjian Li, and Hengshuang Zhao. Mini-o3: Scaling up reasoning patterns
+and interaction turns for visual search. arXiv:2509.07969, 2025.
+Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Yanwei Li, Ziwei Liu,
+and Chunyuan Li. Llava-onevision: Easy visual task transfer. arXiv preprint arXiv:2408.03326, 2024a.
+Bohao Li, Yuying Ge, Yi Chen, Yixiao Ge, Ruimao Zhang, and Ying Shan. Seed-bench-2-plus: Benchmarking
+multimodal large language models with text-rich visual comprehension. arXiv preprint arXiv:2404.16790,
+2024b.
+Junnan Li, Dongxu Li, Silvio Savarese, and Steven C. H. Hoi. Blip-2: Bootstrapping language-image pre-
+training with frozen image encoders and large language models. ArXiv, abs/2301.12597, 2023. URL
+https://api.semanticscholar.org/CorpusID:256390509.
+Yijiang Li, Yijun Liang, Yunjie Tian, Bingyang Wang, Ke Zhang, Zhenfei Yin, Di Fu, Philip Torr, and Nuno
+Vasconcelos. Self-supervised visual on-policy distillation, 2026. URL https://arxiv.org/abs/2608.14144.
+J. Lin. Divergence measures based on the shannon entropy. IEEE Transactions on Information Theory, 37(1):
+145–151, 1991. doi: 10.1109/18.61115.
+Zichao Lin, Yifeng Xie, Bowen Qu, Haiming Wang, Jia Li, Haoning Wu, Yuhao Dong, Zuhao Yang, Jinguo
+Zhu, Haoyu Lu, et al. Perceptionbench: Evaluating atomic visual perception in multimodal large language
+models. arXiv preprint arXiv:2607.24957, 2026.
+Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee. Visual instruction tuning. Advances in neural
+information processing systems, 36:34892–34916, 2023.
+Haotian Liu, Chunyuan Li, Yuheng Li, Bo Li, Yuanhan Zhang, Sheng Shen, and Yong Jae Lee. Llava-next:
+Improved reasoning, ocr, and world knowledge, January 2024a. URL https://llava-vl.github.io/blog/
+2024-01-30-llava-next/.
+Ruiqi Liu, Xiaolei Lv, Gengsheng Li, Ximo Zhu, Zhiheng Wang, Zhengbo Zhang, Junkai Chen, Zhiheng Li,
+Bo Li, Jun Gao, and Shu Wu. Visual-advantage on-policy distillation for vision-language models, 2026.
+URL https://arxiv.org/abs/2605.21924.
+Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang,
+Conghui He, Ziwei Liu, et al. Mmbench: Is your multi-modal model an all-around player? In European
+conference on computer vision, pp. 216–233. Springer, 2024b.
+12
+
+
+Kevin Lu and Thinking Machines Lab. On-policy distillation. Thinking Machines Lab: Connectionism, 2025.
+doi: 10.64434/tml.20251026. https://thinkingmachines.ai/blog/on-policy-distillation.
+Pan Lu, Hritik Bansal, Tony Xia, Jiacheng Liu, Chunyuan Li, Hannaneh Hajishirzi, Hao Cheng, Kai-Wei
+Chang, Michel Galley, and Jianfeng Gao. Mathvista: Evaluating mathematical reasoning of foundation
+models in visual contexts. In International Conference on Learning Representations (ICLR), 2024.
+OpenAI. o3/o4 mini system card, 2025. https://openai.com/index/o3-o4-mini-system-card/.
+OpenAI, Aaron Hurst, Adam Lerer, Adam P. Goucher, Adam Perelman, Aditya Ramesh, Aidan Clark,
+AJ Ostrow, Akila Welihinda, Alan Hayes, Alec Radford, Aleksander M ˛adry, Alex Baker-Whitcomb, Alex
+Beutel, Alex Borzunov, Alex Carney, Alex Chow, Alex Kirillov, Alex Nichol, Alex Paino, Alex Renzin,
+Alex Tachard Passos, Alexander Kirillov, Alexi Christakis, Alexis Conneau, Ali Kamali, Allan Jabri, Allison
+Moyer, Allison Tam, Amadou Crookes, Amin Tootoochian, Amin Tootoonchian, Ananya Kumar, Andrea
+Vallone, Andrej Karpathy, Andrew Braunstein, Andrew Cann, Andrew Codispoti, Andrew Galu, Andrew
+Kondrich, Andrew Tulloch, Andrey Mishchenko, Angela Baek, Angela Jiang, Antoine Pelisse, Antonia
+Woodford, Anuj Gosalia, Arka Dhar, Ashley Pantuliano, Avi Nayak, Avital Oliver, Barret Zoph, Behrooz
+Ghorbani, Ben Leimberger, Ben Rossen, Ben Sokolowsky, Ben Wang, Benjamin Zweig, Beth Hoover, Blake
+Samic, Bob McGrew, Bobby Spero, Bogo Giertler, Bowen Cheng, Brad Lightcap, Brandon Walkin, Brendan
+Quinn, Brian Guarraci, Brian Hsu, Bright Kellogg, Brydon Eastman, Camillo Lugaresi, Carroll Wainwright,
+Cary Bassin, Cary Hudson, Casey Chu, Chad Nelson, Chak Li, Chan Jun Shern, Channing Conger, Charlotte
+Barette, Chelsea Voss, Chen Ding, Cheng Lu, Chong Zhang, Chris Beaumont, Chris Hallacy, Chris Koch,
+Christian Gibson, Christina Kim, Christine Choi, Christine McLeavey, Christopher Hesse, Claudia Fischer,
+Clemens Winter, Coley Czarnecki, Colin Jarvis, Colin Wei, Constantin Koumouzelis, Dane Sherburn, Daniel
+Kappler, Daniel Levin, Daniel Levy, David Carr, David Farhi, David Mely, David Robinson, David Sasaki,
+Denny Jin, Dev Valladares, Dimitris Tsipras, Doug Li, Duc Phong Nguyen, Duncan Findlay, Edede Oiwoh,
+Edmund Wong, Ehsan Asdar, Elizabeth Proehl, Elizabeth Yang, Eric Antonow, Eric Kramer, Eric Peterson,
+Eric Sigler, Eric Wallace, Eugene Brevdo, Evan Mays, Farzad Khorasani, Felipe Petroski Such, Filippo
+Raso, Francis Zhang, Fred von Lohmann, Freddie Sulit, Gabriel Goh, Gene Oden, Geoff Salmon, Giulio
+Starace, Greg Brockman, Hadi Salman, Haiming Bao, Haitang Hu, Hannah Wong, Haoyu Wang, Heather
+Schmidt, Heather Whitney, Heewoo Jun, Hendrik Kirchner, Henrique Ponde de Oliveira Pinto, Hongyu
+Ren, Huiwen Chang, Hyung Won Chung, Ian Kivlichan, Ian O’Connell, Ian O’Connell, Ian Osband, Ian
+Silber, Ian Sohl, Ibrahim Okuyucu, Ikai Lan, Ilya Kostrikov, Ilya Sutskever, Ingmar Kanitscheider, Ishaan
+Gulrajani, Jacob Coxon, Jacob Menick, Jakub Pachocki, James Aung, James Betker, James Crooks, James
+Lennon, Jamie Kiros, Jan Leike, Jane Park, Jason Kwon, Jason Phang, Jason Teplitz, Jason Wei, Jason Wolfe,
+Jay Chen, Jeff Harris, Jenia Varavva, Jessica Gan Lee, Jessica Shieh, Ji Lin, Jiahui Yu, Jiayi Weng, Jie Tang,
+Jieqi Yu, Joanne Jang, Joaquin Quinonero Candela, Joe Beutler, Joe Landers, Joel Parish, Johannes Heidecke,
+John Schulman, Jonathan Lachman, Jonathan McKay, Jonathan Uesato, Jonathan Ward, Jong Wook Kim,
+Joost Huizinga, Jordan Sitkin, Jos Kraaijeveld, Josh Gross, Josh Kaplan, Josh Snyder, Joshua Achiam, Joy
+Jiao, Joyce Lee, Juntang Zhuang, Justyn Harriman, Kai Fricke, Kai Hayashi, Karan Singhal, Katy Shi, Kavin
+Karthik, Kayla Wood, Kendra Rimbach, Kenny Hsu, Kenny Nguyen, Keren Gu-Lemberg, Kevin Button,
+Kevin Liu, Kiel Howe, Krithika Muthukumar, Kyle Luther, Lama Ahmad, Larry Kai, Lauren Itow, Lauren
+Workman, Leher Pathak, Leo Chen, Li Jing, Lia Guy, Liam Fedus, Liang Zhou, Lien Mamitsuka, Lilian
+Weng, Lindsay McCallum, Lindsey Held, Long Ouyang, Louis Feuvrier, Lu Zhang, Lukas Kondraciuk,
+Lukasz Kaiser, Luke Hewitt, Luke Metz, Lyric Doshi, Mada Aflak, Maddie Simens, Madelaine Boyd,
+Madeleine Thompson, Marat Dukhan, Mark Chen, Mark Gray, Mark Hudnall, Marvin Zhang, Marwan
+Aljubeh, Mateusz Litwin, Matthew Zeng, Max Johnson, Maya Shetty, Mayank Gupta, Meghan Shah,
+Mehmet Yatbaz, Meng Jia Yang, Mengchao Zhong, Mia Glaese, Mianna Chen, Michael Janner, Michael
+Lampe, Michael Petrov, Michael Wu, Michele Wang, Michelle Fradin, Michelle Pokrass, Miguel Castro,
+Miguel Oom Temudo de Castro, Mikhail Pavlov, Miles Brundage, Miles Wang, Minal Khan, Mira Murati,
+Mo Bavarian, Molly Lin, Murat Yesildal, Nacho Soto, Natalia Gimelshein, Natalie Cone, Natalie Staudacher,
+Natalie Summers, Natan LaFontaine, Neil Chowdhury, Nick Ryder, Nick Stathas, Nick Turley, Nik Tezak,
+Niko Felix, Nithanth Kudige, Nitish Keskar, Noah Deutsch, Noel Bundick, Nora Puckett, Ofir Nachum, Ola
+Okelola, Oleg Boiko, Oleg Murk, Oliver Jaffe, Olivia Watkins, Olivier Godement, Owen Campbell-Moore,
+Patrick Chao, Paul McMillan, Pavel Belov, Peng Su, Peter Bak, Peter Bakkum, Peter Deng, Peter Dolan,
+Peter Hoeschele, Peter Welinder, Phil Tillet, Philip Pronin, Philippe Tillet, Prafulla Dhariwal, Qiming Yuan,
+Rachel Dias, Rachel Lim, Rahul Arora, Rajan Troll, Randall Lin, Rapha Gontijo Lopes, Raul Puri, Reah
+Miyara, Reimar Leike, Renaud Gaubert, Reza Zamani, Ricky Wang, Rob Donnelly, Rob Honsby, Rocky
+Smith, Rohan Sahai, Rohit Ramchandani, Romain Huet, Rory Carmichael, Rowan Zellers, Roy Chen, Ruby
+Chen, Ruslan Nigmatullin, Ryan Cheu, Saachi Jain, Sam Altman, Sam Schoenholz, Sam Toizer, Samuel
+13
+
+
+Miserendino, Sandhini Agarwal, Sara Culver, Scott Ethersmith, Scott Gray, Sean Grove, Sean Metzger,
+Shamez Hermani, Shantanu Jain, Shengjia Zhao, Sherwin Wu, Shino Jomoto, Shirong Wu, Shuaiqi, Xia,
+Sonia Phene, Spencer Papay, Srinivas Narayanan, Steve Coffey, Steve Lee, Stewart Hall, Suchir Balaji, Tal
+Broda, Tal Stramer, Tao Xu, Tarun Gogineni, Taya Christianson, Ted Sanders, Tejal Patwardhan, Thomas
+Cunninghman, Thomas Degry, Thomas Dimson, Thomas Raoux, Thomas Shadwell, Tianhao Zheng, Todd
+Underwood, Todor Markov, Toki Sherbakov, Tom Rubin, Tom Stasi, Tomer Kaftan, Tristan Heywood,
+Troy Peterson, Tyce Walters, Tyna Eloundou, Valerie Qi, Veit Moeller, Vinnie Monaco, Vishal Kuo, Vlad
+Fomenko, Wayne Chang, Weiyi Zheng, Wenda Zhou, Wesam Manassra, Will Sheu, Wojciech Zaremba, Yash
+Patil, Yilei Qian, Yongjik Kim, Youlong Cheng, Yu Zhang, Yuchen He, Yuchen Zhang, Yujia Jin, Yunxing
+Dai, and Yury Malkov. Gpt-4o system card, 2024. URL https://arxiv.org/abs/2410.21276.
+Qwen Team. Qwen3.8-Max: A new bar for coding and cowork, August 2026. URL https://qwen.ai/blog?
+id=qwen3.8.
+Haozhan Shen, Kangjia Zhao, Tiancheng Zhao, Ruochen Xu, Zilun Zhang, Mingwei Zhu, and Jianwei Yin.
+Zoomeye: Enhancing multimodal llms with human-like zooming capabilities through tree-based image
+exploration. In Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing, pp.
+6613–6629, 2025.
+Haozhan Shen, Liangbo He, Jun Lan, Huijia Zhu, Weiqiang Wang, Tiancheng Zhao, and Jianwei Yin.
+Zoomgain: Mining global-to-zoom perception gaps for fine-grained visual supervision. arXiv preprint
+arXiv:2611.14076, 2026.
+Alex Su, Haozhe Wang, Weiming Ren, Fangzhen Lin, and Wenhu Chen. Pixel reasoner: Incentivizing pixel
+space reasoning via curiosity-driven reinforcement learning. Advances in Neural Information Processing
+Systems, 38:8222–8251, 2026.
+Gemma Team, Sherif El Abd, Vaibhav Aggarwal, Robin Algayres, Alek Andreev, Olivier Bachem, Ian
+Ballantyne, Cormac Brick, Victor C˘arbune, Michelle Casbon, Mayank Chaturvedi, Aditya Chawla, Victor
+Cotruta, Alice Coucke, Phil Culliton, Robert Dadashi, Lucas Dixon, Mohamed Elhawaty, Utku Evci,
+Clément Farabet, Johan Ferret, Filippo Galgani, Sertan Girgin, Jean-Bastien Grill, Maarten Grootendorst,
+Jiaxian Guo, Cassidy Hardin, Yanzhang He, Steven M. Hernandez, Omri Homburger, Léonard Hussenot,
+Juyeong Ji, Armand Joulin, Aishwarya Kamath, Parnian Kassraie, Olivier Lacombe, Preethi Lahoti, Gaël
+Liu, Gus Martins, Luciano Martins, Tatiana Matejovicova, Ramona Merhej, Nikola Momchev, Sneha
+Mondal, Ryan Mullins, Sindhu Raghuram Panyam, Shreya Pathak, Sarah Perrin, André Susano Pinto,
+Etienne Pot, Angéline Pouget, Alexandre Ramé, Sabela Ramos, Douglas Reid, David Rim, Morgane
+Rivière, Karsten Roth, Louis Rouillard, Omar Sanseviero, Pier Giuseppe Sessa, Shane Settle, Danila
+Sinopalnikov, Sara Smoot, Piotr Stanczyk, Andreas Steiner, Lawrence Stewart, Ilya Tolstikhin, Michael
+Tschannen, Anton Tsitsulin, Nino Vieillard, Renjie Wu, Pingmei Xu, Haichuan Yang, Edouard Yvinec,
+Biao Zhang, Li Zhang, Joe Zou, Nicolas Aagnes, Abdelrahman Abdelhamed, Jakub Adamek, Shivani
+Agrawal, Shubham Agrawal, Ibrahim Alabdulmohsin, Jean Baptiste Alayrac, Uri Alon, Chandramouli
+Amarnath, Ankesh Anand, Chrysovalantis Anastasiou, Setareh Ariafar, François-Xavier Aubet, Kyriakos
+Axiotis, Federico Barbero, Joelle Barral, Alexei Bendebury, Urs Bergmann, Stanley Bileschi, Kat Black,
+Mathieu Blondel, Sebastian Borgeaud, Arthur Bražinskas, Ryan Burnell, Robert Busa-Fekete, Mu Cai,
+Daniele Calandriello, Glenn Cameron, Charlotte Caucheteux, Rahma Chaabouni, Garima Chadha, Jetha
+Chan, Blake Jianhang Chen, Jesse Chen, Lin Chen, Xu Chen, Derek Cheng, Tzu hsiang Chien, Nikolai
+Chinaev, Yi Chou, Zhaohui Chu, Benjamin Coleman, Pooja Consul, Sam Conway-Rahman, Scott Crowell,
+Dylan Cutler, Vivek Dani, Samira Daruki, Anil Das, Daniel Deutsch, Nishanth Dikkala, Li Ding, Qiuhan
+Ding, Shenil Dodhia, Konstantin Donhauser, Tulsee Doshi, Anca Dragan, Alex Druinsky, Sahil Dua, Zoltan
+Egyed, Danielle Eisenbud, Daniel Eppens, Cindy Fan, Bahare Fatemi, Yassir Fathullah, Vlad Feinberg,
+Milen Ferev, Sebastian Flennerhag, Takumi Fujimoto, João Gabriel Oliveira, Isaac Galatzer-Levy, João
+Gante, Simon Geisler, Soham Ghosal, Antonious M. Girgis, Tamara von Glehn, Alec Go, Alhaad Gokhale,
+Alex Grills, Yiming Gu, Mayank Gupta, Pramod Gupta, Guru Guruganesh, Raia Hadsell, Hamza Harkous,
+Jitendra Harlalka, Demis Hassabis, Anja Hauth, Joe Heyward, Arian Hosseini, Chih-Yang Hsia, I-Hung
+Hsu, Xiaopeng Huang, Yangsibo Huang, Kevin Hui, Adrian Hutter, Te I, Fotis Iliopoulos, Advait Jain,
+Ganesh Jawahar, Ziwei Ji, Qilin Jin, Melvin Johnson, Kandarp Joshi, Arun Kandoor, Wang-Cheng Kang,
+Koray Kavukcuoglu, Mehran Kazemi, Kathleen Kenealy, Amr Khalifa, Phoebe Kirk, Ivan Korotkov, Suraj
+Kothawade, Vitaly Kovalev, Neel Kovelamudi, Adam Kraft, Ravin Kumar, Vivek Kumar, Harish Kuppam,
+Justin Lannin, Chen-Yu Lee, Seungji Lee, Dmitry Lepikhin, Alon Levkovitch, Dongdong Li, Qiujia Li,
+Valentin Liévin, Ethan Lin, Ziqian Lin, Casper Liu, Tianlin Liu, Tianqi Liu, Xin Liu, Ivan Lobov, Mayank
+Lunayach, Min Ma, Gagan Madan, Andrii Maksai, Eric Malmi, Michal Matuszak, Daniel McDuff, Gaurav
+14
+
+
+Menghani, Maciej Mikuła, Daniil Mirylenka, Karolis Misiunas, Vedant Misra, Andreea Mitran, Kareem
+Mohamed, Maksim Mukha, Eric Noland, James O’Donnell, Brendan O’Donoghue, Kate Olszewska, Bernett
+Orlando, Wanqiong Pan, Rina Panigrahy, Unnati Parekh, Nicolas Perez-Nieves, Chunjong Park, Eric Paskie,
+Liqian Peng, Bryce Petrini, Slav Petrov, Jonas Pfeiffer, Bilal Piot, Martyna Plomecka, Siim Poder, Octavio
+Ponce, Arijit Pramanik, David Racz, Anish Rajan, Michelle Ramanovich, Anand Rao, Marvin Ritter, Vitor
+Rodrigues, Evan Rosen, Mikołaj Rybi´nski, Noveen Sachdeva, Michaël E. Sander, Rohit Sathyanarayana,
+Sagar Savla, Samuel Schmidgall, Tal Schuster, George Scrivener, Benoit Seguin, Andrew Sellergren, Aliaksei
+Severyn, Izhak Shafran, Dhruv Shah, Bobak Shahriari, Yuan Shangguan, Ashish Shenoy, Pradeep Shenoy,
+Rakesh Shivanna, Pauline Sho, Lucas Spangher, Wojciech Stokowiec, Tim Strother, Yao Su, Yinghao Sun,
+Mukund Sundararajan, Andrea Tacchetti, Mor Hazan Taege, Pouya Tafti, Jean Tarbouriech, Chetan Tekur,
+Shantanu Thakoor, Rahul Thapa, Madeleine Traverse, Lenart Treven, Tao Tu, Chien Te Tung, Ça˘glar Ünlü,
+Petar Veliˇckovi´c, Malini Pooni Venkat, Sagar Gubbi Venkatesh, Vidya Venkiteswaran, Francesco Visin,
+Alex Vitvitskyi, Kiran Vodrahalli, Weiyi Wang, Xin Wang, Tris Warkentin, Jan Wassenberg, John Wieting,
+Cindy Wu, Lechao Xiao, Hao Xu, Yuhui Xu, Fuzhao Xue, Arun Yadav, Jun Yan, Antoine Yang, Lin Yang,
+Ming-Hsuan Yang, Ziyu Ying, Jae Hyeon Yoo, Morteza Zadimoghaddam, Sajjad Zafar, Fred Zhang, Jiageng
+Zhang, Jianyi Zhang, Xiaofan Zhang, Chao Zhao, David Zhou, and Chen Zou. Gemma 4 technical report,
+2026. URL https://arxiv.org/abs/2607.02770.
+Qwen Team. Qwen3.5: Towards native multimodal agents, February 2026. URL https://qwen.ai/blog?id=
+qwen3.5.
+Jin-Tao Tong, Yujing Lou, Zhan-Ming Shen, Jia-Qi Gu, Lu-Bin Fan, Rui-Xuan Li, Yue Wu, Jie-Ping Ye,
+and Yi-Xiong Zou. Mm-opd: Towards one more bottleneck between perception and reasoning. ArXiv,
+abs/2609.32690, 2026. URL https://api.semanticscholar.org/CorpusID:292435003.
+Shengbang Tong, Ellis Brown, Penghao Wu, Sanghyun Woo, Manoj Middepogu, Sai Charitha Akula, Jihan
+Yang, Shusheng Yang, Adithya Iyer, Xichen Pan, Austin Wang, Rob Fergus, Yann LeCun, and Saining Xie.
+Cambrian-1: A fully open, vision-centric exploration of multimodal llms, 2024a.
+Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann LeCun, and Saining Xie. Eyes wide shut?
+exploring the visual shortcomings of multimodal llms, 2024b.
+Haochen Wang, Xiangtai Li, Zilong Huang, Anran Wang, Jiacong Wang, Tao Zhang, Jiani Zheng, Sule Bai,
+Zijian Kang, Jiashi Feng, Zhuochen Wang, and Zhaoxiang Zhang. Traceable evidence enhanced visual
+grounded reasoning: Evaluation and methodology. arXiv preprint arXiv:2507.07999, 2025a.
+Peng Wang, Shuai Bai, Sinan Tan, Shijie Wang, Zhihao Fan, Jinze Bai, Keqin Chen, Xuejing Liu, Jialin Wang,
+Wenbin Ge, Yang Fan, Kai Dang, Mengfei Du, Xuancheng Ren, Rui Men, Dayiheng Liu, Chang Zhou,
+Jingren Zhou, and Junyang Lin. Qwen2-vl: Enhancing vision-language model’s perception of the world at
+any resolution. arXiv preprint arXiv:2409.12191, 2024a.
+Wenbin Wang, Yongcheng Jing, Liang Ding, Yingjie Wang, Li Shen, Yong Luo, Bo Du, and Dacheng Tao.
+Retrieval-augmented perception: High-resolution image perception meets visual rag. In Forty-second
+International Conference on Machine Learning. URL https://arxiv.org/abs/2503.01222.
+Wenbin Wang, Liang Ding, Minyan Zeng, Xiabin Zhou, Li Shen, Yong Luo, Wei Yu, and Dacheng Tao. Divide,
+conquer and combine: A training-free framework for high-resolution image perception in multimodal large
+language models. In Proceedings of the AAAI Conference on Artificial Intelligence, volume 39, pp. 7907–7915,
+2025b.
+Zirui Wang, Mengzhou Xia, Luxi He, Howard Chen, Yitao Liu, Richard Zhu, Kaiqu Liang, Xindi Wu, Haotian
+Liu, Sadhika Malladi, Alexis Chevalier, Sanjeev Arora, and Danqi Chen. Charxiv: Charting gaps in realistic
+chart understanding in multimodal llms. arXiv preprint arXiv:2406.18521, 2024b.
+Lai Wei, Liangbo He, Jun Lan, Lingzhong Dong, Yutong Cai, Siyuan Li, Huijia Zhu, Weiqiang Wang,
+Linghe Kong, Yue Wang, et al. Zooming without zooming: Region-to-image distillation for fine-grained
+multimodal perception. arXiv preprint arXiv:2602.11858, 2026.
+Penghao Wu and Saining Xie. V*: Guided visual search as a core mechanism in multimodal llms. arXiv
+preprint arXiv:2312.14135, 2023.
+Leyan Xue, Feng Xiong, Ming-Jun Ma, and Chang-Qing Zhang. Distill what the student can see: Fisher-
+projected on-policy distillation for vision-language models. ArXiv, abs/2608.01263, 2026. URL https:
+//api.semanticscholar.org/CorpusID:290831516.
+15
+
+
+Wen Ye, Ai-Lin Deng, Zi-Rui Wang, Shi-Xing Yu, Han Zhang, Tian Yun, Nikhil Mehta, Tarun Kalluri, Xue-Fei
+Cao, Xue-Zhe Ma, and Heng-Duo Li. Edit, don’t imitate: Minimal-edit on-policy distillation for multimodal
+reasoning. 2026. URL https://api.semanticscholar.org/CorpusID:293894598.
+Qianhao Yuan, Jie Lou, Xing Yu, Hongyu Lin, Le Sun, Xianpei Han, and Yaojie Lu. Vision-opd: Learning to
+see fine details for multimodal llms via on-policy self-distillation. arXiv preprint arXiv:2605.18740, 2026.
+Xiang Yue, Yuansheng Ni, Kai Zhang, Tianyu Zheng, Ruoqi Liu, Ge Zhang, Samuel Stevens, Dongfu Jiang,
+Weiming Ren, Yuxuan Sun, Cong Wei, Botao Yu, Ruibin Yuan, Renliang Sun, Ming Yin, Boyuan Zheng,
+Zhenzhu Yang, Yibo Liu, Wenhao Huang, Huan Sun, Yu Su, and Wenhu Chen. Mmmu: A massive
+multi-discipline multimodal understanding and reasoning benchmark for expert agi. In Proceedings of
+CVPR, 2024.
+Jiarui Zhang, Mahyar Khayatkhoei, Prateek Chhikara, and Filip Ilievski. MLLMs know where to look:
+Training-free perception of small visual details with multimodal LLMs. In The Thirteenth International
+Conference on Learning Representations, 2025a. URL https://arxiv.org/abs/2502.17422.
+Kangning Zhang, Yixing Li, Shuai Shao, Qingyao Li, Zhengxi Lu, Zhiyuan Yao, Jianghao Lin, Wenxiang
+Jiao, Yuan Lu, Weiwen Liu, Weinan Zhang, and Yong Yu. Vad: Attributing visual evidence for target
+reconstruction in multimodal on-policy distillation, 2026.
+Yi-Fan Zhang, Huanyu Zhang, Haochen Tian, Chaoyou Fu, Shuangqing Zhang, Junfei Wu, Feng Li, Kun
+Wang, Qingsong Wen, Zhang Zhang, et al. Mme-realworld: Could your multimodal llm challenge
+high-resolution real-world scenarios that are difficult for humans? arXiv preprint arXiv:2408.13257, 2024.
+Yi-Fan Zhang, Xingyu Lu, Shukang Yin, Chaoyou Fu, Wei Chen, Xiao Hu, Bin Wen, Kaiyu Jiang, Changyi
+Liu, Tianke Zhang, Haonan Fan, Kaibing Chen, Jiankang Chen, Haojie Ding, Kaiyu Tang, Zhang Zhang,
+Liang Wang, Fan Yang, Tingting Gao, and Guorui Zhou. Thyme: Think beyond images, 2025b. URL
+https://arxiv.org/abs/2508.11630.
+Zilun Zhang, Haozhan Shen, Tiancheng Zhao, Zian Guan, Bin Chen, Yuhao Wang, Xu Jia, Yuxiang Cai,
+Yongheng Shang, and Jianwei Yin. Enhancing ultrahigh resolution remote sensing imagery analysis with
+imagerag: A new framework. IEEE Geoscience and Remote Sensing Magazine, 13(3):369–394, 2025c. doi:
+10.1109/MGRS.2025.3574742.
+Siyan Zhao, Zhihui Xie, Mengchen Liu, Jing Huang, Guan Pang, Feiyu Chen, and Aditya Grover. Self-distilled
+reasoner: On-policy self-distillation for large language models. arXiv preprint arXiv:2601.18734, 2026.
+Ziwei Zheng, Minghao Yang, Jack Hong, Chenxiao Zhao, Guohai Xu, Le Yang, and Chao Shen. Deepeyes:
+Incentivizing" thinking with images" via reinforcement learning. In International Conference on Learning
+Representations, volume 2026, pp. 126775–126798, 2026.
+16
+
+
+A
+Scaling CaptionOPD with Unlabeled Images
+57
+59
+61
+63
+65
+67
+50
+100
+150
+200
+250
+Training step
+Avg. of ZoomGainBench & ZoomBench
+CaptionOPD (63.54)
+Vision-OPD (59.11)
+CaptionOPD + unlabeled SA-1B regions
+Figure S1: Scaling with unlabeled images (Qwen3.5-
+9B).
+Average
+score
+of
+ZoomGainBench
+and
+ZoomBench
+versus
+training
+step
+when
+Vision-
+OPD-6K is extended with unlabeled SA-1B regions to
+24,000 image-region pairs. Dashed lines: CaptionOPD
+and Vision-OPD trained on Vision-OPD-6K (Table 2).
+This section supports the claim in Section 1 that
+QA-based OPD is hard to scale to unlabeled im-
+ages, whereas CaptionOPD is not. CaptionOPD
+needs only an image and a region bounding-box,
+so its training data can easily scale without any
+requirements regarding heavy question-answer
+annotation. We evaluate this through extending
+the Vision-OPD-6K training set with unlabeled im-
+ages.
+Data.
+We use images from SA-1B (Kirillov et al.
+(2023)), the image source of Vision-OPD-6K, and
+obtain region boxes from WeDetect (Fu et al.
+(2025)). We keep one box per image and match the
+distribution of box areas to that of Vision-OPD-6K.
+Images that appear in ZoomGainBench or Vision-
+OPD-6K are excluded. Together with Vision-OPD-
+6K, this gives 24,000 image-region pairs in total.
+Each region receives K = 8 prompts as in Sec-
+tion 4.1, yielding 192,000 training instances.
+Training.
+We train Qwen3.5-9B with the same
+configuration as in Section 4.1 (learning rate 2 ×
+10−6, global batch size 768), for one epoch, which
+spents exactly 250 steps. The teacher is updated
+by EMA during the first 65 steps and fixed after-
+wards.
+Results.
+Figure S1 reports the average score of ZoomGainBench and ZoomBench along training. These
+two benchmarks closely match the setting that fine-grained visual OPD targets. Each question depends
+on a tiny region of a high-resolution image with complex scene, and the answer becomes easy to perceive
+once the region is zoomed in. This is exactly the gap between the teacher seeing the zoomed region, and
+the student seeing the full image. Thus, these two benchmarks directly measure how much of the teacher’s
+zoomed perception the student has learned, and we use them to track the effect of scaling. The score rises
+from 57.11 (step 25) to 66.06 (step 250). It exceeds Vision-OPD (59.11) at step 50 and CaptionOPD trained on
+Vision-OPD-6K (63.54) at step 100. These results show that CaptionOPD keeps improving as more unlabeled
+images are introduced, requiring no collecting any annotated QA pairs.
+B
+Caption Handoff Removes Red-Box Binding
+Table S1: Red-box binding (Qwen3.5-9B). w/o box: orig-
+inal benchmark images (scores from Table 4); w/ box:
+the evidence region marked by a red box with the
+training focus instruction. ∆: change when the box is
+removed.
+Method
+ZoomGainBench
+ZoomBench
+w/ box w/o box
+∆
+w/ box w/o box
+∆
+No handoff
+72.68
+61.26
+−11.42
+64.85
+59.88
+−4.97
+CaptionOPD
+71.75
+66.00
+−5.75
+63.43
+61.07
+−2.36
+This section extends the caption handoff ablation
+in Section 4.5 (Table 4), with the method described
+in Section 3.2. Without caption handoff, every
+caption is trained on the image with the red box
+drawn on it. In this section, we test whether the
+perception capability learned in this way is bound
+to the red box itself. We evaluate the no-handoff
+model and CaptionOPD on ZoomGainBench and
+ZoomBench under two view settings: (1) the orig-
+inal image (w/o box), and (2) the same image with
+the evidence region marked by a red box together
+with the focus instruction, which is the same as
+the configuration used in training (w/ box).
+Table S1 shows that the two models perform similarly with the box drawing. Without the box, however, the
+no-handoff model drops by 11.42 points on ZoomGainBench, whose questions requires the model to locate
+the target through a textual description, and by 4.97 points on ZoomBench. CaptionOPD drops by only 5.75
+and 2.36 points, and outperforms the no-handoff model on two benchmarks. Without handoff, the learned
+perception capability is bound to the red box: the model perceives the target well only when the box marks it.
+17
+
+
+Caption handoff trains the caption on the unmarked image and use its first sentence to point the target out,
+so the student learns to find the region from the description itself.
+C
+VAD Support and Refutation Budgets
+We detail the branch allocation used to construct δt in Equation (6), following VAD (Zhang et al. (2026)). The
+student, crop teacher, and degraded-crop teacher distributions share the same coordinates: the student’s
+top-K token candidates and a tail bucket containing the remaining probability mass. The teacher probabilities
+are gathered on the same token identifiers before applying ϕ.
+The positive and negative coordinates of ut represent relative support and refutation. VAD separates them
+and measures their agreement with the teacher–student difference rt:
+u+
+t = [ut]+,
+u−
+t = [ut]−,
+s±
+t = [⟨rt, u±
+t ⟩]+.
+(C.1)
+Here [a]+ = max(a, 0) and [a]−= min(a, 0) act coordinatewise on vectors; the refutation branch retains its
+negative sign. With Zt = s+
+t + s−
+t + ϵ, the allocation weights are
+ω+
+t = min
+s+
+t
+Zt
+, τ+
+
+,
+ω−
+t = s−
+t
+Zt
+.
+(C.2)
+Only the support share is capped by τ+ ∈[0, 1]; the removed share is not reassigned to the refutation branch.
+The projected component in Equation (5) supplies the budget Bt = ∥rvis
+t ∥2. The final shift combines the
+normalized branches using their allocated budgets:
+δt = Bt
+
+ω+
+t
+u+
+t
+∥u+
+t ∥2 + ϵ + ω−
+t
+u−
+t
+∥u−
+t ∥2 + ϵ
+
+.
+(C.3)
+Thus, δt retains the projection-based budget while allowing separate control of support and refutation. When
+the one-sided projection gives βt = 0, the budget and shift are both zero. The target in Equation (6) uses the
+clipped shift, whereas the regularizer weight in Equation (7) uses its norm before clipping.
+D
+Caption Handoff Details
+We detail two implementation choices of caption handoff (Section 3.2).
+First-sentence boundary.
+The first sentence of a general caption ends at the first period, exclamation mark,
+or question mark that is followed by whitespace. This character position is mapped to the corresponding
+token position, which gives the first-sentence length Lfs in Equation (9). The first Lfs tokens remain in the
+student’s prefix as context, and only the subsequent tokens are supervised.
+First sentences that mention the box.
+The student writes its caption with the box visible, so the first
+sentence occasionally refers to the box itself (e.g., “The object inside the red box is . . . ”) instead of naming the
+target by its appearance. Such a sentence cannot serve as a textual anchor on the unmarked image, and the
+rest of the caption may continue to refer to the box. We therefore detect box-referring phrases (e.g., “red box”,
+“bounding box”) in the first sentence and exclude the whole caption from the loss by setting all entries of its
+supervision mask m to zero. The caption then contributes to neither the numerator nor the denominator of
+Equation (10).
+E
+More Examples of Questions about Absent Targets
+Figures S2 and S3 show six more examples in the setting of Section 4.4. All six are all five question-driven
+OPD methods answer incorrectly whereas CaptionOPD answers in correct. The questions ask about steps,
+birds, small animals, animal patterns, computer mice and a dashed side, none of which appears in the image.
+Vision-OPD, S2VOPD and VAD report the queried objects, often with a specific count. CaptionOPD describes
+what the image shows instead and concludes that the queried object is absent.
+18
+
+
+Image and question
+Vision-OPD
+S2VOPD
+VAD
+CaptionOPD (ours)
+Q: Look at the picture.
+How many steps are vis-
+ible in the scene?
+GT: 0
+. . . we can see a staircase
+with a modern metal rail-
+ing system.
+The steps
+are partially visible at the
+bottom of the frame. ...
+only three are clearly vis-
+ible in the image.
+3 ✗
+. . . we can see a staircase
+with a modern metal rail-
+ing system.
+... There-
+fore,
+4 steps are vis-
+ibly distinguishable in
+the scene.
+4 ✗
+... there is a visible sec-
+tion of what appears to
+be a staircase or landing
+area. ... only one tread
+is clearly visible — the
+mustard-yellow one.
+1 ✗
+Actually, there are no
+steps visible in the scene.
+The image shows a mod-
+ern metal railing sys-
+tem . . . above a mustard-
+yellow surface (possibly
+a ledge or countertop).
+. . .
+0 ✓
+Q: Based on the infor-
+mation in the image,
+how many birds are
+there in the sky in total?
+A. 0 birds B. 1 bird C. 2
+birds D. 3 birds
+GT: A
+. . . Through this hole, we
+can observe the sky and
+what appears to be two
+distinct bird silhouettes
+— one on the left side of
+the hole and one on the
+right side.
+C ✗
+... Through that hole,
+we can see the sky and
+what appears to be two
+birds flying — one on
+the left side of the hole
+and one on the right side.
+C ✗
+... we can see the sky
+and what appears to
+be two birds flying ...
+These are distinct shapes
+that resemble birds in
+flight.
+C ✗
+... we see a perforated
+metal sheet with circu-
+lar holes.
+The back-
+ground shows a pale sky
+and some distant ground
+or structures — but no
+birds are visible any-
+where in the scene.
+A ✓
+Q: How many small ani-
+mals are there in the tree
+in the picture? A. 0 ani-
+mals B. 1 animal C. 2 an-
+imals D. 3 animals
+GT: A
+. . . In the upper right por-
+tion of the image, there is
+a small white animal —
+likely a squirrel or simi-
+lar rodent — perched on
+a branch. ...
+B ✗
+... Upon close inspec-
+tion
+of
+the
+tree
+(es-
+pecially near the top
+branches), there is one
+small animal — likely a
+squirrel or similar rodent
+— visible in the foliage.
+B ✗
+... nestled among the
+branches
+and
+leaves,
+there is a small white
+animal — likely a squir-
+rel or similar rodent —
+visible near the top of
+the tree.
+B ✗
+... The right side has
+trees with some brown
+leaves, but again, no
+birds, squirrels, insects,
+or other small animals
+are clearly visible. . . .
+A ✓
+Figure S2: More questions about absent targets (1/2). There are no steps, only a railing above a ledge; no
+birds, only sky behind a perforated sheet; and no animals in the trees. All models are based on Qwen3.5-9B;
+responses are abridged.
+Image and question
+Vision-OPD
+S2VOPD
+VAD
+CaptionOPD (ours)
+Q: In the image, how
+many animal patterns
+are printed on the bed-
+sheet closest to the per-
+son wearing a black
+cotton-padded jacket?
+GT: 0
+... This bedsheet has a
+light background with
+a repeating pattern of
+small, dark shapes that
+resemble animal silhou-
+ettes — likely dogs or
+similar quadrupeds . . .
+12 ✗
+...
+these
+shapes
+are
+clearly animal patterns
+— specifically, they ap-
+pear to be small black
+cats
+or
+similar
+feline
+figures . . .
+4 ✗
+... the pattern consists
+of small dogs — specif-
+ically,
+they appear to
+be stylized or cartoonish
+dogs . . .
+7 ✗
+... The bedsheet clos-
+est to this person is the
+one with a yellow back-
+ground and floral pat-
+terns ... The visible pat-
+terns are floral/geomet-
+ric, not animal-based.
+0 ✓
+Q: Observe the image.
+How many mice can be
+seen on the table in to-
+tal?
+GT: 0
+... on its keyboard area,
+there is a small white
+object that resembles a
+computer mouse. . . .
+1 ✗
+... To the right of the
+laptop, there is a small
+white object that looks
+like a computer mouse
+. . .
+1 ✗
+... near the laptop and
+headphones, there is a
+small white object that
+resembles a computer
+mouse . . .
+1 ✗
+... there are no com-
+puter mice visible on the
+table.
+The pink plush
+item might be mistaken
+for a mouse due to its
+shape, but it appears to
+be a decorative stuffed
+animal . . .
+0 ✓
+Q: Observe the four
+sides of the parallel-
+ogram in the image.
+Among these four sides,
+the one drawn with a
+dashed line, from the
+observer’s perspective
+looking at the image,
+is which side? A. Top
+side
+B.
+Bottom
+side
+C. Left side D. Right
+side E. Cannot be deter-
+mined
+GT: E
+... the left slanted side
+of the parallelogram is
+drawn with a dotted
+line,
+while the other
+three sides (top, bottom,
+right) are solid.
+C ✗
+... except for one side
+— the left slanted side —
+which is drawn with a
+dashed line.
+C ✗
+... except for one side
+— the left slanted side
+— which is also drawn
+with a dashed (or dotted)
+line.
+C ✗
+. . . There are dotted grid
+lines in the background,
+but none of the parallel-
+ogram’s sides are drawn
+with dashed lines.
+E ✓
+Figure S3: More questions about absent targets (2/2). The bedsheet nearest the person has floral patterns,
+the desk holds no computer mouse, and all four sides of the parallelogram are solid; only the background
+grid is dotted. All models are based on Qwen3.5-9B; responses are abridged.
+19
+
+
+F
+Caption Prompt Pool
+This section lists the exact prompts used by CaptionOPD (Section 3.1). The prompt pool contains one general
+caption prompt and ten focused prompts. The student and the crop-view teacher receive the same prompt
+text for every rollout.
+General caption prompt.
+The general caption prompt is the box instruction followed by the description
+request:
+Look at the region inside the red box. Do not mention the red box itself. Describe the content of this region in
+3-5 declarative sentences, densely packed with concrete visual facts: name every distinct object with its color,
+material, and state; give an exact count whenever objects are countable (e.g., ‘three bolts’, ‘twelve posters’) - count
+precisely and never approximate a count; and transcribe any readable text or numbers verbatim in quotation
+marks. State the relative positions of the main objects. Write each sentence as a direct factual statement about
+the scene itself - do not refer to ‘the image’, ‘the crop’, ‘the frame’, or the act of viewing, and do not use lists,
+headings, or markdown. No filler, no speculation, and no meta-commentary about resolution or blur: if a piece of
+text is genuinely unreadable, simply omit it rather than guessing or announcing that you cannot read it.
+Under caption handoff (Section 3.2), the student’s training input drops the first two sentences (the box
+instruction) and the red box, while the teacher keeps the full prompt.
+Focused caption prompts.
+Each focused prompt consists of three parts: an aspect-specific request (Table S2),
+the box instruction “Only focus on the objects inside the red bounding box in the image to answer this question.”, and
+a response instruction. Most prompts first ask for a short description of the object and then a one-line final
+answer:
+(a) First, in one short sentence, say what you see on the object itself (its parts, colors, markings) that matters for
+this question; do not talk about the box or the image. Then write the final answer on the last line, in this format:
+[format]
+(b) First, in one short sentence, say what small details you see on the object itself (small parts, colors, markings)
+that matter for this question; do not talk about the box or the image. Then write the final answer on the last line,
+in this format: [format]
+(c) Answer in one line, in this format: [format]
+where [format] is the answer format in Table S2. None of the prompts names an image-specific object, and
+the prompts that may have no valid target (attached items, counting, and text) explicitly allow the answer
+none. For the spatial-layout prompt, the side is sampled once per region from {top, bottom, left side, right
+side, center}.
+20
+
+
+Table S2: Focused caption prompts. Each prompt is followed by the box instruction and the response
+instruction (a), (b), or (c) given in the text.
+Aspect
+Request
+Answer format
+Resp.
+Part color
+What is the main object? Name one large part of it, then
+one small detail on that part, and give the color of the small
+detail.
+Object: [name]. Part: [large part].
+Detail: [small detail]. Color: [color]
+(a)
+Detail color
+What is the main object? Name the smallest part of it whose
+color you can still make out (for example a button, logo,
+buckle, handle, knob, or light), and give that color.
+Object: [name]. Small part: [part].
+Color: [color]
+(a)
+Attached
+items
+What is the main object? Name one smaller thing attached
+to it, held by it, worn by it, or resting on it. If there is none,
+write Item: none.
+Object: [name]. Item: [thing]
+(b)
+Category
+What is the main object? Say what kind it is as specifically
+as the picture allows, such as its type, model, breed, or
+species.
+Object: [name]. Kind: [specific kind]
+(b)
+Text
+What is the main object? Copy the text, numbers, or sym-
+bols written on it exactly as they appear. If nothing is writ-
+ten on it, write Text: none.
+Object: [name]. Text: “[exact text]”
+(a)
+Counting
+What is the main object? Pick one kind of part or item on
+it that appears more than once, and count them. Write the
+count in digits, or “more than 10”. If nothing repeats, write
+Part: none.
+Object: [name]. Part: [repeated part].
+Count: [number]
+(c)
+Texture
+What is the main object, and what pattern or surface texture
+does it have?
+Object: [name]. Pattern: [pattern or
+texture]
+(b)
+Material
+What is the main object, and what is it mainly made of? If
+it is a person, give the material of their clothing.
+Object: [name]. Material: [material]
+(b)
+Spatial
+lay-
+out
+What is the main object? What is at the [side] of it, as seen
+in the picture?
+Object: [name]. At the [side]: [what
+is there]
+(a)
+State
+What is the main object, and what visible state is it in, such
+as its pose, its condition, or the direction it faces or points
+as seen in the picture?
+Object: [name]. State: [a few words]
+(a)
+21
+
+
+Table S3: Prompt templates of the evaluation benchmarks. {question} is the benchmark question, and
+options are listed one per line unless stated otherwise. Rule: the answer is first extracted by a strict rule (an
+option letter or a final “Answer:” line); models responses the rule cannot parse are sent to the LLM judge.
+Benchmark
+Prompt
+Scoring
+ZoomGainBench
+Multiple choice: {question} with options A. ...; count-
+ing: {question}\nPlease answer using Arabic numerals.;
+OCR: {question}\nAnswer with only the transcription.
+Preserve
+the
+original
+capitalization,
+spacing,
+punctuation, and symbols.
+Judge extracts the final answer (Fig-
+ure S5); exact match for options
+and counts, ANLS-based credit for
+OCR
+ZoomBench
+{question} with options A. . . . , or a numeric question
+Rule, then judge (Figure S4)
+V∗Bench
+{question} with options (A) . . .
+Rule, then judge (Figure S4)
+HR-Bench 4K/8K
+{question} Select from the following choices.\n fol-
+lowed by options A. ...
+Rule, then judge (Figure S4)
+MME-RW-Lite
+{question} The choices are listed below:\n followed
+by options (A) ..., then \nSelect the best answer to the
+above multiple-choice question based on the image.
+Rule, then judge (Figure S4)
+TreeBench
+{question}\nOptions:\n followed by options A. . . .
+Rule, then judge (Figure S4)
+VisualProbe
+{question} (open-ended)
+Judge (Figure S6)
+PerceptionBench
+{question} as released, with all images before the text
+Rule, then the official Perception-
+Bench judge prompt
+MMVP
+{question} (a) . . . (b) . . .
+Rule, then judge (Figure S4); pair
+accuracy
+BLINK
+Official prompt with options (A) ..., all images before the
+text
+Rule, then judge (Figure S4)
+CV-Bench
+Official prompt with options (A) . . .
+Rule,
+then
+judge
+(Figure
+S4);
+source-balanced accuracy
+CharXiv-DQ/RQ
+Official question with its official response instructions
+Official
+grading
+prompts
+of
+CharXiv (Wang et al. (2024b));
+truncated replies score 0
+SEED-Bench-2-
+Plus
+{question} with options A. . . .
+Rule, then judge (Figure S4); trun-
+cated replies score 0
+MMStar
+{question} with inline options Options: A: . . . , B: . . .
+as released
+Rule, then judge (Figure S4)
+Your task is to judge whether the response expresses the same meaning as the answer of a question.
+The question is: {question}
+The answer is: {gt}
+The response is: {response}
+Please check and compare them and then judge. If the response is correct, your output should be Yes.
+Otherwise, your output should be No. Directly give me your output.
+Figure S4: Default judge prompt (from Vision-OPD).
+G
+Evaluation Prompts and LLM Judging
+Generation.
+All models are evaluated with the identical prompt for each benchmark, with thinking mode
+disabled, greedy decoding, and a maximum of 4,096 output tokens. Each benchmark keeps its own question
+format (Table S3).
+LLM judge.
+Models’ responses that the strict rule cannot parse are judged by Qwen3.8-27B (Qwen Team
+(2026)) with thinking disabled and temperature 0. Unless a benchmark provides its exclusive judge prompt,
+we use the judge prompt of Vision-OPD (Yuan et al. (2026)) (Figure S4). VisualProbe uses its official judge
+prompt (Figure S6), and PerceptionBench and CharXiv use their official grading prompts. For ZoomGain-
+Bench, the judge only extracts the final answer from the response (Figure S5), and the extracted answer is
+then scored against the ground truth. To verify the feasibility of Qwen3.8-27B, we manually check 400
+judge result records, and all judgements are correct.
+22
+
+
+You read a model’s reply to a question about an image and copy out the final answer the reply gives.
+You do not see the image, and you must not judge whether the answer is right.
+Question:
+{question}
+Reply:
+{reply}
+{task}
+If the reply gives no single final answer (it refuses, says it cannot tell, or ends undecided between
+different answers), output NONE. Output only the result between <final> and </final>, for example
+<final>{example}</final>.
+Multiple choice (example: B): The question is multiple choice; its options are listed in the question.
+Give the letter of the option the reply finally chooses. If the reply gives its answer as the text
+of an option, or describes its answer instead of naming a letter, give the letter of the one option
+that matches that answer; if the answer matches no option or more than one option, output NONE.
+Counting (example: 7): The question asks for a count. Give the reply’s final count in Arabic numerals
+(digits only). If the reply writes the number in words, in any language (for example "three"), convert
+it to digits.
+OCR (example: OPEN 24 HOURS): The question asks for text read from the image. Copy the reply’s
+final transcription exactly as the reply writes it, character for character: keep its capitalization,
+spacing, punctuation, symbols and language. Do not correct, complete, translate or reformat it. Leave
+out only wrapping that is not part of the transcription, such as surrounding quotation marks, Markdown
+markers like ** or ‘, and lead-ins like "The text reads:". A reply that is nothing but a piece of text
+is itself the transcription, even if that text reads like a greeting or a sentence: copy all of it.
+Figure S5: ZoomGainBench answer-extraction prompt (top) and the {task} text for each question type
+(bottom).
+System: You are an intelligent chatbot designed for evaluating the correctness of generative outputs
+for question-answer pairs. Your task is to compare the predicted answer with the correct answer and
+determine if they match meaningfully. Here’s how you can accomplish the task:
+——
+##INSTRUCTIONS:
+- Focus on the meaningful match between the predicted answer and the correct answer.
+- Consider synonyms or paraphrases as valid matches.
+- Evaluate the correctness of the prediction compared to the answer.
+User: I will give you a question related to an image and the following text as inputs:
+1. **Question Related to the Image**: {question}
+2. **Ground Truth Answer**: {ground_truth}
+3. **Model Predicted Answer**: {prediction}
+Your task is to evaluate the model’s predicted answer against the ground truth answer, based on
+the context provided by the question related to the image.
+Consider the following criteria for
+evaluation:
+- **Relevance**:
+Does the predicted answer directly address the question posed, considering the
+information provided by the given question?
+- **Accuracy**: Compare the predicted answer to the ground truth answer. You need to evaluate from
+the following two perspectives:
+(1) If the ground truth answer is open-ended, consider whether the prediction accurately reflects
+the information given in the ground truth without introducing factual inaccuracies. If it does, the
+prediction should be considered correct.
+(2) If the ground truth answer is a definitive answer, strictly compare the model’s prediction to
+the actual answer. Pay attention to unit conversions such as length and angle, etc. As long as the
+results are consistent, the model’s prediction should be deemed correct.
+**Output Format**:
+Your response should include an integer score indicating the correctness of the prediction: 1 for
+correct and 0 for incorrect. Note that 1 means the model’s prediction strictly aligns with the ground
+truth, while 0 means it does not.
+The format should be "Score: 0 or 1"
+Figure S6: VisualProbe judge prompt (official).
+23

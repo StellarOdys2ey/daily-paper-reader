@@ -1,0 +1,7493 @@
+PRAM: Activating Latent Multimodal Knowledge through
+Partwise Reasoning
+Haidong Chen1,6, Ying Guo1, Shangze Li2, Zhongkuan Mao3,6,
+Linrui Xu4, Canran Xiao5, Fei Shen6,†, Tat-Seng Chua6
+1North China University of Technology, 2Nanjing University of Science and Technology, 3Sichuan
+University, 4Central South University, 5Sun Yat-sen University, 6National University of
+Singapore, NExT++ Research Centre
+Abstract
+Emergent cross-modal classification and retrieval enable transfer between modalities without direct
+paired supervision. However, existing methods often prioritize sample-level alignment, overlooking
+local discriminative information and partwise statistical relations. To this end, we propose partwise
+reasoning across modalities (PRAM), which activates latent multimodal knowledge in frozen
+encoders by composing partwise statistical relations through a shared pivot modality. Specifically,
+we first present a multi-granularity covariance regularization module that estimates covariances
+from global and local vectors in two collections of modality–pivot pairs, stabilizing local estimates
+through adaptive blending with their cross-part means. Second, we devise a pivot-based spectral
+relational reasoning module that infers global and partwise statistical relations between target
+modalities through regularized covariance composition and extracts paired projection directions
+and their correlation strengths via whitening and spectral decomposition. Finally, we introduce a
+multi-granularity score fusion module that standardizes and fuses matching scores from global and
+local relations, incorporating task-specific information on pivot associations and class semantics for
+class prediction and candidate ranking. Extensive experiments across ten datasets demonstrate that
+PRAM achieves state-of-the-art performance in 16 classification settings and 19 retrieval settings,
+while exhibiting highly competitive performance in three sensing scenarios.
+Resources:
+Project Page
+Code
+Features
+Date:
+November 25, 2026
+1
+Introduction
+Cross-modal classification and retrieval [30, 55, 79]
+connect modalities to exploit complementary informa-
+tion for class prediction and sample matching. Emer-
+gent cross-modal classification [20] and retrieval [74]
+extend these capabilities through existing modality–
+pivot pairs without direct pairing between target
+modalities (Figure 1 (a)). Reusing these pairs and
+knowledge from pretrained models helps reduce ad-
+†Corresponding Author (shenfei29@nus.edu.sg).
+ditional paired data requirements, supporting multi-
+modal applications on robots [34], vehicles [54], and
+wearable devices [13] under data constraints.
+Existing research [8, 52, 69, 74] on emergent cross-
+modal classification and retrieval primarily relies on a
+shared pivot modality for modality alignment and pre-
+trained representations for cross-modal relation mod-
+eling. For example, ImageBind [20] and Language-
+Bind [85] use image and language as their respective
+shared pivot modalities, learning modality alignment
+from modality–pivot pairs and demonstrating emer-
+1
+arXiv:2611.34640v1  [cs.CV]  25 Nov 2026
+
+
+Global Vector Matching
+(a) Setting
+Depth–RGB Pairs
+RGB–Thermal Pairs
+Test: Depth Query, Thermal Gallery
+?
+Frozen Encoder: Local Vectors
+(b) Existing Methods
+Query
+Pool
+No Depth–Thermal Pairs
+Association through Shared Anchors
+Modality Mapping
+True Match
+Lookalike
+Pool
+Pool
+Ranking
+…
+1
+2
+n
+≈
+(c) PRAM
+Query
+True Match
+Lookalike
+True Match
+Lookalike
+Ranking
+1
+2
+n
+…
+Sample-Level Representations
+Local Matching Scores
+Figure 1 Partwise Reasoning Activates Latent Mul-
+timodal Knowledge. (a) Separate modality–pivot col-
+lections connect target modalities without direct pairing.
+(b) Sample-level matching can rank a lookalike above the
+true match. (c) PRAM composes relations through corre-
+sponding pivot parts and fuses global and local matching
+scores to rank the true match first.
+gent retrieval between target modalities without di-
+rect paired supervision. Building on these pretrained
+representations, related methods [22, 48, 82] compute
+matching scores between target modalities through
+global vector matching [53], association through
+shared anchors [50], or modality mapping [27], as
+illustrated in Figure 1 (b). MaskCLIP [84] further
+shows that frozen CLIP features support local se-
+mantic prediction beyond standard image-level out-
+puts, providing evidence for exploiting local semantic
+information in pretrained encoders. We refer to in-
+formation that is already present in frozen encoders
+yet remains incompletely expressed in their standard
+outputs as latent multimodal knowledge. However,
+sample-level cross-modal relation modeling often ne-
+glects to preserve local discriminative information
+and compose partwise statistical relations, limiting
+the use of latent multimodal knowledge for classifica-
+tion and retrieval.
+Just as a friend of a friend is not necessarily a friend,
+knowing that entities are connected does not mean
+knowing how they are related. For emergent cross-
+modal tasks, statistical relations for both modality–
+pivot pairs do not guarantee full recovery of part-
+wise statistical relations between target modalities.
+Relation recovery depends on preserving local dis-
+criminative information in the pivot representation
+and maintaining correspondence between partwise
+statistical relations on both sides. Therefore, repre-
+sentation granularity and pivot capacity limit which
+partwise statistical relations can be recovered and
+how effectively latent multimodal knowledge supports
+classification and retrieval.
+For that, we propose partwise reasoning across modal-
+ities (PRAM), which activates latent multimodal
+knowledge in frozen encoders by composing partwise
+statistical relations through a shared pivot modal-
+ity to support classification and retrieval, from Fig-
+ure 1 (c). First, we present a multi-granularity covari-
+ance regularization (MCR) module that estimates
+covariances from global and local vectors in two collec-
+tions of modality–pivot pairs and adaptively blends
+local estimates with cross-part means per modality
+pair, improving stability with limited samples. Sec-
+ond, we devise a pivot-based spectral relational rea-
+soning (PSRR) module inferring global and partwise
+statistical relations between modalities via regular-
+ized covariance composition globally and at corre-
+sponding pivot parts, extracting paired projection
+directions and correlation strengths through whiten-
+ing and spectral decomposition. Finally, we introduce
+a multi-granularity score fusion (MSF) module that
+standardizes and fuses global and local matching
+scores derived from projection responses and cor-
+relation strengths. For classification, these scores
+are augmented with pivot associations and class se-
+mantics as applicable; for retrieval, they rank can-
+didates. Throughout this process, encoders remain
+frozen, and relation estimation and score standard-
+ization use only modality–pivot pairs, without any
+direct pairs between target modalities. Experiments
+across ten datasets using ImageBind and Language-
+Bind, together with evaluations in robot localization,
+cross-device vehicle localization, and wearable action
+recognition, demonstrate PRAM’s effectiveness and
+competitive performance. The main contributions
+are summarized as follows:
+• We propose PRAM for emergent cross-modal
+classification and retrieval between unpaired
+modalities, activating frozen encoders’ latent
+multimodal knowledge by composing partwise
+statistical relations via a shared pivot.
+• We devise MCR, PSRR, and MSF to stabilize
+covariance estimates, infer partwise statistical
+relations, and fuse global and local matching
+scores, using only modality–pivot pairs to esti-
+mate relations and standardize scores.
+• Across ImageBind and LanguageBind, PRAM
+achieves the best results in 16 of 17 classification
+and 19 of 20 retrieval settings across ten datasets,
+while demonstrating its effectiveness in three
+sensing scenarios.
+2
+Related Work
+Multimodal Alignment. Contrastive image–text pre-
+training [55] and locked-encoder alignment [78] es-
+2
+
+
+tablish shared multimodal representations, while Im-
+ageBind [20] and LanguageBind [85] extend modality
+alignment through image and language pivots. Free-
+Bind [68] and OmniBind [69] integrate pretrained
+spaces; UniBind [46] introduces modality-agnostic
+alignment centers, and Point-Bind [23] connects point
+clouds to the shared space. Other approaches connect
+pretrained spaces through shared anchors [50], seman-
+tic correspondences [48], overlapping modalities [82],
+text descriptions [27], relational geometry [1], or sam-
+ple neighborhoods [22]; CSA [42] aligns unimodal
+features via canonical correlations from limited pairs.
+Representation-similarity analyses [29] characterize
+geometric agreement between independently learned
+spaces. Further strategies synthesize bridge embed-
+dings [74], infer connections through intermediate
+variables [8], learn modality pairs sequentially [45],
+or construct pseudo-pairs through shared modali-
+ties [52]; Bridge CorrNet [57] correlates unpaired
+views via a shared pivot. However, formulations that
+rely on sample-level representations can obscure spa-
+tial or temporal distinctions, limiting the use of local
+discriminative information in emergent cross-modal
+classification and retrieval.
+Local Relation Modeling. Vision Transformers [17]
+and self-supervised encoders [51] provide spatial fea-
+tures, while dense correspondence learning [65], re-
+gion alignment [83], and semantic grouping [75] sup-
+port local representation learning. Image-level su-
+pervision also supports dense prediction [84] and
+patch–language alignment [31]. Local cross-modal
+interactions [24] and token-level late interaction [35]
+enable fine-grained matching. For statistical relation
+estimation, canonical correlation analysis [28] and its
+probabilistic [4] and deep [3] variants identify shared
+coordinates, while partial least squares [71] empha-
+sizes cross-covariance. Covariance shrinkage [37] and
+ridge regularization [26] stabilize estimation and in-
+version, respectively. Hubness [56] motivates local
+scaling [14] and dual-bank normalization [53], and em-
+bedding standardization [2] reduces the CLIP modal-
+ity gap.
+However, these methods do not directly
+address how to stably compose partwise statistical
+relations from separate collections of modality–pivot
+pairs and fuse global and local matching scores with
+frozen encoders for classification and retrieval.
+3
+Method
+Overview.
+Given two separately provided collec-
+tions DAP = {(ai, pi)}nA
+i=1 and DP B = {(pj, bj)}nB
+j=1,
+PRAM infers statistical relations between target
+modalities A and B for classification and retrieval
+using frozen encoders, without direct A–B paired su-
+pervision. The collections define the observed edges
+EA = AP and EB = PB, with A, B as endpoints
+and P as the shared pivot modality. As shown in
+Figure 2, MCR (Sec. 3.1) retains a global vector
+and local vectors for corresponding parts of each
+sample and stabilizes covariance estimates on both
+edges. PSRR (Sec. 3.2) composes these covariances
+at the global level and at corresponding pivot parts,
+extracting paired projection directions and correla-
+tion strengths to compute global and local matching
+scores. MSF (Sec. 3.3) aggregates these matching
+scores, then standardizes and fuses the correlation
+and covariance scores. For classification, it further
+incorporates pivot associations and class semantics as
+applicable; for retrieval, it ranks candidates using the
+fused scores. Algorithm 1 summarizes the complete
+procedure.
+3.1
+Multi-Granularity Covariance Regu-
+larization
+MCR retains global and local vectors and stabilizes
+covariance estimation from limited modality–pivot
+pairs.
+Multi-Granularity Representation.
+Binding mod-
+els [20, 85] compare one width-d global vector x0
+per sample across modalities. Such global represen-
+tations can obscure local discriminative information
+(Figure 2). To characterize this limitation, consider
+an idealized linear–Gaussian model with G indepen-
+dent parts, each containing r shared factors, and
+independent, uniformly oriented projection spaces. A
+width-d global vector and one width-d local vector
+per part retain the fractions
+ηglobal = min
+
+1, d
+Gr
+
+,
+ηpart = min
+
+1, d
+r
+
+.
+(1)
+At equal width per vector and r ≤d < Gr, the global
+vector retains d/(Gr), whereas local vectors fully re-
+tain each part. Their content and the population
+cross-modal relations derived from them retain these
+fractions under this model (proof in Appendix B).
+MCR therefore retains x0 and local vectors x1, . . . , xG
+already computed by frozen encoders. Spatial fea-
+tures are resampled to a common grid using registered
+coordinates; temporal segments use synchronized in-
+tervals, and single-vector modalities broadcast their
+vector across parts. The resulting paired features
+(aig, pig) and (pjg, bjg) preserve within-sample distinc-
+tions and link each target part to its corresponding
+pivot part.
+Covariance Regularization.
+On each edge, MCR
+3
+
+
+𝐴
+, 𝐵: Target Modalities
+𝑃: Pivot Modality
+𝐺: Number of Parts
+𝑟: Shared Factors
+𝑑: Vector Width
+𝑥0 : Global Vector
+𝑥1 ,
+…
+, 𝑥𝐺: Local Vectors
+𝒟𝐴𝑃
+, 𝒟𝑃𝐵: Modality–Pivot
+Collections
+𝑎𝑖𝑔, 𝑝𝑖𝑔, 𝑝𝑗𝑔
+, 𝑏𝑗𝑔: Paired Part
+Features
+𝑢𝑔
+, 𝑣𝑔: Projected Coordinates
+𝑠𝐶: Correlation Score
+𝑠𝑉: Covariance Score
+𝑠𝑇: Pivot-Association Score
+𝑠𝐴: Class-Semantic Score
+𝑆: Classification Score
+𝑅: Retrieval Score
+Σ
+ 𝑋𝑌
+, 𝑔: Sample Covariance
+Σ
+෨
+𝑋𝑌
+, 𝑔: Regularized Covariance
+Thermal
+Depth
+Sky
+Bushes
+Tree
+Path
+RGB
+§3.1 Multi-Granularity Covariance Regularization
+§3.2 Pivot-Based Spectral Relational Reasoning
+Representation Capacity
+Projection
+Retained
+Discarded
+𝑑Directions
+Fully
+Retained
+Parts 𝐺
+Factors Each 𝑟
+Global and Local Vectors
+Resampled to a Common Grid
+𝒓
+𝑥0
+𝑥1
+𝑥2
+𝑥3
+𝑥𝐺
+…
+Global
+Sky
+Bushes
+Tree
+Path
+Fit on Separate Modality–Pivot Pairs
+One Sample, 𝐺Parts
+Relation A–P
+Relation P–B
+𝒟𝐴𝑃
+Corresponding Pivot Parts
+Global and Local Matching Scores
+Global
+𝑎𝑖𝑔
+𝑝𝑖𝑔
+𝑝𝑗𝑔
+𝑏𝑗𝑔
+Sky
+Bushes
+Tree
+Path
+𝑣𝑔
+𝑢𝑔
+§3.3 Multi-Granularity Score Fusion
+Correlation Score 𝑠𝐶
+True Match
+Lookalike
+Local
+Global
++
++
+Ranking
+…
+𝑠𝐴
+𝑠𝑇
+𝑠𝑉
+𝑠𝐶
+𝑆
+𝑅
+𝒟𝑃𝐵
+Frozen
+Encoder
+Standardize
+Σ
+ 𝑋𝑌
+, 𝑔
+→
+Σ
+෨
+𝑋𝑌
+, 𝑔
+Legend
+Figure 2 Overview of PRAM. MCR retains global and local vectors x0, . . . , xG and stabilizes covariance estimation.
+Using separate modality–pivot pairs, PSRR composes A–P and P–B relations globally and through corresponding
+pivot parts, yielding matching scores. MSF aggregates global and local scores and fuses standardized correlation
+and covariance scores for retrieval (R), incorporating pivot-association and class-semantic scores for classification (S).
+Filled and hollow dots denote positive and negative matching scores.
+centers the features of every part and divides each
+modality by scalar training standard deviations, com-
+puted on its own edge for the endpoints and on both
+collections for the pivot. To stabilize estimation with
+limited pairs, MCR adaptively blends each local sam-
+ple covariance block with its cross-part mean on the
+same edge (X, Y ∈{A, P} or X, Y ∈{P, B}), follow-
+ing covariance shrinkage [37]:
+eΣXY,g = (1 −α)bΣXY,g + α
+G
+G
+X
+h=1
+bΣXY,h.
+(2)
+MCR sets α to the clipped ratio of the part blocks’ es-
+timated sampling variance to their squared deviation
+from the cross-part mean, pooled over both edges
+(Appendix C); the global component uses α = 0.
+3.2
+Pivot-Based Spectral Relational Rea-
+soning
+PSRR infers global and partwise statistical relations
+between A and B from two observed edges and scores
+pairs.
+Relation Composition. PSRR composes regularized A–
+P and P–B covariances globally (g = 0) and through
+corresponding pivot parts (g = 1, . . . , G). Let Hg =
+1
+2(eΣ(AP )
+P P,g + eΣ(P B)
+P P,g ). For X ∈{A, B}, composition,
+whitening, and spectral decomposition give
+Kg = eΣAP,g(Hg + ρP,gI)−1eΣP B,g,
+WX,g = (eΣXX,g + ρX,gI)−1/2,
+WA,gKgWB,g = Ug diag(σg) V ⊤
+g .
+(3)
+We use ridge regularization [26] with ρP,g
+=
+ρ(Hg) and ρX,g
+=
+ρ(eΣXX,g), where ρ(M)
+=
+λ max{tr(M)/ dim(M), 10−12} and λ = 0.5. In the
+whitened feature spaces, the columns of Ug and Vg de-
+fine paired projection directions, and σg contains their
+correlation strengths. Retain the kg ≤256 leading di-
+rections, subject to the additional single-vector-pivot
+rank cap specified in Appendix C. The projected co-
+ordinates are ug = U ⊤
+g WA,g¯ag and vg = V ⊤
+g WB,g¯bg,
+where bars denote features centered and scaled in
+MCR.
+Matching Scores.
+For jointly Gaussian part fea-
+ture vectors Ag, Bg, Pg with Ag ⊥Bg | Pg, popu-
+lation whitening, and no regularization, nonsingu-
+lar retained coordinates form independent correlated
+pairs whose log-likelihood ratios add. For regularized
+frozen features, we apply this form as a composite
+matching score [64]:
+ℓg(a, b) =
+kg
+X
+k=1
+cgkugkvgk −1
+2c2
+gk(u2
+gk + v2
+gk)
+1 −c2
+gk
+,
+(4)
+where cgk = clip(σgk, 0, 1 −10−6); the omitted de-
+terminant term is constant across pairs. Positive-
+semidefinite edge covariances and equal-edge averag-
+ing imply σgk ≤1; clipping avoids the singular bound-
+ary (proof in Appendix C.5). Thus, ℓ0 and ℓ1, . . . , ℓG
+provide the global and local matching scores passed
+to MSF, preserving each part’s contribution before
+fusion.
+4
+
+
+Table 1 Cross-Modal Classification. Top-1 accuracy (%) on 17 settings. The gray row marks Frozen Cosine as the
+default reference; bold and underline mark the best and second-best pivot-only results. ∗: class names on the text side.
+ImageBind [20]
+LanguageBind [85]
+Method
+BV
+Au–D
+E4D
+Au–I
+UTD
+D–I
+TR
+D–Th
+VGG∗
+Tx–Au
+E4D
+Tx–I
+TR∗
+Tx–Th
+NYU∗
+Tx–D
+BV
+D–Au
+VGG
+Im–Au
+NYU
+Im–D
+TR
+Im–Th
+UCF
+Im–V
+TR
+Th–D
+MSR
+V–Au
+TR
+V–D
+TR
+V–Th
+Frozen Cosine [85]
+24.7
+10.4
+2.8
+5.8
+55.9
+5.8
+2.0
+26.6
+29.9
+44.8
+61.0
+89.9
+82.8
+78.1
+21.9
+86.0
+92.3
+UCL [8]
+18.3
+14.7
+3.7
+6.8
+51.0
+10.5
+2.9
+27.7
+34.0
+39.5
+56.2
+70.0
+64.2
+71.5
+20.9
+71.8
+73.0
+TextME [27]
+22.6
+10.9
+3.1
+8.5
+49.4
+8.7
+2.9
+22.0
+32.7
+44.0
+61.9
+89.9
+81.3
+83.8
+23.0
+87.3
+90.3
+DBSN [53]
+28.8
+11.6
+3.3
+7.7
+58.6
+6.5
+1.9
+27.5
+38.4
+54.1
+60.6
+89.9
+85.3
+83.5
+24.4
+86.3
+89.2
+Ex-MCR [82]
+39.5
+10.3
+6.7
+21.2
+54.2
+10.6
+12.7
+32.0
+43.9
+60.9
+64.7
+91.6
+86.1
+77.5
+33.4
+82.6
+91.3
+ASIF [50]
+67.2
+24.3
+11.5
+44.0
+47.6
+23.6
+31.4
+25.9
+61.1
+57.0
+69.1
+92.7
+88.0
+91.2
+38.3
+92.1
+92.8
+EmergentBridge [74]
+68.3
+23.7
+16.9
+46.3
+58.5
+24.5
+44.1
+35.8
+69.0
+65.9
+71.8
+92.3
+90.7
+91.7
+37.7
+92.3
+92.3
+Latent Translation [48]
+71.6
+22.3
+13.7
+42.2
+57.3
+17.6
+40.8
+41.9
+68.7
+63.2
+72.1
+93.0
+89.7
+91.6
+33.0
+91.9
+92.5
+MMBind [52]
+72.0
+23.4
+17.0
+50.4
+54.9
+23.5
+48.5
+37.6
+70.2
+64.4
+70.0
+92.1
+91.0
+90.1
+38.9
+90.4
+91.5
+PRAM (Ours)
+74.4 30.6 50.7
+51.9
+64.7
+26.4
+65.7
+40.4
+75.8
+68.8
+72.2
+93.4
+91.6
+91.7
+42.6 92.4 92.9
+Algorithm 1 Partwise Reasoning across Modalities
+Require: Separate DAP , DP B; frozen encoders; task protocol,
+query, and candidates (labels if needed).
+Ensure: Class prediction or retrieval ranking.
+Fitting: modality–pivot pairs only; no direct A–B supervi-
+sion.
+1: MCR: Extract global/local vectors; center parts per edge,
+scale endpoints per edge and the pivot on both edges, and
+fit sample covariances bΣ.
+2: Estimate α from both edges; obtain eΣ by Eq. 2 (α = 0 for
+g = 0).
+3: PSRR: Count pivot states m; compute whitening maps
+and retained (Ug, σg, Vg) for g = 0, . . . , G (Eq. 3).
+4: MSF: Identify the shared support K∩; set ω and w, o
+(Eq. 8).
+5: Build ϕX,g from unshrunk moments (Eq. 5); fit sT poste-
+riors for classification if o > 0.
+6: Set τA = 0; for class-prompt classification, fit the sA route
+and set τA = wAχA.
+7: Select training reference banks BA, BB; cache overall mo-
+ments of active sT , sA on BA × BB.
+Pair scoring: fitted quantities fixed; evaluate active com-
+ponents only.
+8: for each query–candidate pair (a, b) in modality order
+(A, B) do
+9:
+Encode and normalize (a, b); compute the required pro-
+jections and ℓg (Eq. 4).
+10:
+Form sC = ℓ0+ω PG
+g=1 ℓg; compute sV as mean cosine
+in pivot coordinates over g = 0, . . . , G (Eq. 5).
+11:
+For classification, evaluate active sT , sA in the form of
+Eq. 6.
+12:
+Standardize sC, sV by Eq. 7; obtain active ZT , ZA
+using cached overall moments.
+13:
+Compute the classification score S or retrieval score R
+by Eq. 9.
+14: end for
+Task decisions.
+15: Return the class of the highest-S prompt, the majority
+label of the ten highest-S labeled candidates, or the R
+ranking, following the protocol.
+3.3
+Multi-Granularity Score Fusion
+MSF aggregates global and local matching scores and
+combines complementary scores for classification and
+retrieval.
+Base Scores.
+The correlation score is sC = ℓ0 +
+ω PG
+g=1 ℓg, where ω = 1/G when exactly one of
+A, P, B has multiple local vectors before broadcast-
+ing, and ω = 1 otherwise. The two single-vector
+modalities then enter every local score through
+broadcasting; averaging counts them once, while ℓ0
+keeps the separate global relation. To complement
+endpoint-whitened correlations, MSF maps features
+into pivot coordinates using unshrunk moments. For
+X ∈{A, B} with edge EX,
+ϕX,g(x) = (bΣ(EX)
+P P,g + ρ(bΣ(EX)
+P P,g)I)−1/2bΣ(EX)
+P X,g¯xg.
+(5)
+The mean cosine similarity between ϕA,g(a) and
+ϕB,g(b) over g = 0, . . . , G defines the covariance score
+sV , retaining covariance weighting to complement sC.
+Auxiliary Scores. Global pivot vectors rounded to
+four decimal places define pivot states, with shared
+support K∩of states present on both edges. For each
+endpoint, separate shrinkage linear discriminant anal-
+ysis predictors [18, 19, 37] use the global vector and,
+when multiple local parts are available, their mean
+vector to predict pivot states. Geometric pooling [25]
+combines voter posteriors into qX, with nonnegative
+unit-sum weights fitted by two-fold held-out loss [72].
+For pooled shared-support frequency πκ, the pivot-
+association score is
+sT (a, b) = log
+X
+κ∈K∩
+qA(κ | a)qB(κ | b)
+πκ
+.
+(6)
+For class semantics, repeated class prompts define
+A states even when pivot samples differ. The class-
+semantic route fits a predictor from pivot features
+to class-prompt states on DAP , assigns predicted
+states to samples in DP B, and fits endpoint posteriors.
+5
+
+
+Their compatibility, computed in the same form as
+Eq. 6, defines the class-semantic score sA.
+Score Fusion. MSF uses reference banks BA, BB of up
+to 2,000 training samples per edge. For s ∈{sC, sV },
+symmetric standardization gives
+Zs(a, b) = 1
+2
+s(a, b) −µA
+s (a)
+ςA
+s (a)
++ s(a, b) −µB
+s (b)
+ςB
+s (b)
+
+.
+(7)
+The first mean and standard deviation are computed
+over BB for fixed a; the second over BA for fixed
+b.
+For sT , sA, let ZT , ZA denote standardization
+using their overall means and standard deviations on
+BA × BB. Let m count distinct pivot states among
+n = nA + nB training samples, with state assignment
+κ(p). The repeat index w and shared-state coverage
+o are
+w = max{0, 1 −log m/ log n},
+o = 1
+2
+X
+E∈{AP,P B}
+#{p ∈E : κ(p) ∈K∩}
+nE
+.
+(8)
+Here, nAP = nA, nP B = nB, and w = 0 for n < 3.
+For class-prompt states in DAP , compute wA by
+Eq. 8, counting their mA distinct states among the
+nA samples. Let χA be the two-fold held-out accu-
+racy of predicting these states from pivot features,
+linearly rescaled and clipped to [0, 1] with uniform
+chance mapped to zero and perfect accuracy to one.
+Set τA = wAχA for class-prompt classification with
+above-chance pivot accuracy, and τA = 0 otherwise
+(details in Appendix D.4). The task scores are
+R(a, b) = ZsC(a, b) + wZsV (a, b),
+S0(a, b) = (1 −o)R(a, b) + oZT (a, b),
+S(a, b) = (1 −τA)S0(a, b) + τAZA(a, b).
+(9)
+Zero-weight components are skipped. All fitted pre-
+dictors, weights, and reference banks remain fixed at
+inference; the conditional moments in Eq. 7 depend
+on the current endpoints. Classification selects the
+class prompt maximizing S or uses majority voting
+over the ten labeled samples with the highest S in
+the other modality, depending on the evaluation pro-
+tocol. Retrieval ranks gallery samples by R. The
+same fitted relations thus support both tasks.
+4
+Experiments
+Datasets.
+We evaluate 17 classification and
+20 retrieval settings across ten datasets:
+BatVi-
+sion [6] (BV), UTD-MHAD [11] (UTD), Tar-
+tanRGBT
+[47]
+(TR),
+VGGSound
+[12]
+(VGG),
+NYUv2 [60] (NYU), UCF101 [61] (UCF), MSR-
+VTT [76] (MSR), Ego4D [21] (E4D), CART [40] (CT),
+and MAVD [62] (MAV). We further evaluate PRAM
+in three sensing scenarios on MS2 [59], OBV [41],
+ViViD++ [38], UTD, and CZU-MHAD [7] (CZU).
+Au, D, Th, Tx, Im, V, and I denote audio, depth,
+thermal, text, RGB image, video, and inertial mea-
+surement unit (IMU) signals, respectively. In the
+pivot-based setting, fitting, validation, registration,
+and score standardization use only modality–pivot
+training pairs. NYU Tx–D uses class names for clas-
+sification and per-image text for retrieval.
+Metrics. Following [51, 55], classification uses class-
+prompt matching or ten-neighbor label transfer, with
+supervision from text pivots or labeled galleries. Fol-
+lowing [20, 74], retrieval reports mean bidirectional
+Recall@1 and Recall@10 (R@1 and R@10), with
+expected recall for tied scores.
+Retrieval settings
+marked with ∗treat same-class samples as matches.
+Both directions reuse the same fitted relations, swap-
+ping only the query and gallery roles.
+Parameters. Frozen ImageBind [20] (IB) and Lan-
+guageBind [85] (LB) provide their official sample-level
+embeddings as global vectors. For IB on TR, valida-
+tion on modality–pivot training pairs selects depth,
+image, and thermal blocks 6, 12, and 4 (thermal block
+6 for unseen trajectories) on a 6 × 7 grid; other IB
+spatial settings use 7 × 7 grids. LB uses block-12
+features on an 8 × 8 grid. Temporal settings use
+4–8 synchronized segments; single-vector features are
+broadcast across parts. The main tables report nine
+sample-level baselines. Fitting takes 1–175 s for the
+timed configurations on one NVIDIA RTX 4070 SU-
+PER. All 15 comparators, full metrics, dataset splits,
+adaptations, and detailed costs are provided in the
+Appendix.
+4.1
+Main Results
+Classification. Among pivot-only methods in Table 1,
+PRAM leads 16 of 17 settings, one of them tied, and
+ranks second in the other. Its mean accuracy exceeds
+the best baseline average by 9.7 points on IB and
+2.0 on LB. MMBind [52] is the strongest IB baseline;
+PRAM leads it in every IB setting, including UTD D–
+I (50.7 vs. 17.0). In the two UTD cases in Figure 3 (a),
+5 and 6 of PRAM’s ten label-transfer neighbors vote
+for jog and bowling, respectively, compared with 0
+and 2 for MMBind. The UTD cases illustrate how
+local relations support label transfer.
+Retrieval. Among pivot-only methods in Table 2,
+PRAM leads 19 of 20 settings and ranks second in
+the other. Its mean R@10 exceeds the best baseline
+6
+
+
+Table 2 Cross-Modal Retrieval. Bidirectional R@10 (%) across 20 settings. The gray row marks Frozen Cosine as
+the default reference; bold and underline mark the best and second-best pivot-only results. ∗: class names on the text
+side.
+ImageBind [20]
+LanguageBind [85]
+Method
+BV
+Au–D
+E4D
+Au–I
+MAV
+Au–Th
+UTD
+D–I
+TR
+D–Th
+VGG∗
+Tx–Au
+E4D
+Tx–I
+TR∗
+Tx–Th
+CT
+Th–I
+NYU
+Tx–D
+BV
+D–Au
+VGG
+Im–Au
+NYU
+Im–D
+TR
+Im–Th
+UCF
+Im–V
+MAV
+Th–Au
+TR
+Th–D
+MSR
+V–Au
+TR
+V–D
+TR
+V–Th
+Frozen Cosine [85]
+2.0
+1.7
+1.6
+3.1
+0.3
+76.0
+1.5
+7.7
+4.1
+14.4
+2.7
+43.6
+50.7
+36.9
+96.6
+2.0
+25.2
+7.0
+25.0
+37.2
+UCL [8]
+2.0
+2.5
+1.8
+2.2
+0.1
+66.5
+1.7
+15.7
+4.2
+5.8
+2.5
+27.4
+9.1
+5.6
+22.6
+2.3
+5.2
+6.2
+5.6
+7.3
+DBSN [53]
+2.3
+3.1
+2.1
+2.4
+0.4
+78.5
+1.5
+8.7
+2.0
+14.8
+2.5
+56.0
+81.9
+56.3
+99.2
+1.3
+35.7
+10.4
+38.3
+48.7
+TextME [27]
+2.5
+2.0
+1.2
+2.3
+0.3
+73.2
+2.0
+10.4
+2.4
+9.9
+2.0
+41.3
+54.7
+36.1
+94.5
+1.7
+24.9
+8.4
+23.7
+33.4
+Ex-MCR [82]
+4.5
+2.8
+3.9
+2.7
+2.4
+75.6
+2.8
+40.5
+4.5
+12.4
+3.2
+53.8
+14.4
+15.1
+57.4
+3.1
+10.0
+15.3
+13.5
+13.5
+Latent Translation [48]
+7.3
+5.0
+4.5
+3.7
+8.0
+78.7
+3.5
+70.4
+5.9
+13.5
+4.0
+49.5
+14.1
+22.0
+74.3
+3.6
+16.7
+15.0
+14.8
+20.1
+MMBind [52]
+8.0
+5.4
+4.1
+5.9
+17.5
+77.5
+4.5
+74.2
+4.1
+14.4
+5.4
+47.7
+12.9
+21.4
+59.1
+5.2
+16.1
+17.0
+17.0
+18.8
+ASIF [50]
+8.2
+5.7
+4.0
+3.8
+9.6
+71.1
+4.7
+64.9
+6.5
+10.7
+4.7
+48.1
+12.1
+20.9
+38.3
+3.9
+13.8
+13.4
+18.0
+19.2
+EmergentBridge [74]
+8.3
+5.7
+2.8
+4.7
+11.4
+78.8
+4.1
+72.1
+6.5
+14.4
+5.7
+50.5
+20.2
+27.9
+77.9
+3.0
+18.3
+20.2
+17.3
+15.1
+PRAM (Ours)
+11.1 10.9
+5.1
+22.7 75.1
+82.1
+6.9
+76.3
+19.8 18.7
+6.3
+53.9
+98.5
+76.1
+99.6
+5.3
+54.6
+26.4 51.8 61.5
+(a) Action Classification from Depth
+Depth Input
+MMBind
+PRAM (Ours)
+Depth Input
+MMBind
+PRAM (Ours)
+Jog
+Basketball
+Shoot
+Jog
+Bowling
+Squat
+Bowling
+(b) Depth → Thermal Retrieval
+MMBind
+PRAM (Ours)
+Rank 1
+Rank 2
+Rank 3
+Rank 4
+Rank 5
+Rank 6
+Depth Query
+Correct
+Wrong
+Vote for the True Action
+Other Vote
+Figure 3
+Qualitative Classification and Retrieval.
+(a) IB UTD action classification from depth; (b) IB TR
+depth–thermal retrieval. Examples are drawn at random
+from test cases where PRAM is correct and MMBind is
+not.
+average by 11.3 points on IB and 10.4 on LB. MM-
+Bind [52] is the strongest IB baseline; PRAM leads
+it in every IB setting, including TR D–Th (75.1 vs.
+17.5). In Figure 3 (b), MMBind ranks five thermal
+frames of similar street scenes above the true match
+of a TR depth query, whereas PRAM ranks it first.
+Figure 4 (a) shows PRAM aligning paired states and
+separating frames, unlike sample-level methods; Fig-
+ure 4 (b) shows a distinct PRAM diagonal: true
+matches rank highest in 35 of 40 rows versus 6 for
+MMBind. On trajectories unseen in fitting, PRAM
+reaches 62.7 R@10 on IB TR, compared with 10.5
+for MMBind. This helps distinguish similar scenes
+and generalize to unseen trajectories.
+4.2
+Ablation Study
+Representation. In Table 3, Global-only PRAM re-
+duces mean R@10 from 32.9 to 22.4 on IB and from
+Frozen Cosine
+MMBind
+PRAM (Ours)
+−1
+0
+1
+2
+3
+D1
+T1
+D2
+T2
+D3
+T3
+Depth
+Thermal
+(a) t-SNE of Depth and Thermal States
+(b) Depth–Thermal Scores of 40 Consecutive Frames
+Score
+Depth Query
+Thermal Candidate
+Depth
+Thermal
+Same Frame
+Figure 4
+Internal States in IB TR Depth--Thermal
+Retrieval. (a) PRAM aligns paired states while separat-
+ing frames; (b) Scores for 40 consecutive frames reveal
+PRAM’s distinct true-pair diagonal compared with Frozen
+Cosine and MMBind. Dk, Tk: depth and thermal sam-
+ples from frame k.
+53.4 to 30.1 on LB. Removing the separate global
+component lowers classification by 1.1 points on IB
+and 5.2 on LB, and LB retrieval by 2.4. Local vectors
+improve instance discrimination; the global compo-
+nent adds complementary evidence.
+Covariance Regularization. With 2% of the pairs,
+removing cross-part shrinkage (α = 0 in Eq. 2) lowers
+R@10 from 59.0 to 21.7 on IB TR, from 46.4 to
+25.0 on its unseen trajectories, and from 94.0 to
+41.6 on LB TR Th–D with an RGB pivot. These
+means come from the two subsets of Sec. 4.3; all
+ten random subsets shared by both variants show
+each drop (Table S19). MCR’s cross-part shrinkage
+matters with scarce modality–pivot pairs.
+Relation Scoring. Partwise ASIF and Partwise MM-
+7
+
+
+Table 3 Ablations. Mean retrieval R@10 and classifica-
+tion accuracy (%) across settings; Avg. averages the four
+columns.
+ImageBind [20]LanguageBind [85]
+Variant
+R@10
+Top-1
+R@10
+Top-1
+Avg.
+Frozen Cosine
+11.2
+16.7
+32.7
+65.2
+31.5
+Global-only PRAM
+22.4
+43.1
+30.1
+79.5
+43.8
+Partwise ASIF
+26.5
+35.6
+31.3
+72.1
+41.4
+Partwise MMBind
+28.0
+44.8
+27.5
+72.7
+43.2
+PRAM (Ours)
+32.9
+50.6
+53.4
+80.2
+54.3
+w/o global component
+32.8
+49.5
+51.0
+75.0
+52.1
+w/o cross-part
+shrinkage
+32.2
+50.6
+53.4
+80.2
+54.1
+w/o quadratic term
+30.5
+48.6
+47.1
+80.3
+51.6
+w/o covariance score
+32.9
+50.6
+45.6
+80.2
+52.3
+w/o standardization
+32.6
+49.4
+46.2
+80.1
+52.1
+w/o pivot associations
+32.9
+50.6
+53.4
+74.6
+52.9
+w/o class semantics
+32.9
+46.7
+53.4
+80.2
+53.3
+Bind use the same local vectors and average 41.4
+and 43.2 versus 54.3 for PRAM; Table S15 compares
+four more methods on these vectors. Removing the
+quadratic term that penalizes individual coordinates
+in Eq. 4 lowers R@10 from 32.9 to 30.5 on IB and
+from 53.4 to 47.1 on LB. The same vectors yield
+stronger results with PRAM, and its quadratic term
+further improves retrieval.
+Score Fusion. Removing the covariance score or stan-
+dardization lowers LB R@10 from 53.4 to 45.6 or 46.2,
+respectively; top-1 changes by at most 1.2 points on
+either backbone. Removing pivot associations lowers
+LB top-1 from 80.2 to 74.6, and removing class seman-
+tics lowers IB top-1 from 50.6 to 46.7, with retrieval
+unchanged. The covariance score and standardization
+strengthen instance matching for retrieval, whereas
+pivot associations and class semantics mainly support
+category prediction.
+4.3
+Further Analysis
+Sensing Scenarios.
+Figure 5 uses task-specific
+frozen encoders and protocols beyond main-table
+settings. Robot localization uses AnyThermal [47]
+and DINOv2-B [51] features for thermal-to-depth re-
+trieval via RGB pivots, with pose-distance success
+thresholds. With MINIMA [58], Depth Anything
+V2 (DAv2) [77] with AnyLoc [34], LIP-Loc [54], and
+ThermalGen [73] as baselines, PRAM reaches 55.3%
+within 5 m on MS2 and 31.9% within 0.25 m on OBV,
+versus MINIMA’s 33.4% and 23.1%, respectively. For
+cross-device vehicle localization, PRAM fits relations
+on daytime ViViD++ RGB–thermal pairs and MS2
+depth–RGB pairs across vehicles and sensors, localiz-
+Compared Method
+PRAM Margin
+↑
+↑
+↑
+↑
+↑
+↑
+↑
+↑
+↑
+↑
+↑
+OBV
+Vehicle
+MS2
+Method
++20
++40
+ThermalGen
+LIP-Loc
+DAv2 + AnyLoc
+MINIMA
+(a) Robot and Vehicle Localization
+↑
+↑
+↑
+↑
+↑
+↑
+↑
+CZU
+UTD
+Method
++20
++40
+Margin (Points)
+ST
+IMU-Video-OOD
+C3T
+CA
+(b) Wearable Action Recognition
+Figure 5 Knowledge Activation in Sensing Scenarios.
+Blue boxes show percentage-point gains over white bases
+(compared methods): (a) Localization success; (b) Top-1
+accuracy.
+ing nighttime ViViD++ thermal queries against MS2
+depth with 26.2% success within 5 m versus Ther-
+malGen’s 9.6%. Following C3T [33], wearable action
+labels link to IMU via labeled videos (pivot) and
+unlabeled video–IMU pairs; testing uses IMU alone.
+For wearables, we compare to IMU-Video-OOD-HAR
+(IMU-Video-OOD) [13] and reimplement C3T and
+its contrastive-alignment (CA) and student–teacher
+(ST) baselines on PRAM’s splits. PRAM’s IMU-only
+top-1, averaged over seeds 1–3, reaches 80.6% on
+UTD versus C3T’s 52.7%, and 90.8% on CZU versus
+CA’s 85.9%. Activated relations support cross-sensor
+localization and IMU-only recognition.
+Spatial Granularity.
+Table 4 (a) divides fixed IB fea-
+tures on TR into 1–168 parts, retaining the separate
+global component. With 42 parts, R@10 rises from
+21.7 to 75.1, and R@1 from 3.9 to 46.8. With 168
+parts, R@10 is 74.1, but peak memory exceeds twice
+that at 42 parts (8.21 vs. 3.62 GB); the main tables
+balance cost and accuracy with a 6 × 7 grid for IB
+TR. Spatial structure strengthens instance matching
+with the same frozen layers, and the gain saturates
+around 42 parts on IB TR.
+Direction Budget.
+Table 4 (b) compares merged and
+partwise features in five TR settings by local correla-
+tion alone, with a 256-direction total cap, averaging
+adjacent cells grouped alike at the endpoints and
+pivot. Every setting has a partition that outperforms
+merging; twelve parts reach 62.7 versus 22.9 on IB
+depth–thermal retrieval. Across the five settings, the
+best partition exceeds merging by 9.4–45.6 points
+and by 9.3–45.2 points without the quadratic term
+of Eq. 4. At 42 parts, the total cap leaves about
+six directions per part; with 256 per part, all five
+settings gain a further 14.9–18.1 points (Table S10).
+Partwise gains persist under a common cap, and finer
+partitions require enough capacity for each part.
+Pivot Structure.
+Table 4 (c) tests within-sample
+8
+
+
+Table 4 Mechanism Analysis. R@10 (%) with frozen features; ∆: change in points. (a) Parts on IB TR; ∆against
+one part; GB: peak GPU memory; the best baseline reaches 17.5. (b) Merged features versus the best of 4, 12, and 42
+parts on TR, with 12 parts for IB and 4 for LB, both under a total cap of 256 directions. (c) Full pivots versus pivot
+parts shuffled within each sample, and state labels.
+(a) Spatial Granularity
+(b) Equal Direction Budget
+(c) Pivot Structure
+Parts
+PRAM
+∆
+R@1
+GB
+Setting
+Merged
+Partwise
+∆
+Setting
+Full
+Shuffled
+∆
+State
+1
+21.7
+–
+3.9
+3.57
+IB D–Th
+22.9
+62.7
++39.8
+IB TR D–Th
+75.1
+23.5
+−51.6
+12.9
+4
+49.6
++27.9
+15.5
+3.58
+IB Im–Th
+30.5
+72.2
++41.7
+IB UTD D–I
+22.7
+13.6
+−9.1
+27.6
+16
+68.3
++46.6
+35.1
+3.59
+IB Im–D
+36.0
+81.6
++45.6
+LB TR Th–D
+98.5
+69.0
+−29.5
+53.2
+42
+75.1
++53.4
+46.8
+3.62
+LB V–Th
+75.2
+84.6
++9.4
+LB TR V–D
+89.3
+60.2
+−29.1
+50.8
+168
+74.1
++52.4
+48.4
+8.21
+LB V–D
+75.9
+86.4
++10.5
+LB TR V–Th
+89.9
+64.4
+−25.5
+59.4
+60
+70
+80
+R@10 (%)
+TR D–Th
+40
+50
+60
+TR D–Th †
+0
+5
+10
+15
+BV Au–D
+2%
+10%
+100%
+94
+96
+98
+100
+R@10 (%)
+TR Th–D ‡
+2%
+10%
+100%
+60
+80
+100
+UCF Im–V
+2%
+10%
+100%
+0
+10
+20
+30
+MSR V–Au
+Pairs Used
+ImageBind
+LanguageBind
+Figure 6 Data Efficiency of Knowledge Activation.
+Pair budgets vary at fixed features and scores. Points
+and bands show subset means and ranges.
+†: unseen
+trajectories; ‡: RGB pivot.
+0
+50
+100
+R@10 (%)
+Tx–Au*
+Tx–Th*
+D–Th
+Tx–D*
+D–I
+Th–I
+Au–I
+Au–D
+Tx–I
+Au–Th
+IB
+0
+50
+100
+R@10 (%)
+Im–V
+Im–Th
+Im–D
+Th–D
+V–Th
+V–D
+Im–Au
+V–Au
+D–Au
+Th–Au
+LB
+Shared Collection
+Separate Collections
+Figure 7 Learning Relations across Fitting Collections.
+One shared versus two separate modality–pivot collections.
+Bars show bidirectional R@10; ∗: class names on the text
+side.
+pivot-part shuffling and state-label pivots in five set-
+tings with endpoint features fixed, both endpoints
+partitioned, and α < 1 (Eq. 2); LB uses RGB pivots.
+Table S11 adds part means and all thirteen settings.
+Shuffling keeps the pivot vectors but breaks part cor-
+respondence, lowering R@10 on IB TR from 75.1 to
+23.5 and on the three LB TR settings by 25.5–29.5
+points. State labels alone give 12.9 on IB TR but 27.6
+on UTD, where action categories carry the relation.
+Local correspondence aids spatial instance matching;
+state semantics support coarse action relations on
+UTD.
+Data Efficiency.
+Figure 6 fixes features, scoring rules
+and test samples at eight nominal modality–pivot
+budgets from 2% to 100%; lower budgets average two
+random subsets of training pairs, drawn by frame for
+TartanRGBT. The 50-pair floor raises the nominal 2%
+budget of LB TR Th–D to 2.9% of pairs. With 2% of
+pairs, IB TR scores 59.0 R@10 on 8,601 random-split
+test samples, above the best full-data sample-level
+baseline’s 17.5, and 46.4 on unseen trajectories. LB
+TR Th–D with an RGB pivot reaches 94.0 using 50
+of 1,733 training pairs and 95.6 with 5%. IB TR
+reaches 72.8 R@10 with 20% of pairs and 75.1 with
+50%. IB TR on unseen trajectories reaches 60.4 and
+62.5 at these budgets. LB TR Th–D reaches 98.5
+with 20% of pairs, matching its full-budget result.
+Small pair collections thus suffice for strong spatial
+correspondence, also on unseen trajectories.
+Separate Collections. Figure 7 compares fits on one
+shared or two separate modality–pivot collections,
+matching per-edge counts, reference banks and test
+samples; the main tables always fit both edges on
+disjoint samples.
+Six LB settings use frame-level
+RGB or depth image pivots because their main-table
+text prompts are shared by each recording’s frames,
+so shared collections would link A and B via the same
+frames, bypassing the pivot. IB NYU Tx–D uses class
+names. In 20 settings over ten random splits with
+both assignments, separate collections lower mean
+R@10 by 1.0 point and retain 96.6% of the mean
+gain over Frozen Cosine. Separate collections keep
+at least 95% of the gain in 11 of the 20 settings and
+raise R@10 in three TR settings. Relations are thus
+recovered across distinct sets of fitting samples, as
+the pivot-based setting requires.
+9
+
+
+5
+Conclusion
+We present PRAM for emergent cross-modal classifi-
+cation and retrieval without direct paired supervision
+between target modalities. Using only modality–pivot
+pairs, PRAM activates latent multimodal knowledge
+in frozen encoders by preserving local discrimina-
+tive information and composing partwise statistical
+relations through a shared pivot modality. MCR sta-
+bilizes covariance estimates, PSRR recovers global
+and partwise statistical relations, and MSF combines
+standardized matching scores with task-specific pivot
+associations and class semantics for classification and
+candidate ranking. Experiments on ImageBind and
+LanguageBind across ten datasets show that PRAM
+achieves the best results in 16 of 17 classification and
+19 of 20 retrieval settings, with mean bidirectional
+R@10 reaching 32.9% and 53.4%, respectively. Eval-
+uations in three sensing scenarios demonstrate its
+effectiveness across visual and inertial encoders.
+References
+[1] David Alvarez-Melis and Tommi Jaakkola. Gromov-
+Wasserstein alignment of word embedding spaces.
+In Proceedings of the 2018 Conference on Empirical
+Methods in Natural Language Processing, pages 1881–
+1890, 2018. doi: 10.18653/v1/D18-1214.
+[2] Na Min An, Eunki Kim, James Thorne, and Hyun-
+jung Shim. I0T: Embedding standardization method
+towards zero modality gap. In Proceedings of the
+63rd Annual Meeting of the Association for Compu-
+tational Linguistics, pages 27182–27199, 2025. doi:
+10.18653/v1/2025.acl-long.1319.
+[3] Galen Andrew, Raman Arora, Jeff Bilmes, and
+Karen Livescu. Deep canonical correlation analysis.
+In International Conference on Machine Learning,
+pages 1247–1255, 2013.
+[4] Francis R. Bach and Michael I. Jordan. A probabilis-
+tic interpretation of canonical correlation analysis.
+Technical Report 688, Department of Statistics, Uni-
+versity of California, Berkeley, 2005.
+[5] Christopher M. Bishop. Pattern Recognition and
+Machine Learning. Springer New York, 2006. ISBN
+978-0-387-31073-2.
+[6] Amandine Brunetto, Sascha Hornauer, Stella X. Yu,
+and Fabien Moutarde.
+The audio-visual BatVi-
+sion dataset for research on sight and sound. In
+IEEE/RSJ International Conference on Intelligent
+Robots and Systems, pages 1–8, 2023. doi: 10.1109/
+iros55552.2023.10341715.
+[7] Xin Chao, Zhenjie Hou, and Yujian Mo.
+CZU-
+MHAD: A multimodal dataset for human action
+recognition utilizing a depth camera and 10 wear-
+able inertial sensors. IEEE Sensors Journal, 22(7):
+7034–7042, 2022. doi: 10.1109/JSEN.2022.3150225.
+[8] Yongwei Che and Benjamin Eysenbach. The “Law”
+of the unconscious contrastive learner: Probabilistic
+alignment of unpaired modalities. In International
+Conference on Learning Representations, 2025.
+[9] Baiyu Chen, Zechen Li, Wilson Wongso, Lihuan Li,
+Xiachong Lin, Hao Xue, Benjamin Tag, and Flora
+Salim. AnyMo: Geometry-aware setup-agnostic mod-
+eling of human motion in the wild. arXiv preprint
+arXiv:2605.22715, 2026.
+[10] Baiyu Chen, Wilson Wongso, Zechen Li, Yonchanok
+Khaokaew, Hao Xue, and Flora Salim. COMODO:
+Cross-modal video-to-IMU distillation for efficient
+egocentric human activity recognition. Proceedings
+of the ACM on Interactive, Mobile, Wearable and
+Ubiquitous Technologies, 10(2):1–29, 2026. doi: 10.
+1145/3810218.
+[11] Chen Chen, Roozbeh Jafari, and Nasser Kehtarnavaz.
+UTD-MHAD: A multimodal dataset for human ac-
+tion recognition utilizing a depth camera and a wear-
+able inertial sensor. In IEEE International Confer-
+ence on Image Processing, pages 168–172, 2015. doi:
+10.1109/ICIP.2015.7350781.
+[12] Honglie Chen, Weidi Xie, Andrea Vedaldi, and An-
+drew Zisserman. VGGSound: A large-scale audio-
+visual dataset. In IEEE International Conference
+on Acoustics, Speech and Signal Processing, pages
+721–725, 2020.
+[13] Seyyed Saeid Cheshmi, Buyao Lyu, Thomas Lisko,
+Rajesh Rajamani, Robert A. McGovern, and Yogath-
+eesan Varatharajah. Improving out-of-distribution
+human activity recognition via IMU-video cross-
+modal representation learning. In Proceedings of
+the 10th Machine Learning for Healthcare Confer-
+ence, volume 298 of Proceedings of Machine Learning
+Research, 2025.
+[14] Alexis Conneau, Guillaume Lample, Marc’Aurelio
+Ranzato, Ludovic Denoyer, and Hervé Jégou. Word
+translation without parallel data. In International
+Conference on Learning Representations, 2018.
+[15] Shenghong Dai, Shiqi Jiang, Yifan Yang, Ting Cao,
+Mo Li, Suman Banerjee, and Lili Qiu. Babel: A
+scalable pre-trained model for multi-modal sensing
+via expandable modality alignment. In Proceedings
+of the 23rd ACM Conference on Embedded Networked
+Sensor Systems, 2025.
+[16] Arnav M. Das, Chi Ian Tang, Fahim Kawsar, and
+Mohammad Malekzadeh. PRIMUS: Pretraining IMU
+encoders with multimodal self-supervision. In IEEE
+International Conference on Acoustics, Speech and
+Signal Processing, 2025.
+10
+
+
+[17] Alexey
+Dosovitskiy,
+Lucas
+Beyer,
+Alexander
+Kolesnikov,
+Dirk
+Weissenborn,
+Xiaohua
+Zhai,
+Thomas Unterthiner, Mostafa Dehghani, Matthias
+Minderer, Georg Heigold, Sylvain Gelly, Jakob
+Uszkoreit, and Neil Houlsby.
+An image is worth
+16x16 words: Transformers for image recognition
+at scale. In International Conference on Learning
+Representations, 2021.
+[18] Ronald A. Fisher. The use of multiple measurements
+in taxonomic problems. Annals of Eugenics, 7(2):179–
+188, 1936. doi: 10.1111/j.1469-1809.1936.tb02137.x.
+[19] Jerome H. Friedman. Regularized discriminant anal-
+ysis. Journal of the American Statistical Association,
+84(405):165–175, 1989. doi: 10.1080/01621459.1989.
+10478752.
+[20] Rohit Girdhar, Alaaeldin El-Nouby, Zhuang Liu,
+Mannat Singh, Kalyan Vasudev Alwala, Armand
+Joulin, and Ishan Misra. ImageBind: One embed-
+ding space to bind them all. In Proceedings of the
+IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, pages 15180–15190, 2023.
+[21] Kristen Grauman, Andrew Westbury, Eugene Byrne,
+et al. Ego4D: Around the world in 3,000 hours of
+egocentric video. In Proceedings of the IEEE/CVF
+Conference on Computer Vision and Pattern Recog-
+nition, pages 18995–19012, 2022.
+[22] Fabian Gröger, Shuo Wen, Huyen Le, and Maria
+Brbić. With limited data for multimodal alignment,
+let the STRUCTURE guide you. In Advances in
+Neural Information Processing Systems, volume 38,
+pages 151747–151776, 2025.
+[23] Ziyu Guo, Renrui Zhang, Xiangyang Zhu, Yiwen
+Tang, Xianzheng Ma, Jiaming Han, Kexin Chen,
+Peng Gao, Xianzhi Li, Hongsheng Li, and Pheng-
+Ann Heng. Point-Bind & Point-LLM: Aligning point
+cloud with multi-modality for 3D understanding,
+generation, and instruction following. arXiv preprint
+arXiv:2309.00615, 2023.
+[24] Mark Hamilton, Andrew Zisserman, John R. Her-
+shey, and William T. Freeman.
+Separating the
+“Chirp” from the “Chat”:
+Self-supervised visual
+grounding of sound and language. In Proceedings of
+the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, pages 13117–13127, 2024.
+[25] Tom Heskes. Selecting weighting factors in logarith-
+mic opinion pools. In Advances in Neural Informa-
+tion Processing Systems, volume 10, 1997.
+[26] Arthur E. Hoerl and Robert W. Kennard. Ridge
+regression:
+Biased estimation for nonorthogonal
+problems. Technometrics, 12(1):55–67, 1970. doi:
+10.1080/00401706.1970.10488634.
+[27] Soyeon Hong, Jinchan Kim, Jaegook You, Seungtaek
+Choi, Suha Kwak, and Hyunsouk Cho. TextME:
+Bridging unseen modalities through text descriptions.
+In International Conference on Machine Learning,
+pages 43570–43589, 2026.
+[28] Harold Hotelling.
+Relations between two sets of
+variates. Biometrika, 28(3-4):321–377, 1936. doi:
+10.1093/biomet/28.3-4.321.
+[29] Minyoung Huh, Brian Cheung, Tongzhou Wang, and
+Phillip Isola. Position: The Platonic representation
+hypothesis. In International Conference on Machine
+Learning, pages 20617–20642, 2024.
+[30] Chao Jia, Yinfei Yang, Ye Xia, Yi-Ting Chen, Zarana
+Parekh, Hieu Pham, Quoc Le, Yun-Hsuan Sung,
+Zhen Li, and Tom Duerig. Scaling up visual and
+vision-language representation learning with noisy
+text supervision. In International Conference on
+Machine Learning, pages 4904–4916, 2021.
+[31] Cijo Jose, Théo Moutakanni, Dahyun Kang, Federico
+Baldassarre, Timothée Darcet, Hu Xu, Daniel Li,
+Marc Szafraniec, Michaël Ramamonjisoa, Maxime
+Oquab, Oriane Siméoni, Huy V. Vo, Patrick Labatut,
+and Piotr Bojanowski. DINOv2 meets text: A unified
+framework for image- and pixel-level vision-language
+alignment. In Proceedings of the IEEE/CVF Confer-
+ence on Computer Vision and Pattern Recognition,
+pages 24905–24916, 2025.
+[32] Rishabh Kabra, Maks Ovsjanikov, Drew A. Hud-
+son, Ye Xia, Skanda Koppula, Andre Araujo, Joao
+Carreira, and Niloy J. Mitra. A mixed diet makes
+DINO an omnivorous vision encoder. In Proceedings
+of the IEEE/CVF Conference on Computer Vision
+and Pattern Recognition, 2026.
+[33] Abhi Kamboj, Anh Duy Nguyen, and Minh N. Do.
+C3T: Cross-modal transfer through time for sensor-
+based human activity recognition. arXiv preprint
+arXiv:2407.16803, 2024.
+[34] Nikhil Keetha, Avneesh Mishra, Jay Karhade, Kr-
+ishna Murthy Jatavallabhula, Sebastian Scherer,
+Madhava Krishna, and Sourav Garg. AnyLoc: To-
+wards universal visual place recognition.
+IEEE
+Robotics and Automation Letters, 9(2):1286–1293,
+2024. doi: 10.1109/LRA.2023.3343602.
+[35] Omar Khattab and Matei Zaharia. ColBERT: Effi-
+cient and effective passage search via contextualized
+late interaction over BERT. In Proceedings of the
+International ACM SIGIR Conference on Research
+and Development in Information Retrieval, pages
+39–48, 2020. doi: 10.1145/3397271.3401075.
+[36] Chris Dongjoo Kim, Byeongchang Kim, Hyunmin
+Lee, and Gunhee Kim.
+AudioCaps: Generating
+captions for audios in the wild. In Proceedings of
+the 2019 Conference of the North American Chapter
+of the Association for Computational Linguistics:
+11
+
+
+Human Language Technologies, pages 119–132, 2019.
+doi: 10.18653/v1/N19-1011.
+[37] Olivier Ledoit and Michael Wolf. A well-conditioned
+estimator for large-dimensional covariance matri-
+ces. Journal of Multivariate Analysis, 88(2):365–411,
+2004. doi: 10.1016/S0047-259X(03)00096-4.
+[38] Alex Junho Lee, Younggun Cho, Young-sik Shin,
+Ayoung Kim, and Hyun Myung. ViViD++: Vision
+for visibility dataset. IEEE Robotics and Automation
+Letters, 7(3):6282–6289, 2022.
+[39] Alex Junho Lee, Seungwon Song, Hyungtae Lim,
+Woojoo Lee, and Hyun Myung.
+(LC)2: LiDAR-
+camera loop constraints for cross-modal place recog-
+nition. IEEE Robotics and Automation Letters, 2023.
+[40] Connor Lee,
+Matthew Anderson,
+Nikhil Ran-
+ganathan,
+Xingxing
+Zuo,
+Kevin
+Do,
+Georgia
+Gkioxari, and Soon-Jo Chung. Caltech aerial RGB-
+thermal dataset in the wild. In European Confer-
+ence on Computer Vision, pages 236–256, 2024. doi:
+10.1007/978-3-031-73036-8_14.
+[41] Peize Li, Kaiwen Cai, Muhamad Risqi U. Sapu-
+tra, Zhuangzhuang Dai, and Chris Xiaoxuan Lu.
+OdomBeyondVision: An indoor multi-modal multi-
+platform odometry dataset beyond the visible spec-
+trum. In IEEE/RSJ International Conference on
+Intelligent Robots and Systems, pages 3845–3850,
+2022. doi: 10.1109/IROS47612.2022.9981865.
+[42] Po-han Li, Sandeep P. Chinchali, and Ufuk Topcu.
+CSA: Data-efficient mapping of unimodal features
+to multimodal features. In International Conference
+on Learning Representations, 2025.
+[43] Tsung-Yi Lin, Michael Maire, Serge Belongie, James
+Hays, Pietro Perona, Deva Ramanan, Piotr Dol-
+lár, and C. Lawrence Zitnick.
+Microsoft COCO:
+Common objects in context. In European Confer-
+ence on Computer Vision, pages 740–755, 2014. doi:
+10.1007/978-3-319-10602-1_48.
+[44] Shilong Liu, Zhaoyang Zeng, Tianhe Ren, Feng Li,
+Hao Zhang, Jie Yang, Qing Jiang, Chunyuan Li,
+Jianwei Yang, Hang Su, Jun Zhu, and Lei Zhang.
+Grounding DINO: Marrying DINO with grounded
+pre-training for open-set object detection. In Euro-
+pean Conference on Computer Vision, pages 38–55,
+2024. doi: 10.1007/978-3-031-72970-6_3.
+[45] Xiaohao Liu, Xiaobo Xia, See-Kiong Ng, and Tat-
+Seng Chua. Continual multimodal contrastive learn-
+ing. In Advances in Neural Information Processing
+Systems, volume 38, pages 48414–48455, 2025.
+[46] Yuanhuiyi Lyu, Xu Zheng, Jiazhou Zhou, and Lin
+Wang. UniBind: LLM-augmented unified and bal-
+anced representation space to bind them all. In Pro-
+ceedings of the IEEE/CVF Conference on Computer
+Vision and Pattern Recognition, pages 26752–26762,
+2024.
+[47] Parv Maheshwari, Jay Karhade, Yogesh Chawla,
+Isaiah Adu, Florian Heisen, Andrew Porco, An-
+drew Jong, Yifei Liu, Santosh Pitla, Sebastian
+Scherer, and Wenshan Wang.
+AnyThermal: To-
+wards learning universal representations for thermal
+perception. In IEEE International Conference on
+Robotics and Automation, pages 5038–5045, 2026.
+doi: 10.1109/ICRA57385.2026.11696986.
+[48] Valentino Maiorca, Luca Moschella, Antonio Norelli,
+Marco Fumero, Francesco Locatello, and Emanuele
+Rodolà. Latent space translation via semantic align-
+ment. In Advances in Neural Information Processing
+Systems, volume 36, pages 55394–55414, 2023.
+[49] Seungwhan Moon, Andrea Madotto, Zhaojiang Lin,
+Aparajita Saraf, Amy Bearman, and Babak Dama-
+vandi. IMU2CLIP: Language-grounded motion sen-
+sor translation with multimodal contrastive learning.
+In Findings of the Association for Computational
+Linguistics: EMNLP 2023, pages 13246–13253, 2023.
+doi: 10.18653/v1/2023.findings-emnlp.883.
+[50] Antonio Norelli, Marco Fumero, Valentino Maiorca,
+Luca Moschella, Emanuele Rodolà, and Francesco
+Locatello. ASIF: Coupled data turns unimodal mod-
+els to multimodal without training. In Advances in
+Neural Information Processing Systems, volume 36,
+pages 15303–15319, 2023.
+[51] Maxime
+Oquab,
+Timothée
+Darcet,
+Théo
+Moutakanni, et al. DINOv2: Learning robust visual
+features without supervision.
+Transactions on
+Machine Learning Research, 2024.
+[52] Xiaomin Ouyang, Jason Wu, Tomoyoshi Kimura,
+Yihan Lin, Gunjan Verma, Tarek Abdelzaher, and
+Mani Srivastava. MMBind: Unleashing the potential
+of distributed and heterogeneous data for multimodal
+learning in IoT. In Proceedings of the 23rd ACM
+Conference on Embedded Networked Sensor Systems,
+pages 491–503, 2025. doi: 10.1145/3715014.3722053.
+[53] Zhengxin Pan, Haishuai Wang, Fangyu Wu, Peng
+Zhang, and Jiajun Bu.
+Hubness reduction with
+dual bank Sinkhorn normalization for cross-modal
+retrieval. In Proceedings of the 33rd ACM Interna-
+tional Conference on Multimedia, pages 6153–6162,
+2025. doi: 10.1145/3746027.3755468.
+[54] Sai Shubodh Puligilla, Mohammad Omama, Husain
+Zaidi, Udit Singh Parihar, and Madhava Krishna.
+LIP-Loc: LiDAR image pretraining for cross-modal
+localization. In Proceedings of the IEEE/CVF Win-
+ter Conference on Applications of Computer Vision
+Workshops, pages 948–957, 2024.
+[55] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya
+Ramesh, Gabriel Goh, Sandhini Agarwal, Girish
+12
+
+
+Sastry, Amanda Askell, Pamela Mishkin, Jack Clark,
+Gretchen Krueger, and Ilya Sutskever.
+Learning
+transferable visual models from natural language
+supervision. In International Conference on Machine
+Learning, pages 8748–8763, 2021.
+[56] Miloš Radovanović, Alexandros Nanopoulos, and
+Mirjana Ivanović. Hubs in space: Popular nearest
+neighbors in high-dimensional data. Journal of Ma-
+chine Learning Research, 11:2487–2531, 2010.
+[57] Janarthanan Rajendran, Mitesh M. Khapra, Sarath
+Chandar, and Balaraman Ravindran. Bridge corre-
+lational neural networks for multilingual multimodal
+representation learning. In Proceedings of the 2016
+Conference of the North American Chapter of the
+Association for Computational Linguistics: Human
+Language Technologies, pages 171–181, 2016. doi:
+10.18653/v1/N16-1021.
+[58] Jiangwei Ren, Xingyu Jiang, Zizhuo Li, Dingkang
+Liang, Xin Zhou, and Xiang Bai. MINIMA: Modality
+invariant image matching.
+In Proceedings of the
+IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, pages 23059–23068, 2025. doi:
+10.1109/cvpr52734.2025.02147.
+[59] Ukcheol Shin, Jinsun Park, and In So Kweon. Deep
+depth estimation from thermal image. In Proceedings
+of the IEEE/CVF Conference on Computer Vision
+and Pattern Recognition, pages 1043–1053, 2023.
+[60] Nathan Silberman, Derek Hoiem, Pushmeet Kohli,
+and Rob Fergus. Indoor segmentation and support
+inference from RGBD images. In European Confer-
+ence on Computer Vision, pages 746–760, 2012. doi:
+10.1007/978-3-642-33715-4_54.
+[61] Khurram
+Soomro,
+Amir
+Roshan
+Zamir,
+and
+Mubarak Shah. UCF101: A dataset of 101 human
+actions classes from videos in the wild. Technical Re-
+port CRCV-TR-12-01, University of Central Florida,
+2012.
+[62] Francisco Rivera Valverde, Juana Valeria Hurtado,
+and Abhinav Valada.
+There is more than meets
+the eye: Self-supervised multi-object detection and
+tracking with sound by distilling multimodal knowl-
+edge. In Proceedings of the IEEE/CVF Conference
+on Computer Vision and Pattern Recognition, pages
+11612–11621, 2021.
+[63] Laurens van der Maaten and Geoffrey Hinton. Vi-
+sualizing data using t-SNE.
+Journal of Machine
+Learning Research, 9(86):2579–2605, 2008.
+[64] Cristiano Varin, Nancy Reid, and David Firth. An
+overview of composite likelihood methods. Statistica
+Sinica, 21(1):5–42, 2011.
+[65] Xinlong Wang, Rufeng Zhang, Chunhua Shen, Tao
+Kong, and Lei Li. Dense contrastive learning for
+self-supervised visual pre-training. In Proceedings of
+the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, pages 3024–3033, 2021.
+[66] Yi Wang, Yinan He, Yizhuo Li, Kunchang Li, Ji-
+ashuo Yu, Xin Ma, Xinhao Li, Guo Chen, Xinyuan
+Chen, Yaohui Wang, Ping Luo, Ziwei Liu, Yali Wang,
+Limin Wang, and Yu Qiao. InternVid: A large-scale
+video-text dataset for multimodal understanding and
+generation. In International Conference on Learning
+Representations, 2024.
+[67] Zehan Wang, Yang Zhao, Xize Cheng, Haifeng
+Huang, Jiageng Liu, Li Tang, Linjun Li, Yongqi
+Wang, Aoxiong Yin, Ziang Zhang, and Zhou Zhao.
+Connecting multi-modal contrastive representations.
+In Advances in Neural Information Processing Sys-
+tems, volume 36, pages 22099–22114, 2023.
+[68] Zehan Wang, Ziang Zhang, Xize Cheng, Rongjie
+Huang, Luping Liu, Zhenhui Ye, Haifeng Huang,
+Yang Zhao, Tao Jin, Peng Gao, and Zhou Zhao.
+FreeBind: Free lunch in unified multimodal space
+via knowledge fusion. In International Conference
+on Machine Learning, volume 235 of Proceedings
+of Machine Learning Research, pages 52233–52246,
+2024.
+[69] Zehan Wang, Ziang Zhang, Minjie Hong, Hang
+Zhang, Luping Liu, Rongjie Huang, Xize Cheng,
+Shengpeng Ji, Tao Jin, Hengshuang Zhao, and Zhou
+Zhao. OmniBind: Large-scale omni multimodal rep-
+resentation via binding spaces. In International Con-
+ference on Learning Representations, 2025.
+[70] Bowen Wen, Matthew Trepte, Joseph Aribido, Jan
+Kautz, Orazio Gallo, and Stan Birchfield.
+Foun-
+dationStereo: Zero-shot stereo matching. In Pro-
+ceedings of the IEEE/CVF Conference on Computer
+Vision and Pattern Recognition, pages 5249–5260,
+2025.
+[71] Svante Wold, Michael Sjöström, and Lennart Eriks-
+son. PLS-regression: a basic tool of chemometrics.
+Chemometrics and Intelligent Laboratory Systems,
+58(2):109–130, 2001. doi: 10.1016/s0169-7439(01)
+00155-1.
+[72] David H. Wolpert. Stacked generalization. Neu-
+ral Networks, 5(2):241–259, 1992.
+doi: 10.1016/
+s0893-6080(05)80023-1.
+[73] Jiuhong Xiao, Roshan Nayak, Ning Zhang, Daniel
+Tortei, and Giuseppe Loianno. ThermalGen: Style-
+disentangled flow-based generative models for RGB-
+to-thermal image translation. In Advances in Neural
+Information Processing Systems, volume 38, pages
+33111–33133, 2025.
+[74] Jincheng Xie, Xingchen Xiao, Runheng Liu, Zhongyi
+Huang, Yu Zheng, and Heyan Huang. Emergent-
+Bridge: Improving zero-shot cross-modal transfer
+in unified multimodal embedding models. In Pro-
+13
+
+
+ceedings of the 32nd ACM SIGKDD Conference on
+Knowledge Discovery and Data Mining V.2, pages
+5708–5719, 2026. doi: 10.1145/3770855.3818172.
+[75] Jiarui Xu, Shalini De Mello, Sifei Liu, Wonmin
+Byeon, Thomas Breuel, Jan Kautz, and Xiao-
+long Wang.
+GroupViT: Semantic segmentation
+emerges from text supervision. In Proceedings of
+the IEEE/CVF Conference on Computer Vision and
+Pattern Recognition, pages 18134–18144, 2022.
+[76] Jun Xu, Tao Mei, Ting Yao, and Yong Rui. MSR-
+VTT: A large video description dataset for bridging
+video and language. In Proceedings of the IEEE Con-
+ference on Computer Vision and Pattern Recognition,
+pages 5288–5296, 2016.
+[77] Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao,
+Xiaogang Xu, Jiashi Feng, and Hengshuang Zhao.
+Depth Anything V2. In Advances in Neural Infor-
+mation Processing Systems, volume 37, pages 21875–
+21911, 2024.
+[78] Xiaohua Zhai, Xiao Wang, Basil Mustafa, Andreas
+Steiner, Daniel Keysers, Alexander Kolesnikov, and
+Lucas Beyer. LiT: Zero-shot transfer with locked-
+image text tuning. In Proceedings of the IEEE/CVF
+Conference on Computer Vision and Pattern Recog-
+nition, pages 18123–18133, 2022.
+[79] Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov,
+and Lucas Beyer. Sigmoid loss for language image
+pre-training. In Proceedings of the IEEE/CVF In-
+ternational Conference on Computer Vision, pages
+11975–11986, 2023.
+[80] Xiyuan Zhang, Diyan Teng, Ranak Roy Chowdhury,
+Shuheng Li, Dezhi Hong, Rajesh K. Gupta, and
+Jingbo Shang. UniMTS: Unified pre-training for mo-
+tion time series. In Advances in Neural Information
+Processing Systems, volume 37, 2024.
+[81] Yanzhao Zhang, Mingxin Li, Dingkun Long, Xin
+Zhang, Huan Lin, Baosong Yang, Pengjun Xie,
+An Yang, Dayiheng Liu, Junyang Lin, Fei Huang,
+and Jingren Zhou. Qwen3 Embedding: Advancing
+text embedding and reranking through foundation
+models. arXiv preprint arXiv:2506.05176, 2025.
+[82] Ziang Zhang, Zehan Wang, Luping Liu, Rongjie
+Huang, Xize Cheng, Zhenhui Ye, Wang Lin, Huadai
+Liu, Haifeng Huang, Yang Zhao, Tao Jin, Siqi Zheng,
+and Zhou Zhao. Extending multi-modal contrastive
+representations. In Advances in Neural Information
+Processing Systems, volume 37, pages 91880–91903,
+2024.
+[83] Yiwu Zhong, Jianwei Yang, Pengchuan Zhang, Chun-
+yuan Li, Noel Codella, Liunian Harold Li, Luowei
+Zhou, Xiyang Dai, Lu Yuan, Yin Li, and Jianfeng
+Gao.
+RegionCLIP: Region-based language-image
+pretraining. In Proceedings of the IEEE/CVF Con-
+ference on Computer Vision and Pattern Recognition,
+pages 16793–16803, 2022.
+[84] Chong Zhou, Chen Change Loy, and Bo Dai. Extract
+free dense labels from CLIP. In European Conference
+on Computer Vision, pages 696–712, 2022. doi: 10.
+1007/978-3-031-19815-1_40.
+[85] Bin Zhu, Bin Lin, Munan Ning, Yang Yan, Jiaxi Cui,
+Hongfa Wang, Yatian Pang, Wenhao Jiang, Junwu
+Zhang, Zongwei Li, Wancai Zhang, Zhifeng Li, Wei
+Liu, and Li Yuan. LanguageBind: Extending video-
+language pretraining to N-modality by language-
+based semantic alignment. In International Confer-
+ence on Learning Representations, 2024.
+14
+
+
+Appendix
+A
+Notation
+Table S1 collects the main symbols used in the deriva-
+tions, implementation details, and full result tables.
+B
+Population Relations and Capacity
+We first specify the relation determined by two com-
+patible observed edges. The capacity calculation then
+isolates how pivot dimension and representation gran-
+ularity constrain that relation under the stated block
+model.
+B.1
+Compatible Edge Populations
+Let (A, P, B) have a joint distribution with finite
+second moments. The two fitting collections indepen-
+dently sample its AP and PB marginals, using the
+same pivot representation and part coordinates. They
+share population pivot mean µP and covariance ΣP P .
+Assume ΣP P ≻0 for the identities below. Sample
+separation follows the data protocol; the assumption
+concerns compatible edge distributions.
+For centered features, the linear predictions from the
+pivot are
+bA(P) = ΣAP Σ−1
+P P P,
+bB(P) = ΣBP Σ−1
+P P P. (B.1)
+Both residuals εA = A −bA(P) and εB = B −bB(P)
+are uncorrelated with P. Expanding the endpoint
+covariance Cov(A, B) therefore gives
+ΣAB = ΣAP Σ−1
+P P ΣP B
+|
+{z
+}
+Σ(P )
+AB
++ΣAB·P ,
+ΣAB·P = Cov(εA, εB).
+(B.2)
+Finite second moments suffice for this decomposi-
+tion. Under joint Gaussianity, the residual is also
+the conditional cross-covariance [5], and it vanishes
+exactly when A ⊥B | P. The composed term is thus
+the cross-covariance between the two linear predic-
+tions from P. Partwise reasoning across modalities
+(PRAM) estimates a regularized version of this term
+for each corresponding part.
+B.2
+Identifiability and Correspondence
+The observed marginals determine Σ(P )
+AB. They allow
+multiple residual endpoint relations. For example,
+Table S1 Notation. The index g = 0 is reserved for the
+global component; g = 1, . . . , G indexes local parts.
+Symbol
+Meaning
+A, B, P, X, Y
+Target modalities A, B and shared pivot
+modality P ; X, Y denote modalities on
+the same edge, either identical (within-
+modality block) or distinct
+DAP , DP B
+Separate modality–pivot fitting collec-
+tions, with nA, nB samples
+x0, xg
+Official global vector and frozen local
+vector of sample x
+d, r, G
+Vector width, shared factors per part,
+and number of local parts
+η
+Retained
+fraction
+of
+content
+and
+composed-relation energy
+¯xg
+Part-centered feature divided by its
+modality’s training scalar scale
+bΣ(E)
+XY,g
+Empirical covariance block on edge E
+E, nE
+Edge (AP or P B) and its number of
+rows
+eΣXY,g, α
+Cross-part-shrunk covariance block and
+shared shrinkage intensity
+Hg, Kg
+Equal-edge pivot covariance and com-
+posed endpoint cross-covariance
+WX,g, ρX,g, λ
+Endpoint inverse square root, absolute
+ridge, and relative ridge coefficient
+Ug, Vg, σg, kg
+Singular vectors, singular values, and
+retained direction count
+ug, vg, ℓg
+Endpoint singular coordinates and com-
+ponent correlation score (Eq. 4 of the
+main text)
+cgk
+Clipped singular value in ℓg; k indexes
+retained directions
+ω
+Structural coefficient of the local corre-
+lation sum
+ϕX,g, sC, sV , sT
+Covariance map;
+correlation, covari-
+ance, and pivot-association scores
+κ, K∩, πκ
+Pivot state, shared state support, and
+shared-support frequency
+qX, γXe
+Pooled endpoint state posterior and
+voter weight
+BA, BB
+Training reference banks for score stan-
+dardization
+Zs, µs, ςs
+Bank-standardized score s, bank mean,
+and bank standard deviation
+m, n
+Distinct pivot states and training sam-
+ples, n = nA + nB
+ν, A∩, πA
+ν
+Class-prompt
+state,
+shared
+class-
+prompt support, and pooled frequency
+sA, τA
+Class-semantic score and its weight
+τA = wAχA
+wA, χA
+Class-prompt repeat index and chance-
+corrected held-out pivot accuracy
+w, o, R, S0, S
+Repeat index, coverage, retrieval score,
+and
+intermediate/final
+classification
+scores (Eq. D.12)
+let P, ξ, ζ be independent standard Gaussian scalars,
+and set
+A = ξ,
+B = tξ +
+p
+1 −t2 ζ,
+−1 < t < 1.
+(B.3)
+Every t gives the same AP and PB marginals,
+whereas Cov(A, B) = t varies. This example fixes
+the estimand supported by pivot-only samples.
+At part g, the same decomposition applies to
+(Ag, Pg, Bg). The local route uses Ag ↔Pg ↔Bg.
+15
+
+
+Cross-part endpoint dependencies and routes through
+other pivot parts lie outside this component. The
+global component supplies an additional sample-level
+route with its own moments. Recovering knowledge
+through these routes requires corresponding coordi-
+nates and compatible pivot populations on the two
+observed edges.
+B.3
+A Global Random-Subspace Pivot
+In this model, with L = Gr latent factors z ∼
+N(0, IL), a width-d pivot carries rank δP = min(d, L);
+when it is written as p = QP z with QP ∈RδP ×L
+having orthonormal rows, it retains the fraction
+E∥p∥2/E∥z∥2 = δP /L = min{1, d/(Gr)} of content
+energy; the following proposition shows that relations
+composed from it retain the same fraction. The ide-
+alized model concerns a ratio of expected covariance
+energies:
+η = 1 −E∥ΣAB −Σ(P )
+AB∥2
+F
+E∥ΣAB∥2
+F
+,
+(B.4)
+where Σ(P )
+AB is the pivot-composed term of Eq. B.2.
+Positive endpoint ranks ensure a nonzero denomi-
+nator. The expectation is over random projection
+spaces.
+Proposition B.1 (Global pivot capacity). Let z ∼
+N(0, IL), where L = Gr. Let a = QAz, b = QBz,
+and p = QP z. Each QX has orthonormal rows, with
+mutually independent, uniformly oriented row spaces
+in RL. For endpoint ranks δA, δB > 0 and pivot rank
+δP = min(d, L),
+ηglobal = δP
+L = min{1, d/(Gr)}.
+(B.5)
+Proof. Define ΠX = Q⊤
+XQX. Then ΣAB = QAQ⊤
+B,
+Σ(P )
+AB = QAΠP Q⊤
+B, and EΠX = (δX/L)IL by rota-
+tional symmetry. The expected endpoint energy is
+E∥ΣAB∥2
+F = E tr(ΠAΠB) = δAδB/L.
+(B.6)
+Writing T = IL −ΠP , the residual energy is
+E∥ΣAB −Σ(P )
+AB∥2
+F = E tr(ΠATΠBT)
+= δAδB(L −δP )
+L2
+.
+(B.7)
+Here independence permits averaging the endpoint
+projectors separately, and T is an orthogonal projec-
+tor of rank L −δP . Substitution into Eq. B.4 proves
+the claim.
+B.4
+Corresponding Independent Parts
+Corollary B.1 (Partwise pivot capacity). Let z =
+(z1, . . . , zG) have independent zg ∼N(0, Ir). Within
+each block, set ag = QA,gzg, bg = QB,gzg, and
+pg = QP,gzg, each QX,g with orthonormal rows. All
+row spaces are mutually independent across modal-
+ities and parts and uniformly oriented within their
+corresponding blocks. For endpoint ranks δA, δB > 0
+and local-pivot rank δ = min(d, r),
+ηpart = δ/r = min{1, d/r}.
+(B.8)
+For these same stacked endpoints and an indepen-
+dent global rank-min(d, Gr) pivot, the global fraction
+remains min{1, d/(Gr)} under random subspace ori-
+entations.
+Proof. Independence makes the off-part endpoint
+cross-covariances zero.
+The trace calculation in
+Proposition B.1, now in dimension r, gives δAδB/r ex-
+pected covariance energy and δAδB(r−δ)/r2 residual
+energy for each block. Summing over the G diagonal
+blocks gives the stated ratio. For the same stacked
+endpoints, the endpoint projectors are mutually inde-
+pendent and independent of the global pivot projec-
+tor, with expectations (δA/r)IGr and (δB/r)IGr; the
+preceding trace argument thus gives residual fraction
+(Gr −δP )/(Gr).
+B.5
+Total Rank and the Scope of the
+Result
+Equal width d per vector permits G min(d, r) total
+local-pivot rank, compared with min(d, Gr) global
+rank. At a fixed total local rank budget Dtot, block
+ranks δg ≤r instead give
+ηpart =
+PG
+g=1 δg
+Gr
+.
+(B.9)
+If PG
+g=1 δg = min(Dtot, Gr), this equals the global ex-
+pression at rank budget Dtot. The equal-width result
+therefore describes preservation of multiple informa-
+tive subspaces under the stated block model. The
+matched-total-direction experiment tests the frame-
+work under a separate rank control using only local
+correlations.
+The proposition and its corollary concern noiseless
+projections, independent block factors, random rel-
+ative orientation, and expected cross-covariance en-
+ergy.
+16
+
+
+C
+Covariance Estimation and Corre-
+lation Scoring
+The first three subsections detail multi-granularity
+covariance regularization (MCR); the last three detail
+pivot-based spectral relational reasoning (PSRR).
+C.1
+Centering and Covariance Estimation
+Each part is centered by its edge-specific training
+mean and divided by its modality’s scalar scale. For
+edge E with nE rows (nAP = nA, nP B = nB), the
+sample covariance is
+bΣ(E)
+XY,g = 1
+nE
+X
+i∈E
+¯xig¯y⊤
+ig.
+(C.1)
+The local scale of modality X, with local-vector width
+dX, is
+υX =
+"
+max
+(
+1
+GdX
+G
+X
+g=1
+tr(bΣraw
+XX,g), 10−12
+)#1/2
+.
+(C.2)
+The raw moments precede scalar scaling. Endpoint
+scales use their respective edges; the pivot scale
+uses the union of both fitting collections.
+Thus
+¯xig = (xig −bµX,g)/υX shares one scale across local
+parts while retaining their separate means. Global
+vectors have their own scales and means. A broadcast
+endpoint uses the same vector at every local part.
+All reported fitting collections and banks contain at
+least two samples for covariance and score moments.
+C.2
+Positive-Semidefinite Joint Shrink-
+age
+For one edge, let bJg be its joint endpoint–pivot covari-
+ance and bJ = G−1 PG
+g=1 bJg. The convex combination
+eJg = (1 −α) bJg + α bJ preserves positive semidefinite-
+ness for 0 ≤α ≤1. Its blocks give Eq. 2 of the main
+text. The same α is applied to both edges; the global
+component uses α = 0.
+For centered, scaled vectors on an edge, estimate
+block variances by
+ψXX,g = n−1
+E
+P
+i ∥¯xig∥4 −∥bΣXX,g∥2
+F
+nE
+,
+ψXP,g = n−1
+E
+P
+i ∥¯xig∥2∥¯pig∥2 −∥bΣXP,g∥2
+F
+nE
+.
+(C.3)
+The pivot self-block has the analogous expression.
+Negative estimates are clipped to zero. Let J contain
+the blocks (E, XY ) varying across parts on the edges
+E ∈{AP, PB}, and let tXY = 2 for cross-blocks and
+1 for self-blocks. Then
+α = clip[0,1]
+P
+(E,XY )∈J tXY
+PG
+g=1 ψ(E)
+XY,g
+P
+(E,XY )∈J tXY
+PG
+g=1 ∥bΣ(E)
+XY,g −bΣ(E)
+XY ∥2
+F
+.
+(C.4)
+A zero denominator gives α = 1. The weight two
+counts a cross-block and its transpose in the joint
+Frobenius norm. A broadcast endpoint’s self-block
+is constant across parts and is omitted from the
+shrinkage sums.
+C.3
+Shrinkage Risk and the Estimated
+Target
+With finite fourth moments, covariance shrinkage [37]
+motivates controlling Frobenius risk. For one edge,
+write ∆g = bJg −Jg and Dg = bJg −bJ, where Jg is
+the population joint covariance of part g. The total
+Frobenius risk PG
+g=1 E∥bJg −αDg −Jg∥2
+F is quadratic
+in α. Its constrained oracle minimizer is
+α∗= clip[0,1]
+PG
+g=1 E⟨∆g, Dg⟩F
+PG
+g=1 E∥Dg∥2
+F
+.
+(C.5)
+A zero denominator makes every α ∈[0, 1] a mini-
+mizer. For an unbiased covariance-estimation bench-
+mark, let ∆= G−1 PG
+g=1 ∆g. Then the numerator
+equals
+G
+X
+g=1
+E∥∆g∥2
+F −GE∥∆∥2
+F .
+(C.6)
+This follows by expanding Dg and summing ⟨∆g, ∆⟩F .
+Equation C.4 defines the variance-ratio estimator by
+pooling the leading block-variance terms from Eq. C.3
+across both edges. Both edges contribute their block
+variances and cross-part dispersion to the shared
+intensity α ∈[0, 1].
+C.4
+Regularization and Retained Direc-
+tions
+For block M,
+define the ridge [26] ρ(M)
+=
+λ max{tr(M)/ dim(M), 10−12}.
+Endpoint inverse
+square roots clamp negative numerical eigenvalues
+to zero before adding the ridge. The pivot inverse
+uses the equal-edge mean of shrunk pivot covariances.
+Equal-edge averaging is consistent for the common
+pivot covariance when both edge sample sizes grow,
+including unequal sample sizes. The relative ridge
+gives scalar-rescaling equivariance for fixed α away
+from the numerical floors. Re-estimating α can alter
+its block weighting, so the prescribed modality scales
+remain part of the estimator.
+17
+
+
+Retain the kg ≤min(256, dA,g, dB,g) directions with
+the largest singular values per component, where dX,g
+is the width of component g of X. A single-vector
+pivot further caps this count at max(1, m−1), where
+m counts rounded training pivot states (Sec. D.2).
+Exactly m distinct pivot vectors give centered co-
+variance rank at most m −1 because their weighted
+centered sum vanishes. Rounding can merge nearby
+vectors, so this is a numerical rank convention. For
+m = 1, retain one direction; an exactly constant pivot
+gives zero cross-covariance and correlation score.
+For each component, let
+Hg = 1
+2(eΣ(AP )
+P P,g + eΣ(P B)
+P P,g ),
+Kg = eΣAP,g(Hg + ρP,gI)−1eΣP B,g,
+WX,g = (eΣXX,g + ρX,gI)−1/2,
+WA,gKgWB,g = Ug diag(σg)V ⊤
+g .
+(C.7)
+With Ug, Vg, σg restricted to the kg retained direc-
+tions, the centered coordinates are ug = U ⊤
+g WA,g¯ag
+and vg = V ⊤
+g WB,g¯bg. The contraction below explains
+why the retained singular values are bounded despite
+sampling differences between the observed edges.
+C.5
+Singular-Value Bound
+Lemma C.1 (Contraction of equal-edge compo-
+sition). For a fixed part, suppose the two shrunk
+joint edge covariances are positive semidefinite. Let
+their pivot blocks be C(AP )
+P
+, C(P B)
+P
+, their endpoint
+blocks be CA, CB, and their cross-blocks be CAP , CP B.
+Set MP
+= (C(AP )
+P
++ C(P B)
+P
+)/2 + ρP I ≻0 and
+WX = (CX + ρXI)−1/2 for nonnegative ridges and
+positive definite regularized endpoint blocks. Every
+singular value of WACAP M −1
+P CP BWB is at most one
+with equal-edge pivot averaging.
+Proof. Define
+ΓA = WACAP M −1/2
+P
+,
+ΓB = M −1/2
+P
+CP BWB,
+ΞE = M −1/2
+P
+C(E)
+P
+M −1/2
+P
+,
+E ∈{AP, PB}.
+(C.8)
+The Schur complements of the edge matrices after
+adding their endpoint ridges give Γ⊤
+AΓA ⪯ΞAP and
+ΓBΓ⊤
+B ⪯ΞP B. Also
+ΞAP + ΞP B = 2I −2ρP M −1
+P
+⪯2I.
+(C.9)
+Using these inequalities and equality of the nonzero
+spectra of the two Gram products,
+∥ΓAΓB∥2
+2 ≤λmax(Ξ1/2
+P BΞAP Ξ1/2
+P B)
+≤λmax(2ΞP B −Ξ2
+P B) ≤1,
+(C.10)
+since 2ΞP B −Ξ2
+P B = I −(ΞP B −I)2 ⪯I.
+The lemma allows the two empirical pivot covariances
+to differ. Convex joint shrinkage ensures its positive-
+semidefinite premise in exact arithmetic. Singular-
+value clipping to [0, 1 −10−6] keeps ℓg away from a
+zero denominator and handles numerical departures.
+C.6
+Likelihood Ratio in Singular Coordi-
+nates
+Lemma C.2 (Likelihood ratio in singular coordi-
+nates). Let (A, P, B) be jointly Gaussian, with in-
+vertible endpoint and pivot covariances and ΣAB·P =
+0. Use population moments, no shrinkage or ridge,
+and the singular vectors of Σ−1/2
+AA ΣAP Σ−1
+P P ΣP BΣ−1/2
+BB .
+For retained singular values 0 ≤σk < 1, the log-
+density ratio of the retained endpoint coordinates
+against their independent marginal product is
+log f(u, v)
+f(u)f(v) = −1
+2
+X
+k
+log(1 −σ2
+k)
++
+X
+k
+σkukvk −1
+2σ2
+k(u2
+k + v2
+k)
+1 −σ2
+k
+.
+(C.11)
+Proof. Zero residual makes the composed cross-
+covariance equal to ΣAB. Population whitening and
+the singular vectors give
+Cov
+u
+v
+
+=
+
+I
+diag(σ)
+diag(σ)
+I
+
+.
+(C.12)
+Reordering coordinates yields independent Gaus-
+sian pairs with covariance
+ 1 σk
+σk
+1
+
+. Inverting each
+two-dimensional covariance and subtracting the
+independent-marginal log-density gives Eq. C.11.
+The likelihood statement applies to the retained co-
+ordinates. At σk = 1 the corresponding Gaussian is
+singular and the ordinary density formula requires
+a limiting treatment. For fixed fitted parameters,
+the determinant term is constant across pairs and is
+omitted for ranking.
+The complete correlation score is sC = ℓ0+ω PG
+g=1 ℓg.
+Set ω = 1/G when exactly one of A, P, B has mul-
+tiple local vectors before broadcasting, and ω = 1
+otherwise. In the first case, the local routes reuse
+the other two global vectors; averaging normalizes
+that reuse. The separate global component retains
+its own moments and score.
+18
+
+
+D
+Base Scores, Auxiliary Scores, and
+Task Decisions
+The covariance score from covariance-weighted pivot
+maps completes the base scores of multi-granularity
+score fusion (MSF); the pivot-association and class-
+semantic scores from repeated states form the aux-
+iliary scores. Their separate definitions lead to the
+retrieval and classification decisions below after score
+standardization.
+D.1
+Covariance-Weighted Pivot Maps
+The covariance maps use each edge’s unshrunk mo-
+ments and its own pivot covariance. For EA = AP
+and EB = PB, define
+ϕX,g(x) =
+
+bΣ(EX)
+P P,g + ρ(bΣ(EX)
+P P,g)I
+−1/2 bΣ(EX)
+P X,g¯xg,
+(D.1)
+with the same relative ridge convention as the cor-
+relation route. Write MA = bΣ(AP )
+P P
++ ρ(bΣ(AP )
+P P )I and
+MB = bΣ(P B)
+P P
++ ρ(bΣ(P B)
+P P )I for one part. The maps’
+raw inner product is
+ϕA(a)⊤ϕB(b) = ¯a⊤bΣ(AP )
+AP M −1/2
+A
+M −1/2
+B
+bΣ(P B)
+P B ¯b.
+(D.2)
+If MA = MB, this equals the ridge-composed bilinear
+form using unshrunk moments. Endpoint whitening
+is absent, retaining variance weighting and avoiding
+endpoint precision estimation. The cosine further
+normalizes the mapped magnitudes. This branch’s
+edge-specific inverse square roots and unshrunk mo-
+ments generally differ from those used in the corre-
+lation branch. Each mapped vector is divided by
+max(∥ϕ∥2, 10−12).
+The implementation computes
+these maps in raw feature units; scalar modality scal-
+ing cancels in the cosine away from numerical floors.
+All G local cosines and the cosine of the global com-
+ponent have equal weight:
+sV (a, b) =
+1
+G + 1
+G
+X
+g=0
+cos(ϕA,g(a), ϕB,g(b)).
+(D.3)
+The empirical repeat index w (Eq. D.11) controls
+this complementary score’s contribution; its role is
+assessed by ablation of the covariance score compo-
+nent.
+D.2
+Pivot States and Discriminant Predic-
+tors
+Round each coordinate of the official global pivot
+embedding to four decimal places and group identical
+rounded vectors. The count m includes both fitting
+collections, and K∩contains states present on both
+edges. State predictors use only rows carrying these
+shared states. For each endpoint, the official global
+vector and, if there are multiple local vectors, their
+mean form separate voters. A global endpoint has
+one voter.
+Within each voter, coordinates are centered and
+divided by one scalar training standard deviation.
+Linear discriminant analysis [18, 19] estimates state
+means with a common within-state covariance. That
+covariance is shrunk toward a scaled identity by a
+Ledoit–Wolf variance ratio [37], with an additional
+10−6 diagonal factor.
+For voter e, write its standardized descriptor as ˜x,
+its state means as µκ, its regularized within-state
+covariance as Ce, and the edge-specific empirical state
+prior as πXκ. Its posterior is
+pXe(κ | x) = softmaxκ
+
+˜x⊤C−1
+e µκ
+−1
+2µ⊤
+κ C−1
+e µκ + log πXκ
+
+.
+(D.4)
+The regularized covariance is Ce = (1 −β)C + (β +
+10−6)θI, where C is the covariance estimate before
+shrinkage, θ = tr(C)/ dim(C), and β ∈[0, 1] is the
+voter-specific Ledoit–Wolf shrinkage intensity. If the
+within-state residual energy is at most 10−12 times
+the total descriptor energy, or the number of states
+is at least the number of fitting rows minus one,
+total covariance is used. For a constant descriptor,
+the posterior reduces to the empirical state prior.
+The voter-specific β is separate from the cross-part
+intensity α.
+D.3
+Cross-Fitted Posterior Pooling
+Let pXe(κ | x) denote the posterior predicted by
+voter e. With nonnegative γXe summing to one, the
+log-linear pool [25] simplifies as
+πXκ
+Y
+e
+pXe(κ | x)
+πXκ
+γXe
+=
+Y
+e
+pXe(κ | x)γXe.
+(D.5)
+Normalizing over κ ∈K∩gives qX. Two-fold cross-
+fitting [72] splits that endpoint’s shared pivot-state
+samples using seed 0. Each fold contributes held-out
+rows whose states occur in its fitting fold. A softmax
+parameterization of γX is fitted by minimizing their
+combined negative log-likelihood with L-BFGS for at
+most 200 iterations. A single voter receives weight
+one; with no eligible held-out rows, multiple voters
+receive equal weights. The voters are then refitted
+on all shared pivot-state samples from that endpoint.
+Let NEκ count state κ on edge E and n∩
+E
+=
+P
+κ∈K∩NEκ. The compatibility prior is
+19
+
+
+πκ = NAP,κ + NP B,κ
+n∩
+AP + n∩
+P B
+.
+(D.6)
+Its denominator includes shared pivot-state sam-
+ples only.
+The pivot-association score sT
+=
+log P
+κ∈K∩qAqB/πκ retains a prior correction after
+posterior pooling. Empty shared pivot-state support
+gives o = 0 (Eq. D.11) and skips this pivot-association
+score component.
+Writing q⋆
+X(κ | x) = Prπ(κ | x) for the true state
+posterior under a common prior π, conditional inde-
+pendence given κ yields
+fmatch(a, b)
+fA(a)fB(b) =
+P
+κ πκfA(a | κ)fB(b | κ)
+fA(a)fB(b)
+=
+X
+κ
+q⋆
+A(κ | a)q⋆
+B(κ | b)
+πκ
+.
+(D.7)
+At scoring time, PRAM substitutes the fitted predic-
+tors qA, qB and evaluates the logarithm of this sum
+by log-sum-exp as a compatibility statistic.
+D.4
+Class-Prompt States and Class Se-
+mantics
+Class prompts define repeated A states even when
+their paired pivots have distinct vectors.
+Group
+rounded global A embeddings into states ν by the
+same four-decimal convention. Using DAP , fit a pivot
+predictor of these states with the global and mean-
+local voters defined above. For each pivot in DP B,
+its maximum-posterior prediction assigns a state to
+the paired B sample.
+Let A∩contain states rep-
+resented in both the observed A assignments and
+the predicted B assignments. On this support, fit
+endpoint posteriors qA
+A(ν | a), qA
+B(ν | b) using the
+same discriminant predictors and cross-fitted pooling.
+Both endpoint posteriors are fitted, including the
+posterior for a class prompt. The frequency πA
+ν pools
+observed A and predicted B state counts over this
+shared support, following the convention for πκ. The
+class-semantic score is
+sA(a, b) = log
+X
+ν∈A∩
+qA
+A(ν | a)qA
+B(ν | b)
+πA
+ν
+.
+(D.8)
+Let mA count the class-prompt states in the nA train-
+ing rows of DAP . Two-fold pivot-to-state prediction
+gives held-out accuracy acccv, using a seed-7 permu-
+tation for the outer split and the preceding voter-
+weight procedure within each fitting fold. Held-out
+rows whose states are absent from their fitting fold
+count as errors. Define
+wA = max{0, 1 −log(mA)/ log(nA)},
+χA = clip[0,1]
+acccv −1/mA
+1 −1/mA
+
+,
+τA = wAχA.
+(D.9)
+Set τA = 0 outside class-prompt classification, for
+nA < 3 or mA < 2, or if the shared support is empty.
+All assignments, reliability estimates, and posterior
+fits use the fitting collections.
+This class-prompt
+route carries category information through the pivot
+without requiring repeated pivot samples across the
+two observed edges.
+D.5
+Training Reference Distributions
+Except in the shared/separate-collection control
+(Sec. F.4), each bank contains at most 2,000 rows
+sampled without replacement from its own endpoint’s
+edge using seed 0. Correlation and covariance scores
+use symmetric endpoint-dependent bank standardiza-
+tion. Means and sample standard deviations are com-
+puted against the opposite endpoint’s bank, with de-
+viations floored at 10−12. Pivot-association and class-
+semantic scores use one mean and sample standard
+deviation over the Cartesian bank product. Each of
+sT and sA has its own overall moments; the affine
+transformation preserves its ordering. All fitted pa-
+rameters and bank samples are fixed before test scor-
+ing.
+For s ∈{sC, sV }, the complete bank transformation
+is
+Zs(a, b) = 1
+2
+s(a, b) −µA
+s (a)
+ςA
+s (a)
++ s(a, b) −µB
+s (b)
+ςB
+s (b)
+
+,
+(D.10)
+where the first mean and sample deviation range over
+b′ ∈BB and the second over a′ ∈BA. Candidate-
+dependent moments can be cached without using
+test matches or labels. Changing the test-gallery size
+leaves each fixed query–candidate score unchanged
+because the reference banks remain fixed after sam-
+pling from training data.
+D.6
+Repeat Index, Coverage, and Task
+Scores
+The repeat index w describes distinct-state counts
+relative to sample counts. The shared-state coverage
+o is the equal-edge mean fraction of rows carrying a
+shared state. Let n = nA + nB and m count distinct
+rounded training pivot states. With K∩the states
+20
+
+
+Table S2 Fixed Estimator and Decision Conventions. Each statistic uses its declared fitting collection.
+Quantity
+Value
+Use
+Relative Ridge
+λ = 0.5
+All Covariance Routes
+Projection Directions
+At Most 256 per Component
+Single-Vector-Pivot Rank Cap Also Applies
+Reference Banks
+At Most 2,000 Rows per Endpoint
+Seed 0; without Replacement
+Labeled Gallery
+At Most 10,000 Training Rows
+Seed 0; Ten-Neighbor Vote
+Pivot-State Quantization
+Four Decimal Places
+Official Global Pivot Embeddings
+Posterior-Weight Fitting
+Two Folds; 200 L-BFGS Steps at Most
+Seed 0; Nonnegative Unit-Sum Weights
+Numerical Scale Floor
+10−12
+Before Square Roots or Divisions
+Correlation Cap
+1 −10−6
+Avoids Singular Gaussian Coordinates
+represented on both edges,
+w = max{0, 1 −log(m)/ log(n)},
+o = 1
+2
+X
+E∈{AP,P B}
+#{i ∈E : κ(pi) ∈K∩}
+nE
+.
+(D.11)
+Here κ(p) denotes pivot p’s state under the above
+rounding rule (four decimal places). Set w = 0 for
+n < 3. Define the overall standardization ZT = (sT −
+µsT )/ max(ςsT , 10−12), where µsT and ςsT are the
+mean and sample standard deviation over BA × BB.
+Define ZA analogously for sA. Then
+R = ZsC + wZsV ,
+S0 = (1 −o)R + oZT ,
+S = (1 −τA)S0 + τAZA.
+(D.12)
+The class-semantic standardization ZA uses the same
+bank convention as ZT . The intermediate classifica-
+tion score S0 uses R when o = 0 and ZT when o = 1.
+The class-semantic score affects class-prompt classifi-
+cation through τA; retrieval and label transfer retain
+R and S0, respectively. Zero-weight components are
+skipped.
+Table S2 summarizes the fixed numerical and decision
+conventions for fitting and test scoring.
+E
+Data and Evaluation Protocols
+This section specifies the frozen features, modality–
+pivot fitting data, and decision rules shared by all
+methods; complete comparisons follow in Secs. F–H.
+Retrieval is scored by Recall@K (R@K), the fraction
+of queries with a positive within rank cutoff K, with
+ties evaluated in expectation (Eqs. E.1 and E.2).
+E.1
+Datasets and Available Pairs
+Table S3 lists all 20 main retrieval configurations
+across ImageBind and LanguageBind. Counts refer
+to samples on the two fitting edges and in the held-
+out evaluation set. Where aligned training samples
+are divided between edges, the assignment splits a
+seed-0 permutation into two index-disjoint halves.
+Provided separate collections are retained directly.
+All encoders remain frozen for PRAM and the com-
+parison methods during fitting and scoring.
+The two category-retrieval configurations, text–audio
+on VGGSound and text–thermal on TartanRGBT,
+use class-consistent positives. The other main re-
+trieval configurations use paired instances. Classifi-
+cation evaluates 17 modality relations with category
+labels. The main cross-task means average the de-
+clared task metrics over all evaluated relations within
+each binding model.
+E.2
+Frozen Feature Construction
+ImageBind TartanRGBT depth–thermal uses depth
+block 6, image block 12, and thermal block 4 for the
+main random split. The unseen-trajectory configura-
+tion uses depth block 6, image block 12, and thermal
+block 6. The text–thermal category configuration
+uses image block 12 and thermal block 4, with text
+broadcast across spatial cells. These selections use
+validation within the respective modality–pivot edges,
+with encoders kept frozen.
+UTD-MHAD uses eight temporal segments: depth
+class-token descriptors, RGB block-24 spatial means,
+and the selected IMU temporal bins. Ego4D audio–
+IMU uses five segments: audio class-token descriptors,
+video block-24 class-token descriptors, and adjacent-
+pair averaging of the selected gyroscope slots. The
+text–IMU configuration broadcasts its text vector
+across five synchronized segments. These construc-
+tions supply the local vectors of PRAM and its ab-
+lations; the sample-level baselines use the official
+global vectors (Sec. E.7). ImageBind BatVision audio–
+depth, MAVD audio–thermal, and CART thermal–
+IMU use 7 × 7 grids for the RGB pivot and spa-
+tial endpoint. ImageBind MAVD depth–thermal (IB
+MAV D–Th) uses an RGB pivot and 6 × 7 grids
+with zero registration offsets.
+The vision, depth,
+21
+
+
+Table S3 Main Retrieval Configurations. Counts are samples on the two fitting edges and in the test set. IB:
+ImageBind; LB: LanguageBind; Im: RGB image; V: video; Au: audio; D: depth; Th: thermal; Tx: text; I: IMU.
+Dataset short names: BatVision (BV), Ego4D (E4D), MAVD (MAV), UTD-MHAD (UTD), TartanRGBT (TR),
+VGGSound (VGG), CART (CT), NYUv2 (NYU), UCF101 (UCF), and MSR-VTT (MSR), as in the main text.
+Model Dataset and Endpoints
+Pivot
+AP / PB
+Test Retained Parts
+IB
+BatVision [6] Au–D
+RGB Image
+1,268 / 1,268
+584 Audio Global × 7 × 7 Depth Cells
+IB
+Ego4D [21] Au–I
+Video
+569 / 569
+487 5 Time Segments
+IB
+MAVD [62] Au–Th
+RGB Image
+323 / 324
+432 Audio Global × 7 × 7 Thermal Cells
+IB
+UTD-MHAD [11] D–I
+RGB Video
+215 / 216
+430 8 Time Segments
+IB
+TartanRGBT [47] D–Th
+RGB Image
+4,301 / 4,301
+8,601 6 × 7 Cells
+IB
+VGGSound [12] Tx–Au
+Video Frames
+750 / 750
+1,000 Text × 5 Audio Segments
+IB
+Ego4D [21] Tx–I
+Video
+800 / 800
+686 Text × 5 Time Segments
+IB
+TartanRGBT [47] Tx–Th
+RGB Image
+1,663 / 1,663
+1,791 Text × 6 × 7 Thermal Cells
+IB
+CART [40] Th–I
+RGB Image
+122 / 123
+245 IMU Global × 7 × 7 Thermal Cells
+IB
+NYUv2 [60] Tx–D
+RGB Image
+795 / 47,584
+654 Text × 7 × 7 Depth Cells
+LB
+BatVision [6] D–Au
+Scene Prompt
+1,268 / 1,268
+584 Audio Global × 8 × 8 Depth Cells
+LB
+VGGSound [12] Im–Au
+Class Prompt
+750 / 750
+1,000 Audio Global × 8 × 8 Image Cells
+LB
+NYUv2 [60] Im–D
+Scene Prompt
+23,792 / 23,792
+654 8 × 8 Cells
+LB
+TartanRGBT [47] Im–Th
+Trajectory Prompt
+866 / 867
+436 8 × 8 Cells
+LB
+UCF101 [61] Im–V
+Action Prompt
+3,613 / 3,613
+2,874 8 × 8 Cells
+LB
+MAVD [62] Th–Au
+Drive Prompt
+323 / 324
+433 Audio Global × 8 × 8 Thermal Cells
+LB
+TartanRGBT [47] Th–D
+Trajectory Prompt
+866 / 867
+436 8 × 8 Cells
+LB
+MSR-VTT [76] V–Au
+Caption
+3,088 / 3,088
+884 4 Time Segments
+LB
+TartanRGBT [47] V–D
+Trajectory Prompt
+866 / 867
+436 8 × 8 Cells
+LB
+TartanRGBT [47] V–Th
+Trajectory Prompt
+866 / 867
+436 8 × 8 Cells
+and thermal features come from blocks 12, 6, and
+6, respectively. Its color-coded depth rendering is
+inverted to a disparity-like map and normalized per
+frame between the 1st and 99th percentiles. In the
+7 × 7 configurations, the single-vector audio or IMU
+endpoint is broadcast across the 49 cells.
+LanguageBind spatial configurations use cached
+block-12 descriptors on an 8 × 8 grid. The Tartan-
+RGBT video descriptors use the spatial orientation of
+the corresponding depth and thermal samples. MSR-
+VTT uses four temporal video and audio segments.
+A single-vector endpoint or text pivot is broadcast
+across the other modality’s parts. Local scores use
+the structural normalization in Sec. C. The official
+sample-level embeddings are retained separately as
+the global component with its own moments and
+score.
+E.3
+Spatial Registration
+Each spatial offset is estimated from its own observed
+edge’s fitting frames. The estimator searches integer
+shifts within three per axis to maximize normalized
+cross-covariance strength. It centers features over
+at most 2,000 frames sampled with seed 0 on that
+edge.
+TartanRGBT depth maps are the released
+FoundationStereo [70] estimates from the stereo RGB
+pair, aligned with the left RGB image. The MS2
+robot localization scenario uses projected LiDAR
+depth (Sec. J). For ImageBind TartanRGBT, image
+Table S4 Registration Offsets. Offsets (∆y, ∆x) are
+fitted independently on the two observed edges. All listed
+pivots are RGB. AT+D uses AnyThermal and DINOv2-
+B.
+Configuration
+A–P
+P–B
+IB TR [47], Random
+(−1, 0)
+(0, 0)
+IB TR [47], Trajectory
+(−1, 0)
+(0, 0)
+AT+D MS2 [59] Depth–Thermal
+(0, 0)
+(1, 0)
+AT+D Vehicle [38, 59] Depth–Thermal
+(0, 0)
+(2, −1)
+tokens are first resampled from 16 × 16 to 14 × 14.
+The registered overlap retains depth rows 1–13 and
+image/thermal rows 0–12. The first twelve overlap
+rows give a 6×7 grid after 2×2 averaging. For IB TR
+D–Th, 6 × 7 balances accuracy and cost: R@10 75.1,
+fit 9.4 s, peak memory 3.62 GB, versus 75.5, 31.0 s,
+7.04 GB at 12 × 12 (Sec. F.1).
+The two TartanRGBT random-split edges contain
+4,301 samples each; the trajectory-split edges contain
+6,872 each.
+Each offset uses 2,000 samples from
+its respective edge.
+MS2 has 489 and 490 fitting
+samples, all of which enter its offset estimate. In the
+vehicle setting, re-estimating the MS2 depth–RGB
+offset on each condition’s fitting edge gives (0, 0) in
+both conditions, while the shared daytime ViViD++
+RGB–thermal edge gives (2, −1). Table S4 records
+the resulting geometry.
+22
+
+
+Table S5
+Unseen Trajectories. Bidirectional R@1
+and R@10 (%) on IB TR D–Th for all 15 sample-level
+baselines, tested on trajectories excluded from fitting. The
+gray row marks Frozen Cosine as the default reference
+and is excluded from bold ranking; bold marks the best
+pivot-only result.
+Method
+R@1
+R@10
+Frozen Cosine [20]
+0.1
+0.8
+Mean Centering
+0.1
+1.0
+Projection Heads
+1.4
+8.6
+UCL [8]
+0.0
+0.3
+TextME [27]
+0.0
+0.7
+I0T [2]
+0.1
+0.9
+DBSN [53]
+0.1
+1.0
+C-MCR [67]
+0.1
+1.4
+Ex-MCR [82]
+0.3
+2.0
+ASIF [50]
+0.4
+3.5
+CMCL [45]
+0.4
+4.1
+Latent Translation [48]
+0.8
+5.5
+STRUCTURE [22]
+1.1
+8.2
+EmergentBridge [74]
+1.2
+8.9
+MMBind [52]
+1.6
+10.5
+PRAM (Ours)
+32.4
+62.7
+E.4
+Data Splits and NYUv2 Conventions
+The main ImageBind TartanRGBT comparison uses
+a random sample split. Its unseen-trajectory control
+tests on 3,459 samples from trajectories excluded
+from fitting. On this split, PRAM reaches 62.7 R@10,
+and MMBind, the strongest of the 15 comparators,
+reaches 10.5 (Table S5). LanguageBind TartanRGBT
+tests on unseen trajectories throughout. UCF101 uses
+the class-balanced release of CMCL [45], 100 clips
+per class, divided by official split 1: source groups
+8–25 supply the 7,226 training samples and groups
+1–7 the 2,874 test samples. These groups separate
+source videos between training and testing. MAVD
+fits on the first 60% of each drive in time order (647
+night frames for both backbones) and tests on the
+remaining frames; the ImageBind test set omits one
+frame whose depth image is empty, leaving fewer
+frames than LanguageBind.
+ImageBind NYUv2 has two distinct protocols, sum-
+marized in Table S6. Main retrieval uses 795 instance-
+caption–RGB fitting pairs and 47,584 RGB–depth
+pairs. Main classification instead uses scene prompts
+and 47,584 aligned training samples divided into two
+23,792-sample edges. Both use the same 654 held-out
+depth images. Scene-category retrieval in Figure 7
+of the main text and caption-based classification in
+Table S6 use their respective positives and decision
+rules.
+E.5
+Retrieval Metrics and Tied Scores
+For instance retrieval, each query has one paired pos-
+itive. Let n> count candidates with strictly greater
+scores than that positive and n= count candidates
+tied with it, including the positive. Under uniform
+ordering within the tied block, its expected R@K
+contribution is
+clip[0,1]
+K −n>
+n=
+
+.
+(E.1)
+We average this expected recall over queries and both
+directions, removing dependence on arbitrary tie or-
+dering. All means, differences, ratios, and percentage
+gains use unrounded values and are rounded only for
+display.
+Category retrieval uses any same-class candidate as a
+positive. Let the first tied block containing positives
+have n= candidates, n+
+= of them positive, and let n>
+candidates precede it. For K′ = clip[0,n=](K −n>),
+the hit probability from this block is
+1 −
+ n=−n+
+=
+K′
+
+ n=
+K′
+
+,
+(E.2)
+with probability zero for K′ = 0 and the usual zero
+numerator when K′ > n= −n+
+=. The implementation
+evaluates this tied-block expectation directly.
+E.6
+Classification and Model Selection
+Category-level text configurations compare one
+prompt per class using S. The remaining category-
+transfer tasks use ten-neighbor label transfer from a
+labeled training gallery in the opposite modality; the
+two directions are averaged. The gallery is sampled
+from both training halves, capped at 10,000 samples
+with seed 0. Neighbor ties are broken by a fixed ran-
+dom permutation; tied votes and tied prompt scores
+are scored by their expected accuracy under random
+tie-breaking. Top-1 accuracy reports the fraction
+of correct predictions; balanced accuracy averages
+class recall over the evaluated classes.
+The same
+prompt or labeled-gallery decision rule is applied to
+the corresponding comparator scores on the same
+test samples.
+PRAM fits shared-pivot state predictors and, for class
+prompts, propagates class-prompt states through the
+pivot. The wearable action recognition scenario uses
+its separate labeled-video and unlabeled video–IMU
+protocol.
+Representation selection for UTD-MHAD, Ego4D
+audio–IMU, and ImageBind TartanRGBT uses valida-
+tion within the corresponding modality–pivot edges.
+23
+
+
+Table S6 ImageBind NYUv2 Conventions. Both use the same 654 test depth images. Captions define instance
+positives; scene prompts define category positives. Training collections and classification decisions differ. Acc.: top-1
+accuracy; Bal.: balanced accuracy.
+Text and Task
+AP / PB
+R@1
+R@10
+Acc.
+Bal.
+Caption Instance
+795 / 47,584
+3.1
+18.7
+60.5
+42.0
+Scene Category
+23,792 / 23,792
+56.0
+64.2
+40.4
+31.4
+Table S7
+Hyperparameter Sensitivity.
+Mean retrieval R@10 over all 20 settings (Ret. Mean) and overall
+four-column average (Avg., averaging the four one-decimal backbone-task means as in Table 3 of the main text),
+varying one value at a time; 1k: 1,000 rows. Shaded and bold: default values used throughout.
+Relative Ridge λ
+Projection Directions
+Reference Bank
+Pivot-State Decimals
+Metric
+0.05
+0.1
+0.25
+0.5
+1
+2
+64
+128
+256
+512
+500
+1k
+2k
+4k
+2
+3
+4
+5
+6
+Ret. Mean 40.6
+41.7
+42.8
+43.1
+42.9
+42.1
+43.0
+43.1
+43.1
+43.1
+43.1
+43.1
+43.1
+43.1
+43.1
+43.1
+43.1
+43.1
+43.1
+Avg.
+53.1
+53.9
+54.3
+54.3
+53.8
+53.1
+54.1
+54.2
+54.3
+54.3
+54.3
+54.2
+54.3
+54.2
+54.3
+54.2
+54.3
+54.3
+54.2
+The relative ridge coefficient λ = 0.5 is selected from
+{0.05, 0.1, 0.25, 0.5, 1} by held-out retrieval on Tar-
+tanRGBT modality–pivot pairs, without A–B pairs
+or test data, and used for every relation. Table S7
+also reports λ = 2, outside this range, as a sensitiv-
+ity check. The projection-direction cap is 256, with
+the additional single-vector-pivot rank cap defined
+in Sec. C. Table S7 varies λ, the direction cap, the
+reference-bank size, and the pivot-state decimals one
+at a time; the other values stay at their defaults.
+Main-table runs use fixed settings and seed 0 (seed 7
+for χA outer split); pair budgets use seeds 0–1 (0–9
+for the ten-subset 2% check), five-seed runs use 0–4,
+collection splits use 42–51, and wearable runs average
+1–3.
+E.7
+Comparator Inputs and Adaptations
+Sample-Level Baselines. All 15 primary baselines use
+the official global vectors. Frozen Cosine uses their
+native coordinates. Mean centering subtracts training
+means, and I0T [2] standardizes coordinates before
+cosine comparison. DBSN [53] calibrates the frozen
+similarity using training banks. UCL [8] supplies a
+two-hop probabilistic comparison through training
+pivots. Latent Translation [48] fits Procrustes or ridge
+mappings into pivot coordinates, selecting the map-
+ping and regularization on held-out modality–pivot
+pairs. ASIF [50] is adapted to separate anchor collec-
+tions: each endpoint forms a weighted average of the
+pivot features paired with its own anchors. The two
+weighted averages are compared in pivot coordinates.
+Training-mean subtraction is applied before normal-
+ization. ASIF selects among six configurations by
+R@10 on held-out modality–pivot pairs. C-MCR [67]
+selects among four configurations in the same way.
+Ex-MCR [82] extends the overlapping representation
+through the pivot. The projection-head baseline fits
+endpoint heads from the two observed pair collections.
+EmergentBridge [74] is evaluated as a head-level adap-
+tation on frozen embeddings. TextME [27] follows
+the official recipe: for each backbone, a projection
+head maps text embeddings of 100K COCO [43], Au-
+dioCaps [36], and InternVid [66] captions into the
+Qwen3-Embedding-4B [81] text space; at test time,
+each modality is shifted by the difference between its
+training mean and the text mean before projection,
+so no pairs are used. STRUCTURE [22], CMCL [45],
+and MMBind [52] supply neighborhood-based align-
+ment, sequential contrastive alignment, and pseudo-
+pair construction, respectively. Ex-MCR and MM-
+Bind are reimplemented for the pivot setting with
+global vectors. Other hyperparameter choices use
+held-out modality–pivot pairs from the two fitting
+collections.
+F
+Supporting
+Mechanism
+Experi-
+ments
+This section provides the protocols and numerical
+results behind Table 4 and Figure 7 of the main text,
+together with additional analyses of part pairing,
+misregistered fitting data, and internal states.
+F.1
+Representation and Spatial Granular-
+ity
+The ImageBind TartanRGBT comparison uses 8,602
+training and 8,601 test samples. Pivot fitting assigns
+4,301 samples to each edge; direct fitting uses all
+8,602 target pairs with encoders frozen. The local
+features use depth block 6, image block 12, and ther-
+24
+
+
+Table S8 Representation and Supervision on Im-
+ageBind TartanRGBT. Mean bidirectional R@10 (%).
+With encoders frozen, “Direct target pairs” fits PRAM’s
+local and global relations directly on true depth–thermal
+pairs with the same scores and caps, bypassing RGB pivot
+composition. Shaded: PRAM.
+Fitting Data
+Global
+Global + Local
+Modality–Pivot Pairs
+11.0
+75.1
+Direct Target Pairs
+19.9
+79.8
+Table S9 Same-Layer Granularity with the Global
+Component Retained. Times come from this study’s
+chunked float16 pipeline on local NVMe storage, not the
+main pipeline of Sec. I. GB is the peak GPU memory
+from fitting to scoring all 8,601 test samples; shaded and
+bold: the main-table grid.
+Grid
+Parts
+R@1
+R@10
+Direct
+R@10
+Fit (s)
+GB
+1 × 1
+1
+3.9
+21.7
+30.4
+1.4
+3.57
+2 × 2
+4
+15.5
+49.6
+56.6
+2.0
+3.58
+3 × 3
+9
+27.0
+61.7
+67.3
+3.2
+3.58
+4 × 4
+16
+35.1
+68.3
+73.3
+4.6
+3.59
+5 × 5
+25
+37.0
+69.3
+74.0
+6.3
+3.60
+6 × 6
+36
+43.8
+73.7
+78.3
+8.7
+3.61
+6 × 7
+42
+46.8
+75.1
+79.8
+9.4
+3.62
+7 × 7
+49
+45.1
+74.2
+78.6
+11.0
+3.63
+8 × 8
+64
+45.8
+74.5
+79.2
+14.0
+3.64
+9 × 9
+81
+45.3
+74.3
+79.0
+17.5
+3.96
+10 × 10
+100
+46.2
+74.8
+79.0
+22.3
+4.89
+12 × 12
+144
+48.6
+75.5
+81.0
+31.0
+7.04
+12 × 14
+168
+48.4
+74.1
+80.6
+39.8
+8.21
+mal block 4, with the main configuration’s relative
+ridge and direction cap. Table S8 compares official
+global vectors with retained global and local vectors.
+The same-layer study in Table S9 controls feature con-
+struction by varying only the spatial grid, retaining
+the separate global component with its own score.
+Each resolution is obtained by adaptive average pool-
+ing of the registered 12 × 14 token grid. The 1 × 1
+setting averages all local tokens into one vector; 6× 7
+corresponds to 2 × 2 averaging. Pooling windows
+can overlap when the requested grid does not divide
+the token grid. The granularity study stores local
+features in float16.
+F.2
+Retained-Direction Budgets
+Table S10 gives the eight TartanRGBT settings under
+the direction-budget protocol; Table 4 of the main
+text displays five. All three modalities provide mul-
+tiple parts, and scoring uses only local correlations.
+The ImageBind configurations fix RGB, depth, and
+thermal blocks at 12, 6, and 4 and exchange their end-
+point and pivot roles. LanguageBind video–thermal
+and video–depth use RGB pivots.
+Coarser grids average adjacent native cells with iden-
+tical groups in both endpoints and the pivot. All
+settings use 6 × 7, 3 × 4, 2 × 2, and 1 × 1 grids; Lan-
+guageBind merges its native 8 × 8 cells into these
+grids. Ordered groups differ in size by at most one;
+seven columns split into four groups have sizes 2,
+2, 2, and 1. The total cap distributes at most 256
+directions across parts, while the per-part cap per-
+mits at most 256 directions in every part. The “No
+Quadratic” column of Table S10 reports R@10 under
+the total cap after removing the quadratic endpoint-
+magnitude terms from ℓg, as in Sec. G; the best of
+4, 12, and 42 parts still exceeds the 1-part grid in
+all eight settings by 9.3–45.2 points. At 42 parts,
+the per-part cap gains 14.9–18.1 points in the five
+main-paper Table 4(b) settings; the other three (LB
+Im–Th, Im–D, Th–D) already reach 92.9–97.4 under
+the total cap and 98.3–99.7 under the per-part cap.
+F.3
+Pivot Structure
+Table S11 fixes endpoint features and replaces the
+pivot with part means, independent within-sample
+part permutations, or state indicators. The mean
+condition replaces every pivot part with the sample’s
+mean vector, retaining its part count. State indicators
+provide one vector per sample. Permutations retain
+each sample’s set of vectors while changing their part
+indices. All thirteen settings have multi-part pivots;
+LanguageBind uses RGB here. State indicators en-
+code TartanRGBT trajectories, UTD-MHAD actions,
+BatVision recording locations, MAVD vehicle counts,
+Ego4D scenarios, and the 24 NYUv2 scene types. For
+Ego4D, single-tag scenarios with at least five training
+videos give 26 audio–IMU and 35 text–IMU states;
+other samples form an additional state. MAVD uses
+Grounding DINO [44] base pseudo-labels for 1, 2, 3,
+or at least 4 cars, with 29 unlabeled samples in an
+additional state. CT has no state-label condition.
+Category-level text endpoints are excluded because
+their class names reveal the retrieval target under
+the state-label condition.
+The five LB rows replace their main-table text
+prompts with RGB pivots, changing both pivot fea-
+tures and direction cap; a single-vector text pivot is
+capped by its number of states minus one (Sec. C),
+giving 36 directions for LB TR Th–D versus 256 with
+RGB. Table S12 lists the LB TR Th–D configurations
+in Tables 2 and 4(c) of the main text.
+25
+
+
+Table S10 Direction Budgets. Eight TartanRGBT settings; Table 4 of the main text shows five. The total cap
+retains at most 256 directions across parts; the per-part cap retains at most 256 per part. Both exclude the global
+component. “No Quadratic” gives R@10 under the total cap with the endpoint-magnitude terms removed from ℓg.
+Shaded: per-part cap.
+Relation
+Pivot Parts
+Total Cap
+Per-Part Cap Relation
+Pivot Parts
+Total Cap
+Per-Part Cap
+R@1 R@10
+No
+Quadratic R@1 R@10
+R@1 R@10
+No
+Quadratic R@1
+R@10
+IB D–Th
+RGB
+1
+4.4
+22.9
+14.0
+4.4
+22.9
+LB Im–Th
+D
+1
+44.0
+87.0
+79.0
+44.0
+87.0
+4
+16.1
+49.8
+36.3
+16.3
+50.4
+4
+76.7
+97.9
+94.7
+77.2
+98.2
+12
+29.5
+62.7
+48.6
+33.3
+67.1
+12
+81.7
+97.4
+94.8
+87.3
+98.6
+42
+29.2
+58.2
+37.8
+47.2
+75.3
+42
+74.7
+96.4
+84.3
+90.6
+99.1
+IB Im–Th
+D
+1
+6.6
+30.5
+18.4
+6.6
+30.5
+LB Im–D
+Th
+1
+48.0
+91.5
+87.2
+48.0
+91.5
+4
+22.8
+60.5
+45.3
+23.4
+61.2
+4
+78.0
+98.2
+98.2
+78.3
+98.3
+12
+38.8
+72.2
+56.3
+43.6
+77.0
+12
+85.8
+98.7
+97.8
+88.5
+99.5
+42
+37.2
+66.8
+41.5
+59.5
+83.9
+42
+77.0
+97.4
+90.6
+94.0
+99.7
+IB Im–D
+Th
+1
+8.2
+36.0
+21.8
+8.2
+36.0
+LB V–Th
+RGB
+1
+36.0
+75.2
+71.3
+36.0
+75.2
+4
+29.4
+71.0
+55.2
+30.1
+71.7
+4
+48.6
+84.6
+80.6
+51.5
+85.7
+12
+47.9
+81.6
+67.0
+55.5
+86.4
+12
+47.5
+81.4
+75.1
+58.8
+87.7
+42
+43.7
+74.2
+47.9
+71.3
+92.3
+42
+39.3
+72.0
+58.7
+63.6
+89.2
+LB Th–D
+RGB
+1
+35.9
+84.6
+77.5
+35.9
+84.6
+LB V–D
+RGB
+1
+27.6
+75.9
+69.4
+27.6
+75.9
+4
+66.5
+96.0
+93.9
+68.2
+96.2
+4
+45.1
+86.4
+81.1
+48.0
+88.5
+12
+71.7
+96.0
+93.6
+78.2
+97.8
+12
+41.9
+83.1
+75.6
+52.9
+88.9
+42
+63.1
+92.9
+83.7
+84.2
+98.3
+42
+30.9
+73.7
+59.3
+53.0
+88.6
+Table S11 Changing Pivot Structure at Fixed Endpoints across Thirteen Settings. LanguageBind uses
+RGB pivots. Each condition refits PRAM, including ω, retained rank, w, and o. CT has no state labels. All values are
+bidirectional recall (%); shaded: full pivots.
+Full Pivot
+Mean Parts
+Shuffled Parts
+State Label
+Relation
+R@1
+R@10
+R@1
+R@10
+R@1
+R@10
+R@1
+R@10
+IB TR [47] D–Th
+46.8
+75.1
+14.8
+43.7
+4.9
+23.5
+2.9
+12.9
+LB TR [47] Th–D
+85.6
+98.5
+51.5
+89.2
+22.8
+69.0
+16.1
+53.2
+LB TR [47] V–D
+55.2
+89.3
+34.5
+77.8
+18.2
+60.2
+14.2
+50.8
+LB TR [47] V–Th
+65.7
+89.9
+45.2
+79.2
+27.2
+64.4
+25.3
+59.4
+IB UTD [11] D–I
+2.6
+22.7
+2.1
+16.5
+1.6
+13.6
+4.0
+27.6
+IB CT [40] Th–I
+2.2
+19.8
+2.0
+16.9
+2.0
+14.5
+–
+–
+IB NYU [60] Tx–D
+3.1
+18.7
+2.5
+18.8
+2.5
+16.9
+1.0
+8.3
+IB E4D [21] Au–I
+1.6
+10.9
+1.9
+10.7
+2.0
+10.1
+0.8
+7.8
+IB E4D [21] Tx–I
+0.8
+6.9
+1.0
+6.7
+1.0
+6.6
+0.5
+6.0
+IB BV [6] Au–D
+1.4
+11.1
+1.2
+10.9
+0.8
+9.9
+0.8
+7.3
+LB BV [6] D–Au
+1.7
+12.2
+1.6
+12.4
+1.3
+11.6
+0.6
+6.8
+IB MAV [62] Au–Th
+0.6
+5.1
+0.8
+5.2
+0.9
+4.1
+0.0
+2.0
+LB MAV [62] Th–Au
+0.4
+4.5
+0.7
+5.0
+0.8
+4.6
+0.5
+3.0
+F.4
+Shared and Separate Fitting Collec-
+tions
+For each seed from 42 through 51, the fitting samples
+are randomly divided into equal halves I1, I2, drop-
+ping one sample if necessary. The shared collection
+condition fits both edges from I1 or both from I2 and
+averages the two results. The separate collections
+condition fits A–P from I1 and P–B from I2, then
+reverses the assignments and averages the results.
+Per-edge sample counts are identical across condi-
+tions. Reference banks always draw A samples from
+I1 and B samples from I2, using the same seed and
+cap. The repeat index w is computed on I1 ∪I2 and
+held fixed within each split. Every condition uses the
+retrieval score R on the same held-out samples.
+Table S13 specifies the datasets and pivots for all
+20 configurations in Figure 7 of the main text.
+ImageBind VGGSound text–audio, TartanRGBT
+text–thermal, and NYUv2 text–depth use category-
+consistent positives in this experiment. NYUv2 uses
+scene prompts here; caption-instance retrieval follows
+Sec. E. In Figure 7 of the main text, six Language-
+Bind settings with a frame-level image alongside the
+two endpoints use that image as the pivot: BatVi-
+26
+
+
+IB TR D–Th
+IB TR Im–Th
+IB TR Im–D
+LB TR V–D
+LB TR V–Th
+LB NYU Im–D
+LB TR Im–Th
+LB UCF Im–V
+LB TR Th–D
+LB TR V–D
+LB TR V–Th
+0
+1
+Pivot
+Parts
+Shuffled
+Pivot Parts
+Text
+Pivot
+IB UTD D–I
+Figure S1 Pairing of Corresponding Parts. Rows index parts of A and columns parts of B; darker cells pair more
+strongly, with negative values shown as 0 and each top or bottom panel scaled to its maximum. Top: multi-part
+pivots; middle: the same settings with pivot parts shuffled before fitting, on the same scale; bottom: LanguageBind
+main-table settings with text pivots.
+Table S12 LB TR Th–D in Tables 2 and 4(c) of
+the Main Text. Both use the same endpoints, split,
+and test set.
+Table 2
+Table 4(c)
+Pivot
+Trajectory Text
+RGB Image
+Pivot Parts
+1 (Broadcast)
+64
+Endpoint Parts
+64 / 64
+64 / 64
+Cross-Part Intensity α
+0.071
+0.079
+Direction Cap
+36
+256
+Repeat Index w
+0.52
+0
+State Coverage o
+0.995
+0
+Split
+Unseen
+Trajectories
+Unseen
+Trajectories
+R@10
+54.6
+98.5
+sion depth–audio, MAVD thermal–audio, and Tar-
+tanRGBT thermal–depth, video–depth, and video–
+thermal use RGB; TartanRGBT image–thermal uses
+depth. Their main-table pivot is a text prompt shared
+by all frames of a recording, so a shared collection
+would link A and B through the same frames; a
+frame-level image instead varies across individual
+frames of the recording. The random halves split the
+same recordings, so text prompts recur in both halves;
+frame-level images rarely repeat. All remaining piv-
+ots follow the main-table configurations. All main-
+table settings fit the two modality–pivot edges on
+index-disjoint samples (Sec. E), giving the separate-
+collection construction with the main-table pivots.
+F.5
+Pairing of Corresponding Parts
+This check examines whether the part relations fitted
+from modality–pivot pairs match each part of one
+endpoint with the corresponding part of the other.
+For the relation of part g, the pairing strength of A
+part g and B part g′ is
+Mgg′ = Ei ℓg(aig, big′) −Ei̸=j ℓg(aig, bjg′),
+(F.1)
+where B part g′ is projected by the part-g relation
+and the expectations run over held-out pairs. The
+second term uses other samples at the same position,
+so similarity explained by position alone cancels; the
+quadratic terms of ℓg cancel as well, and Mgg′ is in
+nats. Single-part retrieval ranks all held-out samples
+at one position by ℓg alone. We report the main-
+table configurations whose two endpoints are both
+divided into corresponding parts and whose cross-
+part intensity α is below one, together with four
+TartanRGBT settings with multi-part pivots. For
+multi-part pivots, a control shuffles pivot parts within
+each sample before fitting, keeping features, partition,
+and estimator fixed.
+Figure S1 and Table S14 show the corresponding
+part as the strongest partner for 59–100% of parts
+in every setting. Shuffling pivot parts reduces the
+corresponding-part strength to 35–53% and the single-
+part R@10 to 40–61% of their values. A single Image-
+Bind TartanRGBT cell retrieves its depth–thermal
+27
+
+
+Table S13 Shared and Separate Fitting Collections. R@10 averages ten splits and both half assignments. Cos.:
+Frozen Cosine R@10; ∗: category retrieval. Brackets give the minimum and maximum drop across splits. Kept is the
+fraction of the gain over Frozen Cosine; in the mean row, the fraction of the mean gain.
+Dataset
+Pair
+Pivot
+Cos.
+Shared
+Collection
+Separate
+Collections
+Drop [Range]
+Kept (%)
+ImageBind [20]
+BatVision [6]
+Au–D
+RGB
+1.97
+11.10
+11.03
+0.07 [−0.43, 0.55]
+99.2
+Ego4D [21]
+Au–I
+Video
+1.75
+11.54
+9.56
+1.99 [0.47, 3.03]
+79.7
+MAVD [62]
+Au–Th
+RGB
+1.56
+4.76
+4.59
+0.17 [−0.35, 0.54]
+94.7
+UTD-MHAD [11]
+D–I
+Video
+3.14
+26.39
+22.95
+3.44 [2.15, 4.31]
+85.2
+TartanRGBT [47]
+D–Th
+RGB
+0.34
+74.85
+75.28
+−0.43 [−0.58, −0.28]
+100.6
+VGGSound [12]
+Tx–Au∗
+Video
+75.95
+84.70
+81.97
+2.73 [2.35, 3.23]
+68.7
+Ego4D [21]
+Tx–I
+Video
+1.53
+7.56
+6.62
+0.94 [−0.03, 1.54]
+84.4
+TartanRGBT [47]
+Tx–Th∗
+RGB
+7.68
+77.36
+76.03
+1.33 [0.61, 2.68]
+98.1
+CART [40]
+Th–I
+RGB
+4.08
+21.99
+16.84
+5.15 [1.94, 6.94]
+71.2
+NYUv2 [60]
+Tx–D∗
+RGB
+57.87
+64.57
+64.49
+0.08 [−0.15, 0.45]
+98.8
+LanguageBind [85]
+BatVision [6]
+D–Au
+RGB
+2.65
+13.35
+13.12
+0.23 [−0.30, 1.24]
+97.8
+VGGSound [12]
+Im–Au
+Text
+43.60
+56.91
+55.19
+1.72 [0.82, 2.85]
+87.0
+NYUv2 [60]
+Im–D
+Text
+50.69
+98.71
+98.59
+0.12 [0.00, 0.19]
+99.7
+TartanRGBT [47]
+Im–Th
+Depth
+36.93
+99.35
+99.11
+0.24 [0.00, 0.52]
+99.6
+UCF101 [61]
+Im–V
+Text
+96.56
+99.76
+99.65
+0.11 [0.07, 0.14]
+96.7
+MAVD [62]
+Th–Au
+RGB
+2.02
+5.00
+4.83
+0.17 [−0.31, 1.27]
+94.3
+TartanRGBT [47]
+Th–D
+RGB
+25.23
+98.50
+98.41
+0.08 [−0.17, 0.23]
+99.9
+MSR-VTT [76]
+V–Au
+Text
+6.96
+30.39
+26.76
+3.63 [3.11, 4.61]
+84.5
+TartanRGBT [47]
+V–D
+RGB
+25.00
+88.02
+89.30
+−1.28 [−1.78, −0.69]
+102.0
+TartanRGBT [47]
+V–Th
+RGB
+37.16
+89.35
+89.81
+−0.46 [−0.91, 0.34]
+100.9
+Mean of the 20 Figure Configurations
+24.13
+53.21
+52.21
+1.00
+96.6
+Table S14 Pairing Statistics. Top: share of A parts whose strongest partner is the corresponding B part. Strength:
+mean corresponding and non-corresponding pairing (nats). R@10: mean single-part bidirectional R@10 (%). Shaded:
+Top. –: single-vector pivot.
+Pivot as Given
+Pivot Parts Shuffled
+Dataset
+Pair
+Pivot
+Parts
+Top (%)
+Strength
+R@10
+Chance
+Strength
+R@10
+ImageBind [20]
+TartanRGBT [47]
+D–Th
+RGB
+42
+100
+9.28 / 4.57
+15.6
+0.12
+4.84 / 3.68
+8.1
+UTD-MHAD [11]
+D–I
+Video
+8
+100
+1.04 / 0.33
+11.8
+2.33
+0.49 / 0.40
+7.2
+TartanRGBT [47]
+Im–Th
+Depth
+42
+100
+9.63 / 4.76
+24.1
+0.12
+4.32 / 3.16
+9.7
+TartanRGBT [47]
+Im–D
+Thermal
+42
+100
+9.02 / 4.19
+28.1
+0.12
+4.80 / 3.27
+11.8
+LanguageBind [85]
+TartanRGBT [47]
+V–D
+RGB
+64
+98
+11.03 / 3.87
+48.1
+2.29
+4.16 / 3.12
+22.4
+TartanRGBT [47]
+V–Th
+RGB
+64
+100
+12.39 / 3.83
+53.7
+2.29
+4.29 / 3.23
+25.1
+NYUv2 [60]
+Im–D
+Text
+64
+92
+1.08 / 0.45
+21.7
+1.53
+–
+–
+TartanRGBT [47]
+Im–Th
+Text
+64
+80
+8.52 / 5.83
+25.5
+2.29
+–
+–
+UCF101 [61]
+Im–V
+Text
+64
+100
+10.06 / 5.01
+87.3
+0.35
+–
+–
+TartanRGBT [47]
+Th–D
+Text
+64
+59
+7.70 / 5.43
+16.9
+2.29
+–
+–
+TartanRGBT [47]
+V–D
+Text
+64
+61
+11.09 / 7.38
+21.3
+2.29
+–
+–
+TartanRGBT [47]
+V–Th
+Text
+64
+77
+11.45 / 7.49
+26.1
+2.29
+–
+–
+counterpart among 8,601 samples with 15.6% R@10,
+against 0.12% by chance; a single LanguageBind
+UCF101 cell reaches 87.3% among 2,874 samples.
+The fitted part relations therefore pair corresponding
+parts, and with multi-part pivots this pairing depends
+on part correspondence in the pivot.
+F.6
+Misregistered Fitting Data
+We shift only the depth tokens of the depth–RGB
+modality–pivot fitting edge of IB TR D–Th by
+(∆y, ∆x) tokens on the registered 12 × 14 grid with
+replicated boundary padding, then apply the main-
+table 2×2 averaging to obtain 6×7 parts. One token
+28
+
+
+Table S15 Existing Methods on PRAM’s Local Vectors. R@10 (%) for retrieval; top-1 accuracy (%) for
+classification; all columns read PRAM’s local vectors. LT: Latent Translation; LI: late interaction; Heads: projection
+heads. Bold: best in each row; ∗: class names on the text side, as in Tables 1 and 2 of the main text.
+Relation
+PRAM
+Heads
+Partwise
+ASIF [50]
+LT [48]
+LT+LI [35, 48]
+STRUCTURE [22]
+Partwise
+MMBind [52]
+Retrieval R@10
+IB BV [6] Au–D
+11.1
+9.0
+8.3
+7.3
+7.1
+6.0
+9.5
+IB E4D [21] Au–I
+10.9
+8.3
+5.5
+3.9
+4.2
+7.3
+8.7
+IB MAV [62] Au–Th
+5.1
+5.9
+3.9
+4.6
+4.5
+4.2
+4.2
+IB UTD [11] D–I
+22.7
+16.4
+7.2
+6.3
+4.8
+17.9
+16.6
+IB TR [47] D–Th
+75.1
+66.4
+67.5
+73.2
+69.3
+69.0
+68.5
+IB VGG∗[12] Tx–Au
+82.1
+77.8
+71.1
+76.1
+77.5
+78.4
+76.0
+IB E4D [21] Tx–I
+6.9
+4.3
+4.1
+3.8
+4.0
+5.4
+5.9
+IB TR∗[47] Tx–Th
+76.3
+71.6
+67.1
+73.3
+73.5
+64.3
+73.8
+IB CT [40] Th–I
+19.8
+5.9
+21.4
+11.0
+11.0
+4.1
+4.2
+IB NYU [60] Tx–D
+18.7
+8.4
+9.3
+8.7
+8.8
+10.1
+12.9
+IB Mean
+32.9
+27.4
+26.5
+26.8
+26.5
+26.7
+28.0
+LB BV [6] D–Au
+6.3
+4.7
+6.9
+6.6
+7.5
+4.5
+7.5
+LB VGG [12] Im–Au
+53.9
+26.3
+22.8
+17.6
+18.5
+25.7
+28.5
+LB NYU [60] Im–D
+98.5
+35.6
+48.1
+37.3
+25.7
+40.1
+22.9
+LB TR [47] Im–Th
+76.1
+39.3
+43.0
+41.6
+34.6
+46.9
+32.8
+LB UCF [61] Im–V
+99.6
+99.5
+91.8
+88.3
+59.3
+99.5
+95.7
+LB MAV [62] Th–Au
+5.3
+4.0
+4.0
+4.2
+4.4
+4.2
+4.6
+LB TR [47] Th–D
+54.6
+20.8
+22.0
+21.0
+20.1
+26.7
+20.1
+LB MSR [76] V–Au
+26.4
+17.0
+14.3
+14.3
+13.7
+18.9
+14.0
+LB TR [47] V–D
+51.8
+26.0
+25.1
+18.2
+19.3
+34.1
+26.3
+LB TR [47] V–Th
+61.5
+33.0
+35.3
+27.6
+27.0
+40.7
+22.6
+LB Mean
+53.4
+30.6
+31.3
+27.7
+23.0
+34.1
+27.5
+Classification Top-1
+IB BV [6] Au–D
+74.4
+73.2
+68.9
+73.8
+73.7
+65.7
+77.1
+IB E4D [21] Au–I
+30.6
+29.6
+23.3
+15.3
+16.7
+29.9
+27.5
+IB UTD [11] D–I
+50.7
+27.3
+28.1
+18.4
+13.4
+31.1
+35.6
+IB TR [47] D–Th
+51.9
+46.0
+51.1
+50.7
+51.0
+47.2
+45.9
+IB VGG∗[12] Tx–Au
+64.7
+55.6
+47.2
+55.2
+58.0
+57.8
+53.0
+IB E4D [21] Tx–I
+26.4
+23.1
+18.5
+21.2
+21.1
+22.9
+29.1
+IB TR∗[47] Tx–Th
+65.7
+45.5
+37.2
+47.5
+47.9
+37.5
+49.8
+IB NYU∗[60] Tx–D
+40.4
+30.7
+10.6
+30.3
+32.0
+14.1
+40.4
+IB Mean
+50.6
+41.4
+35.6
+39.0
+39.2
+38.3
+44.8
+LB BV [6] D–Au
+75.8
+66.4
+68.0
+71.6
+70.9
+60.4
+73.9
+LB VGG [12] Im–Au
+68.8
+51.6
+46.6
+46.3
+46.2
+48.9
+49.9
+LB NYU [60] Im–D
+72.2
+49.0
+59.6
+60.7
+60.0
+50.8
+59.3
+LB TR [47] Im–Th
+93.4
+91.6
+92.5
+92.0
+92.1
+92.4
+91.2
+LB UCF [61] Im–V
+91.6
+67.6
+65.0
+67.4
+67.8
+66.5
+65.8
+LB TR [47] Th–D
+91.7
+92.1
+91.7
+92.0
+92.4
+91.9
+91.7
+LB MSR [76] V–Au
+42.6
+40.0
+40.4
+32.9
+34.5
+40.7
+38.0
+LB TR [47] V–D
+92.4
+92.2
+91.9
+92.2
+92.2
+93.5
+93.0
+LB TR [47] V–Th
+92.9
+91.5
+92.7
+91.7
+91.7
+92.4
+91.4
+LB Mean
+80.2
+71.3
+72.1
+71.9
+72.0
+70.8
+72.7
+is half a part cell; test samples stay registered. Latent
+Translation (LT), LT with late interaction (LT+LI),
+and Partwise MMBind use PRAM’s local vectors
+(Table S15); all four are refitted per shift. Table S16
+shows that R@10 decreases for all four methods as
+shift magnitude increases along each tested direction,
+with larger declines under vertical shifts than horizon-
+tal shifts of the same size. PRAM achieves the highest
+R@10 at all ten offsets and retains 92.1%, 74.2%, and
+62.4% of its unshifted R@10 at (0, 1), (1, 0), and
+(0, 3), compared with maxima of 86.6% and 62.8%
+at (0, 1) and (1, 0) and 43.8% at (0, 3) among LT,
+LT+LI, and Partwise MMBind. All four methods
+show lower R@10 under diagonal shifts than under
+either corresponding single-axis shift, with PRAM
+remaining highest at every diagonal offset. At (1, 1),
+PRAM retains 63.8% of its unshifted R@10 versus
+LT’s 53.8%, the highest among the other methods.
+PRAM’s R@10 lead grows from 1.9 points at (0, 0) to
+16.9 at (0, 3). The registration estimator (Sec. E.3)
+is not re-run; all nine nonzero shifts lie within its
+three-token per-axis radius.
+F.7
+Internal States
+For Figure 4 of the main text, we use IB TR depth–
+thermal with the seed-0 main-table split and fitted
+models, taking the recording with the most test sam-
+ples (851 test frames in time order). Panel (a) jointly
+embeds the depth and thermal states of the mid-
+dle 120 consecutive test frames (240 points) with
+t-SNE [63] (perplexity 10, PCA initialization, seed
+0) and highlights frames 7, 52, and 97 of the 120 as
+D1–D3 and T1–T3. Frozen Cosine uses the official
+29
+
+
+Table S16 Misregistered Fitting Data. Bidirectional R@10 (%) on IB TR D–Th after shifting the depth tokens of
+the fitting depth–RGB pairs by (∆y, ∆x) tokens before pooling; one token is half a part cell, and test samples stay
+registered. All methods read PRAM’s local vectors, as in Table S15; bold marks the best result in each column.
+Shift (∆y, ∆x) in Tokens
+Method
+(0, 0)
+(0, 1)
+(1, 0)
+(1, 1)
+(0, 2)
+(2, 0)
+(2, 2)
+(0, 3)
+(3, 0)
+(3, 3)
+PRAM (Ours)
+75.1
+69.2
+55.7
+47.9
+57.8
+24.1
+14.7
+46.9
+11.7
+5.4
+LT [48]
+73.2
+63.4
+46.0
+39.4
+45.3
+15.4
+9.1
+29.1
+6.9
+3.0
+LT+LI [35, 48]
+69.3
+57.7
+39.3
+33.7
+41.9
+15.5
+9.7
+27.9
+9.4
+3.6
+Partwise MMBind [52]
+68.5
+57.1
+39.2
+31.0
+38.2
+11.4
+7.2
+30.0
+7.2
+3.8
+Table S17 Modality–Pivot Pair Budgets. Bidirectional R@10 (%). Each row lists the available pair count n;
+budget q uses max{50, round(qn)} training samples. Reduced budgets give the mean and [minimum, maximum] over
+seeds 0 and 1; 100% uses one fit. Test samples are fixed. Shaded: the 2% budget.
+Configuration
+n
+2%
+5%
+10%
+20%
+35%
+50%
+70%
+100%
+IB TR [47] D–Th
+8,602 59.0 [58.8, 59.3] 63.7 [63.6, 63.9] 69.2 [68.3, 70.0] 72.8 [72.3, 73.3] 74.8 [74.7, 75.0] 75.1 [75.1, 75.2] 75.0 [75.0, 75.1]
+75.1
+IB TR [47] D–Th (Unseen) 13,744 46.4 [45.7, 47.0] 51.7 [51.5, 52.0] 57.7 [57.1, 58.2] 60.4 [60.2, 60.5] 61.9 [61.8, 62.1] 62.5 [62.2, 62.8] 62.4 [62.1, 62.6]
+62.7
+LB TR [47] Th–D (RGB)
+1,733 94.0 [93.9, 94.2] 95.6 [95.5, 95.6] 96.6 [96.1, 97.1] 98.5 [97.9, 99.0] 98.3 [98.2, 98.5] 98.2 [98.0, 98.3] 98.5 [98.4, 98.5]
+98.5
+IB MAV [62] D–Th
+647 11.7 [10.5, 12.8] 11.7 [10.5, 12.8] 13.6 [11.5, 15.7] 16.1 [15.3, 17.0] 22.3 [21.9, 22.8] 21.5 [21.2, 21.9] 24.2 [24.1, 24.3]
+24.7
+IB UTD [11] D–I
+431
+4.0 [3.5, 4.5]
+4.0 [3.5, 4.5]
+4.0 [3.5, 4.5]
+5.6 [5.3, 5.9]
+15.2 [14.3, 16.2] 16.0 [13.4, 18.6] 20.6 [19.4, 21.9]
+22.7
+LB VGG [12] Im–Au
+1,500
+3.0 [2.3, 3.8]
+6.0 [4.5, 7.5]
+11.9 [10.5, 13.2] 25.8 [25.5, 26.1] 39.8 [38.1, 41.5] 45.9 [44.5, 47.2] 51.1 [48.9, 53.4]
+53.9
+LB UCF [61] Im–V
+7,226 67.3 [59.4, 75.2] 97.9 [97.6, 98.2] 99.2 [99.2, 99.2] 99.5 [99.5, 99.5] 99.6 [99.6, 99.6] 99.6 [99.6, 99.6] 99.6 [99.6, 99.6]
+99.6
+IB BV [6] Au–D
+2,536
+2.0 [1.8, 2.1]
+5.0 [4.6, 5.4]
+6.5 [5.3, 7.7]
+8.6 [6.8, 10.3]
+9.0 [8.3, 9.8]
+9.1 [7.7, 10.4]
+10.9 [10.6, 11.2]
+11.1
+IB E4D [21] Au–I
+1,138
+2.5 [1.9, 3.1]
+2.8 [2.4, 3.2]
+1.9 [1.9, 1.9]
+4.6 [4.1, 5.0]
+6.7 [6.5, 6.9]
+7.3 [6.9, 7.7]
+8.5 [6.9, 10.1]
+10.9
+LB MSR [76] V–Au
+6,176
+2.5 [2.5, 2.5]
+4.6 [4.0, 5.3]
+8.0 [7.5, 8.6]
+13.6 [13.3, 13.9] 17.0 [16.5, 17.5] 21.2 [21.1, 21.2] 22.8 [21.6, 24.1]
+26.4
+Table S18 Cross-Part Shrinkage under Pair Bud-
+gets. Bidirectional R@10 (%) of PRAM with and without
+cross-part shrinkage (α = 0); 2% gives the mean of the
+two subsets; shaded: PRAM.
+2%
+100%
+Configuration
+Full
+α = 0
+Full
+α = 0
+IB TR [47] D–Th
+59.0
+21.7
+75.1
+75.2
+IB TR [47] D–Th (Unseen)
+46.4
+25.0
+62.7
+62.8
+LB TR [47] Th–D (RGB)
+94.0
+41.6
+98.5
+98.2
+IB MAV [62] D–Th
+11.7
+7.6
+24.7
+20.6
+IB UTD [11] D–I
+4.0
+2.8
+22.7
+19.7
+LB VGG [12] Im–Au
+3.0
+2.8
+53.9
+53.1
+LB UCF [61] Im–V
+67.3
+75.2
+99.6
+99.6
+IB BV [6] Au–D
+2.0
+2.8
+11.1
+10.4
+IB E4D [21] Au–I
+2.5
+1.9
+10.9
+9.9
+LB MSR [76] V–Au
+2.5
+2.4
+26.4
+26.0
+ImageBind embeddings and MMBind its head out-
+puts in the shared space; both are normalized and
+compared by cosine distance. PRAM concatenates
+the singular coordinates of its 42 parts and the global
+component, each scaled by
+p
+σ/(1 −σ2) with its sin-
+gular value σ, and uses Euclidean distance. Panel (b)
+shows heat maps for the middle 40 consecutive frames
+of the same trajectory, within the 120, with depth
+queries as rows and thermal candidates as columns;
+PRAM uses its retrieval score R with reference-bank
+standardization, Frozen Cosine and MMBind use co-
+sine similarities, and each row is standardized to zero
+Table S19 Ten Subsets at the 2% Budget. Mean
+drop in PRAM’s bidirectional R@10 (percentage points)
+without cross-part shrinkage (α = 0), with a 95% t-
+interval over ten shared subsets and the number of subsets
+showing a drop.
+Configuration
+Drop [95%
+Interval]
+Subsets with a
+Drop
+IB TR [47] D–Th
+39.5 [37.8, 41.2]
+10
+IB TR [47] D–Th
+(Unseen)
+22.9 [21.9, 23.8]
+10
+LB TR [47] Th–D (RGB)
+49.8 [47.1, 52.5]
+10
+IB MAV [62] D–Th
+5.0 [3.6, 6.4]
+10
+IB UTD [11] D–I
+1.7 [0.5, 2.8]
+8
+LB VGG [12] Im–Au
+0.2 [0.0, 0.4]
+7
+LB UCF [61] Im–V
+−4.3 [−7.4, −1.3]
+2
+IB BV [6] Au–D
+0.5 [−0.4, 1.3]
+6
+IB E4D [21] Au–I
+−0.1 [−1.0, 0.8]
+6
+LB MSR [76] V–Au
+−0.1 [−0.5, 0.4]
+5
+mean and unit standard deviation. The same-frame
+thermal sample scores highest in 35 of 40 rows for
+PRAM, 6 for MMBind, and 2 for Frozen Cosine with
+depth as the query.
+G
+Ablations and Paired-Data Re-
+quirements
+30
+
+
+Table S20 Full ImageBind Retrieval. Bidirectional R@1 and R@10 (%) for all 15 sample-level baselines. The gray
+row marks Frozen Cosine as the default reference and is excluded from bold ranking; bold marks the best pivot-only
+result. ∗: class names on the text side.
+Method
+BV [6]
+Au–D
+E4D [21]
+Au–I
+MAV [62]
+Au–Th
+UTD [11]
+D–I
+TR [47]
+D–Th
+VGG∗[12]
+Tx–Au
+E4D [21]
+Tx–I
+TR∗[47]
+Tx–Th
+CT [40]
+Th–I
+NYU [60]
+Tx–D
+R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10
+Frozen Cosine [20]
+0.2
+2.0
+0.1
+1.7
+0.1
+1.6
+0.3
+3.1
+0.0
+0.3
+65.0
+76.0
+0.3
+1.5
+2.1
+7.7
+0.4
+4.1
+1.7
+14.4
+Mean Centering
+0.3
+2.7
+0.2
+2.3
+0.0
+1.8
+0.0
+2.4
+0.1
+0.4
+67.8
+76.8
+0.1
+2.0
+3.4
+12.8
+0.0
+2.7
+2.3
+14.8
+Projection Heads
+0.9
+8.3
+0.5
+6.9
+0.1
+1.8
+0.5
+4.8
+2.0
+12.9
+63.4
+76.4
+0.5
+4.7
+54.7
+72.4
+0.6
+6.1
+2.8
+17.1
+I0T [2]
+0.1
+2.4
+0.1
+2.3
+0.1
+1.7
+0.6
+2.8
+0.0
+0.4
+66.0
+76.5
+0.1
+1.7
+3.2
+9.9
+0.2
+2.2
+2.1
+14.8
+DBSN [53]
+0.2
+2.3
+0.5
+3.1
+0.1
+2.1
+0.1
+2.4
+0.0
+0.4
+73.5
+78.5
+0.1
+1.5
+3.1
+8.7
+0.4
+2.0
+2.8
+14.8
+UCL [8]
+0.3
+2.0
+0.3
+2.5
+0.1
+1.8
+0.2
+2.2
+0.0
+0.1
+50.5
+66.5
+0.1
+1.7
+4.8
+15.7
+0.4
+4.2
+0.6
+5.8
+TextME [27]
+0.3
+2.5
+0.2
+2.0
+0.3
+1.2
+0.2
+2.3
+0.0
+0.3
+56.7
+73.2
+0.1
+2.0
+2.6
+10.4
+0.3
+2.4
+1.5
+9.9
+C-MCR [67]
+0.3
+3.7
+0.7
+2.9
+0.2
+2.3
+0.5
+2.8
+0.1
+0.5
+73.5
+82.0
+0.1
+1.9
+7.7
+22.2
+0.4
+3.9
+2.2
+12.9
+CMCL [45]
+0.3
+3.9
+0.3
+4.5
+0.1
+3.0
+0.1
+3.7
+0.4
+3.3
+68.3
+77.8
+0.4
+2.9
+25.8
+52.6
+0.8
+4.6
+2.3
+14.1
+Ex-MCR [82]
+0.3
+4.5
+0.2
+2.8
+0.4
+3.9
+0.2
+2.7
+0.3
+2.4
+63.6
+75.6
+0.4
+2.8
+10.8
+40.5
+0.4
+4.5
+2.2
+12.4
+EmergentBridge [74]
+0.4
+8.3
+1.0
+5.7
+0.2
+2.8
+0.5
+4.7
+1.7
+11.4
+67.3
+78.8
+0.1
+4.1
+54.2
+72.1
+0.6
+6.5
+2.5
+14.4
+Latent Translation [48]
+0.5
+7.3
+0.6
+5.0
+0.2
+4.5
+0.5
+3.7
+1.2
+8.0
+63.7
+78.7
+0.3
+3.5
+46.7
+70.4
+0.6
+5.9
+1.6
+13.5
+MMBind [52]
+0.7
+8.0
+0.4
+5.4
+0.3
+4.1
+0.6
+5.9
+2.9
+17.5
+64.5
+77.5
+0.4
+4.5
+65.3
+74.2
+0.4
+4.1
+3.1
+14.4
+STRUCTURE [22]
+1.2
+8.3
+0.7
+5.6
+0.2
+4.0
+0.9
+4.2
+1.3
+9.3
+63.3
+77.8
+0.3
+4.5
+46.0
+68.5
+1.0
+8.8
+2.7
+16.7
+ASIF [50]
+1.3
+8.2
+0.7
+5.7
+0.4
+4.0
+0.5
+3.8
+1.6
+9.6
+52.6
+71.1
+0.7
+4.7
+40.8
+64.9
+1.0
+6.5
+1.1
+10.7
+PRAM (Ours)
+1.4
+11.1
+1.6
+10.9
+0.6
+5.1
+2.6
+22.7 46.8 75.1 75.1 82.1
+0.8
+6.9
+64.0
+76.3
+2.2
+19.8
+3.1
+18.7
+Table S21 Full LanguageBind Retrieval. Bidirectional R@1 and R@10 (%) for all 15 sample-level baselines.
+The gray row marks Frozen Cosine as the default reference and is excluded from bold ranking; bold marks the best
+pivot-only result.
+Method
+BV [6]
+D–Au
+VGG [12]
+Im–Au
+NYU [60]
+Im–D
+TR [47]
+Im–Th
+UCF [61]
+Im–V
+MAV [62]
+Th–Au
+TR [47]
+Th–D
+MSR [76]
+V–Au
+TR [47]
+V–D
+TR [47]
+V–Th
+R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10 R@1 R@10
+Frozen Cosine [85]
+0.0
+2.7
+8.9
+43.6
+18.7
+50.7
+11.2
+36.9
+46.8
+96.6
+0.2
+2.0
+7.5
+25.2
+1.2
+7.0
+5.6
+25.0
+10.8
+37.2
+Mean Centering
+0.2
+1.6
+11.7
+51.5
+36.5
+71.2
+17.9
+46.4
+53.7
+98.1
+0.1
+1.6
+10.8
+32.3
+2.3
+11.3
+8.8
+30.5
+12.8
+42.3
+Projection Heads
+0.3
+4.2
+7.7
+47.7
+1.7
+13.8
+4.0
+22.1
+26.1
+83.5
+0.3
+3.9
+1.4
+16.9
+2.3
+16.8
+2.8
+18.5
+2.9
+19.0
+TextME [27]
+0.0
+2.0
+8.2
+41.3
+20.3
+54.7
+10.2
+36.1
+42.7
+94.5
+0.1
+1.7
+7.7
+24.9
+1.2
+8.4
+6.2
+23.7
+9.5
+33.4
+DBSN [53]
+0.0
+2.5
+13.2 56.0
+45.9
+81.9
+21.0
+56.3
+57.0
+99.2
+0.1
+1.3
+12.7
+35.7
+2.1
+10.4
+11.1
+38.3
+15.0
+48.7
+Latent Translation [48]
+0.1
+4.0
+7.7
+49.5
+2.1
+14.1
+4.7
+22.0
+20.8
+74.3
+0.5
+3.6
+2.4
+16.7
+2.8
+15.0
+2.1
+14.8
+3.3
+20.1
+I0T [2]
+0.2
+1.8
+10.4
+51.2
+37.5
+73.0
+18.5
+49.9
+53.5
+98.1
+0.2
+1.8
+12.0
+33.4
+2.3
+10.2
+10.0
+34.2
+13.0
+44.3
+CMCL [45]
+0.2
+3.8
+9.8
+46.3
+16.6
+50.8
+11.2
+42.3
+31.0
+88.0
+0.5
+3.7
+3.2
+17.3
+1.3
+8.5
+6.1
+31.1
+5.7
+29.5
+UCL [8]
+0.3
+2.5
+4.0
+27.4
+0.8
+9.1
+0.7
+5.6
+2.1
+22.6
+0.3
+2.3
+0.6
+5.2
+1.1
+6.2
+0.5
+5.6
+0.7
+7.3
+Ex-MCR [82]
+0.3
+3.2
+8.6
+53.8
+1.7
+14.4
+2.3
+15.1
+11.8
+57.4
+0.3
+3.1
+0.8
+10.0
+2.7
+15.3
+1.9
+13.5
+1.4
+13.5
+STRUCTURE [22]
+0.3
+4.0
+7.8
+49.1
+3.7
+19.9
+3.8
+21.1
+22.5
+80.2
+0.3
+4.1
+2.4
+15.4
+3.3
+18.4
+2.4
+17.4
+1.5
+20.0
+ASIF [50]
+0.3
+4.7
+6.0
+48.1
+1.9
+12.1
+2.8
+20.9
+4.5
+38.3
+0.4
+3.9
+2.2
+13.8
+2.3
+13.4
+2.8
+18.0
+2.3
+19.2
+MMBind [52]
+0.3
+5.4
+7.3
+47.7
+2.0
+12.9
+2.9
+21.4
+10.7
+59.1
+0.9
+5.2
+1.6
+16.1
+2.5
+17.0
+1.6
+17.0
+2.9
+18.8
+EmergentBridge [74]
+0.3
+5.7
+9.0
+50.5
+3.4
+20.2
+5.2
+27.9
+22.9
+77.9
+0.4
+3.0
+2.6
+18.3
+4.0
+20.2
+3.0
+17.3
+2.2
+15.1
+C-MCR [67]
+0.5
+2.8
+9.2
+53.2
+1.9
+12.8
+1.3
+12.0
+27.2
+85.4
+0.1
+1.6
+0.9
+10.0
+2.8
+14.4
+1.0
+10.2
+1.5
+9.9
+PRAM (Ours)
+0.9
+6.3
+8.2
+53.9
+93.2 98.5 46.8 76.1 78.6 99.6
+0.2
+5.3
+18.7 54.6
+4.8
+26.4 15.5 51.8 26.6 61.5
+G.1
+Representation and Score Compo-
+nents
+This subsection defines each ablation in Table 3 of
+the main text. Global-only PRAM fits the complete
+framework on the official global vectors; “No Global”
+removes the separate global component from all score
+routes, using local parts for correlation composition
+and covariance mapping and the local-mean predic-
+tor for state and class-semantic routes while retain-
+ing broadcast descriptors for single-vector modalities.
+“No Shrinkage” sets the cross-part shrinkage intensity
+α = 0, so each part keeps its own sample covari-
+ance. Partwise ASIF applies the ASIF adaptation of
+Sec. E.7 to the local vectors and selects among its six
+configurations on held-out modality–pivot pairs. “No
+Quadratic” removes the endpoint-magnitude terms
+from ℓg. “No Covariance” and “No Pivot Associa-
+tions” set w = 0 and o = 0, removing the covariance
+and pivot-association scores; “No Standardization” re-
+moves the reference-bank transformation. “No Class
+Semantics” removes the class-semantic route by set-
+31
+
+
+ting τA = 0. All remaining feature, split, and de-
+cision conventions are fixed. Pivot-association and
+class-semantic scores contribute only to classifica-
+tion decisions, so these removals leave retrieval by R
+unchanged. Removing an inactive component also
+retains the full-model result.
+Table S15 applies existing methods to PRAM’s lo-
+cal vectors with the main-table grids, layers, parts,
+broadcasting, test rows, metrics, and classification
+rules. Pivot-only training uses the two modality–
+pivot fitting collections with no A–B pair; held-out
+modality–pivot pairs select all choices; Partwise ASIF
+follows Sec. E.7. LT maps A, B parts to their pivot
+parts via orthogonal Procrustes or affine ridge (one
+type for all parts), scored by mean cosine in pivot
+space.
+LT+LI uses these maps with the late in-
+teraction of ColBERT [35], 1
+2[meang maxh c(ag, bh) +
+meanh maxg c(ag, bh)], with c the mapped-part cosine.
+Heads, STRUCTURE, and Partwise MMBind each
+use one shared model trained on part-level modality–
+pivot pairs within their row and step caps and scored
+by mean part cosine. PRAM has the highest mean
+in all four blocks: IB R@10 32.9 (best other mean
+28.0), LB R@10 53.4 (34.1), IB top-1 50.6 (44.8), and
+LB top-1 80.2 (72.7).
+G.2
+Modality--Pivot Pair Budgets
+Table S17 gives the numerical results behind Fig-
+ure 6 of the main text for all ten evaluated con-
+figurations across both backbones, of which the
+figure plots six.
+IB MAV D–Th, specified in
+Sec. E.2, differs from the main-table audio–thermal
+pair (IB MAV Au–Th). For a budget fraction q ∈
+{0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.7, 1} and n available
+pairs, the total subset contains max{50, round(qn)}
+samples and is divided between the two observed
+edges. Reduced budgets use subset seeds 0 and 1; the
+full-data point uses one fit. The reported ranges de-
+scribe the two subsets, with test samples fixed across
+budgets. Table S18 repeats the 2% and full-data fits
+without cross-part shrinkage (α = 0): the 2% results
+fall to 21.7 on IB TR D–Th, 25.0 on its unseen trajec-
+tories, and 41.6 on LB TR Th–D, while the mean of
+the ten full-data results changes from 48.5 to 47.5. At
+the 2% budget, ten subsets (seeds 0–9) are drawn at
+random from the training samples (individual frames
+for TartanRGBT), and PRAM and the α = 0 variant
+use the same subsets and test samples. Table S19
+gives the mean drop without shrinkage with a 95%
+t-interval over subsets and the number of subsets
+with a drop; all ten subsets show a drop for IB TR
+D–Th (39.5 [37.8, 41.2]), its unseen trajectories (22.9
+[21.9, 23.8]), and LB TR Th–D (49.8 [47.1, 52.5]).
+The ten configurations include unseen TartanRGBT
+trajectories and ImageBind MAVD depth–thermal;
+LanguageBind TartanRGBT uses an RGB pivot in
+this study, as in Figure 6 and Table 4(c) of the main
+text. IB TR D–Th, its unseen trajectories, LB TR
+Th–D, and LB UCF Im–V reach at least 96% of their
+full-data R@10 with 20% of pairs. LB MSR V–Au
+reaches 21.2 with 50% of pairs, exceeding the best
+full-data sample-level baseline of 20.2 in Table 2 of
+the main text.
+H
+Complete Benchmark Comparisons
+Tables S20–S23 report all fifteen sample-level base-
+lines and PRAM under Sec. E.7. Tables 1 and 2 of
+the main text include the baselines with the highest
+mean classification top-1 accuracy and retrieval R@10
+for each backbone (MMBind for ImageBind classifica-
+tion and retrieval, EmergentBridge for LanguageBind
+classification, and DBSN for LanguageBind retrieval)
+and both 2026 baselines (TextME, EmergentBridge).
+With all fifteen baselines included, PRAM ranks first
+or second in all 17 classification settings by top-1
+accuracy and all 20 retrieval settings by R@10. Clas-
+sification includes balanced accuracy. Boldface in
+the comparison tables identifies the strongest result
+among methods using only modality–pivot pairs for
+fitting and model selection. Each table separates
+the gray Frozen Cosine reference and two generic
+baselines from the twelve published methods.
+H.1
+Five Seeds
+Seeds 0–4 vary the training-edge split, gallery sub-
+sample, tie-breaking, four ImageBind layer choices,
+and all random initializations; test rows stay fixed,
+seed 0 gives the main tables, and Table S24 summa-
+rizes backbone-task means. PRAM ranks first on all
+five seeds in every benchmark.
+I
+Computational Cost
+We report measured statistical fitting and test-scoring
+costs, followed by their scaling with feature dimension
+and gallery size, with encoder inference excluded.
+I.1
+Measured Fitting and Scoring
+Costs in Table S25 use one NVIDIA RTX 4070 SU-
+PER, PyTorch 2.6.0, and CUDA 12.4. Fitting in-
+cludes relation and scoring statistics and active state-
+posterior weight fitting. Scoring computes the full
+test similarity matrix, including reference-bank stan-
+dardization. Feature loading and encoder extraction
+32
+
+
+Table S22 Full ImageBind Classification. Top-1 and balanced accuracy (%) for every baseline. The gray row
+marks Frozen Cosine as the default reference and is excluded from bold ranking; bold marks the best pivot-only result.
+∗: class names on the text side.
+Method
+Top-1 Accuracy (%) ↑
+BV [6]
+Au–D
+E4D [21]
+Au–I
+UTD [11]
+D–I
+TR [47]
+D–Th
+VGG∗[12]
+Tx–Au
+E4D [21]
+Tx–I
+TR∗[47]
+Tx–Th
+NYU∗[60]
+Tx–D
+Frozen Cosine [20]
+24.7
+10.4
+2.8
+5.8
+55.9
+5.8
+2.0
+26.6
+Mean Centering
+30.0
+9.8
+3.4
+7.8
+56.5
+7.9
+2.3
+29.5
+Projection Heads
+69.8
+24.6
+16.6
+48.1
+53.8
+23.6
+44.8
+25.5
+UCL [8]
+18.3
+14.7
+3.7
+6.8
+51.0
+10.5
+2.9
+27.7
+TextME [27]
+22.6
+10.9
+3.1
+8.5
+49.4
+8.7
+2.9
+22.0
+C-MCR [67]
+27.1
+13.4
+3.5
+11.3
+64.0
+9.5
+7.2
+22.3
+I0T [2]
+28.2
+11.1
+3.3
+7.0
+54.9
+7.6
+2.0
+29.5
+DBSN [53]
+28.8
+11.6
+3.3
+7.7
+58.6
+6.5
+1.9
+27.5
+CMCL [45]
+36.7
+16.7
+5.8
+23.3
+57.6
+8.7
+22.9
+6.4
+Ex-MCR [82]
+39.5
+10.3
+6.7
+21.2
+54.2
+10.6
+12.7
+32.0
+ASIF [50]
+67.2
+24.3
+11.5
+44.0
+47.6
+23.6
+31.4
+25.9
+EmergentBridge [74]
+68.3
+23.7
+16.9
+46.3
+58.5
+24.5
+44.1
+35.8
+STRUCTURE [22]
+68.6
+23.0
+17.5
+42.3
+56.5
+21.7
+41.4
+28.3
+Latent Translation [48]
+71.6
+22.3
+13.7
+42.2
+57.3
+17.6
+40.8
+41.9
+MMBind [52]
+72.0
+23.4
+17.0
+50.4
+54.9
+23.5
+48.5
+37.6
+PRAM (Ours)
+74.4
+30.6
+50.7
+51.9
+64.7
+26.4
+65.7
+40.4
+Method
+Balanced Accuracy (%) ↑
+BV [6]
+Au–D
+E4D [21]
+Au–I
+UTD [11]
+D–I
+TR [47]
+D–Th
+VGG∗[12]
+Tx–Au
+E4D [21]
+Tx–I
+TR∗[47]
+Tx–Th
+NYU∗[60]
+Tx–D
+Frozen Cosine [20]
+19.2
+3.7
+2.8
+4.3
+55.9
+2.6
+2.0
+13.5
+Mean Centering
+22.5
+3.3
+3.4
+4.5
+56.5
+3.4
+2.3
+15.9
+Projection Heads
+66.0
+11.5
+16.6
+34.8
+53.8
+10.1
+45.1
+15.8
+UCL [8]
+15.7
+5.5
+3.7
+2.8
+51.0
+2.8
+2.9
+11.1
+TextME [27]
+16.7
+4.2
+3.1
+4.0
+49.4
+3.9
+2.9
+13.7
+C-MCR [67]
+20.2
+6.2
+3.5
+5.0
+64.0
+3.1
+7.1
+9.1
+I0T [2]
+21.8
+4.8
+3.3
+4.4
+54.9
+3.6
+1.9
+15.3
+DBSN [53]
+21.7
+6.8
+3.2
+4.6
+58.6
+2.6
+2.0
+13.5
+CMCL [45]
+28.1
+5.9
+5.8
+13.5
+57.6
+4.1
+23.5
+6.6
+Ex-MCR [82]
+32.0
+6.1
+6.8
+13.0
+54.2
+4.5
+12.5
+15.9
+ASIF [50]
+57.6
+11.1
+11.6
+31.9
+47.6
+10.8
+30.8
+15.5
+EmergentBridge [74]
+63.9
+11.9
+16.9
+33.2
+58.5
+10.3
+44.3
+22.2
+STRUCTURE [22]
+62.3
+11.1
+17.6
+30.2
+56.5
+11.0
+41.6
+17.4
+Latent Translation [48]
+64.4
+9.5
+13.7
+27.4
+57.3
+8.5
+40.2
+21.5
+MMBind [52]
+67.9
+12.8
+17.1
+37.3
+54.9
+11.0
+48.5
+20.6
+PRAM (Ours)
+66.5
+18.2
+50.8
+40.0
+64.7
+14.2
+65.3
+31.4
+are separate costs. Each listed relation has one timing
+run for fitting and scoring.
+For ImageBind TartanRGBT, PRAM retains 11,008
+singular coordinates across 42 local components and
+one global component. Its fitting takes 14.04 seconds
+and full 8,601 × 8,601 test scoring takes 4.06 seconds.
+The 42 local components hold 10,752 of these coordi-
+nates and the global component holds 256 singular
+coordinates.
+I.2
+Scaling with Dimensions and Gallery
+Size
+For one component with dimensions dA, dP , dB, dense
+moment accumulation has leading cost
+O
+ nA(d2
+A + dAdP + d2
+P )
++ nB(d2
+B + dBdP + d2
+P )
+
+.
+(I.1)
+The endpoint eigendecompositions and pivot solve
+additionally depend cubically on their respective fea-
+ture dimensions in a dense implementation. These
+costs are summed over the retained components; the
+global component has its own dimensions. Chunked
+accumulation controls sample-batch memory while
+covariance matrices still scale quadratically with fea-
+ture dimension.
+33
+
+
+Table S23 Full LanguageBind Classification. Top-1 and balanced accuracy (%) for every baseline. The gray row
+marks Frozen Cosine as the default reference and is excluded from bold ranking; bold marks the best pivot-only result.
+Method
+Top-1 Accuracy (%) ↑
+BV [6]
+D–Au
+VGG [12]
+Im–Au
+NYU [60]
+Im–D
+TR [47]
+Im–Th
+UCF [61]
+Im–V
+TR [47]
+Th–D
+MSR [76]
+V–Au
+TR [47]
+V–D
+TR [47]
+V–Th
+Frozen Cosine [85]
+29.9
+44.8
+61.0
+89.9
+82.8
+78.1
+21.9
+86.0
+92.3
+Mean Centering
+37.4
+51.8
+65.5
+92.4
+86.4
+86.4
+25.4
+89.7
+91.8
+Projection Heads
+68.9
+60.7
+65.5
+90.9
+90.9
+91.4
+37.1
+91.7
+91.2
+TextME [27]
+32.7
+44.0
+61.9
+89.9
+81.3
+83.8
+23.0
+87.3
+90.3
+UCL [8]
+34.0
+39.5
+56.2
+70.0
+64.2
+71.5
+20.9
+71.8
+73.0
+DBSN [53]
+38.4
+54.1
+60.6
+89.9
+85.3
+83.5
+24.4
+86.3
+89.2
+I0T [2]
+38.9
+51.0
+65.6
+91.7
+86.7
+86.0
+25.2
+88.3
+90.8
+Ex-MCR [82]
+43.9
+60.9
+64.7
+91.6
+86.1
+77.5
+33.4
+82.6
+91.3
+C-MCR [67]
+45.2
+59.3
+53.8
+91.3
+86.1
+84.7
+28.7
+85.0
+91.6
+CMCL [45]
+50.6
+50.5
+65.8
+91.7
+85.8
+89.6
+22.5
+89.3
+90.8
+ASIF [50]
+61.1
+57.0
+69.1
+92.7
+88.0
+91.2
+38.3
+92.1
+92.8
+STRUCTURE [22]
+62.4
+59.7
+68.9
+92.8
+89.7
+91.8
+37.2
+93.2
+92.8
+Latent Translation [48]
+68.7
+63.2
+72.1
+93.0
+89.7
+91.6
+33.0
+91.9
+92.5
+EmergentBridge [74]
+69.0
+65.9
+71.8
+92.3
+90.7
+91.7
+37.7
+92.3
+92.3
+MMBind [52]
+70.2
+64.4
+70.0
+92.1
+91.0
+90.1
+38.9
+90.4
+91.5
+PRAM (Ours)
+75.8
+68.8
+72.2
+93.4
+91.6
+91.7
+42.6
+92.4
+92.9
+Method
+Balanced Accuracy (%) ↑
+BV [6]
+D–Au
+VGG [12]
+Im–Au
+NYU [60]
+Im–D
+TR [47]
+Im–Th
+UCF [61]
+Im–V
+TR [47]
+Th–D
+MSR [76]
+V–Au
+TR [47]
+V–D
+TR [47]
+V–Th
+Frozen Cosine [85]
+23.7
+44.8
+34.5
+75.1
+83.0
+63.4
+16.2
+62.2
+80.4
+Mean Centering
+29.2
+51.8
+40.8
+76.4
+86.5
+66.2
+19.8
+66.5
+75.5
+Projection Heads
+63.9
+60.7
+41.0
+76.5
+90.8
+76.4
+28.6
+75.5
+77.7
+TextME [27]
+25.6
+44.0
+36.3
+74.5
+81.4
+66.7
+17.0
+66.4
+75.6
+UCL [8]
+25.0
+39.5
+32.3
+60.1
+64.4
+44.5
+16.7
+58.7
+55.8
+DBSN [53]
+28.4
+54.1
+35.2
+76.3
+85.3
+70.7
+18.7
+70.6
+76.1
+I0T [2]
+30.6
+51.0
+41.0
+76.0
+86.8
+66.7
+19.1
+64.9
+74.8
+Ex-MCR [82]
+33.7
+60.9
+43.5
+72.1
+86.2
+59.5
+26.2
+65.7
+72.5
+C-MCR [67]
+31.1
+59.3
+30.6
+67.7
+86.1
+64.6
+22.8
+69.3
+69.3
+CMCL [45]
+40.7
+50.5
+41.5
+76.3
+85.9
+72.9
+16.5
+75.3
+75.7
+ASIF [50]
+56.0
+57.0
+47.3
+76.8
+88.0
+71.6
+31.1
+72.8
+76.2
+STRUCTURE [22]
+59.1
+59.7
+47.2
+78.9
+89.6
+76.2
+28.1
+78.6
+77.5
+Latent Translation [48]
+63.7
+63.2
+46.4
+79.3
+89.6
+75.5
+24.9
+76.6
+78.7
+EmergentBridge [74]
+63.7
+65.9
+46.5
+77.6
+90.6
+76.6
+29.0
+75.0
+76.7
+MMBind [52]
+64.8
+64.4
+45.3
+76.9
+90.9
+74.5
+29.6
+75.7
+73.7
+PRAM (Ours)
+72.5
+68.8
+43.1
+80.3
+91.5
+75.4
+33.5
+77.1
+77.8
+Table S24 Five-Seed Summary. Backbone-task means
+± standard deviations (%) over seeds 0–4 for PRAM and
+the strongest baseline among 15 sample-level comparators;
+#1 counts seeds where PRAM ranks first.
+Benchmark
+PRAM
+Comparator
+Mean
+#1
+IB Classification
+50.7 ± 0.5
+MMBind [52]
+41.2 ± 0.3 5/5
+LB Classification 79.8 ± 0.4 EmergentBridge [74] 77.7 ± 0.4 5/5
+IB Retrieval
+32.5 ± 0.3
+MMBind [52]
+21.5 ± 0.1 5/5
+LB Retrieval
+53.6 ± 0.5
+DBSN [53]
+43.0 ± 0.1 5/5
+Let kΣ = PG
+g=0 kg. With cached singular coordinates,
+the correlation-score matrix for Q queries and N can-
+didates costs O(QNkΣ). Computing both sides’ bank
+moments adds O((Q + N)NbkΣ) for bank size Nb,
+with reuse for repeated queries or candidates. Co-
+variance maps and state posteriors add their active
+feature and state dimensions. Scoring can be chunked
+over query–candidate blocks, preserving the defined
+Table S25
+Measured Fitting and Scoring Cost.
+Scoring includes reference-bank standardization and all
+test pairs.
+Direction counts include local and global
+components. Fit GB excludes scoring; including scoring,
+IB TR D–Th peaks at 3.62 GB.
+Relation
+Fit
+(s)
+Score
+(s)
+Fit
+GB
+Dirs.
+IB TR [47] D–Th
+14.04
+4.06
+3.22
+11,008
+IB UTD [11] D–I
+1.27
+0.02
+0.55
+2,304
+LB TR [47] Th–D
+17.18
+0.63
+3.94
+2,340
+LB NYU [60] Im–D
+174.98
+4.74
+3.94
+1,430
+score while reducing peak memory. These expres-
+sions describe the dense statistical fitting and scoring
+operations and exclude encoder inference. On IB TR,
+peak memory grows with the number of local compo-
+nents, from 3.57 GB with one and 3.62 GB with 42 to
+8.21 GB with 168, and fitting time from 1.4 to 39.8
+34
+
+
+Table S26 Sensing Scenarios. Localization success and IMU-only classification accuracy (%). Rows include ASIF,
+MMBind, and the best domain method for each localization column and each wearable dataset’s top-1 accuracy. Robot
+R@10 is bidirectional exact-frame recall; wearable results are three-seed means. DAv2: Depth Anything V2; CA:
+contrastive alignment; CZU: CZU-MHAD. Tables S27 and S28 list all domain methods on the main-paper metrics.
+Robot: MS2 [59]
+Robot: OBV [41]
+Vehicle: ViViD++ [38] →MS2 [59]
+Wearable
+Method
+5 m
+15 m 25 m R@10 0.25 m 0.5 m
+1 m
+R@10
+Map
+Traversal
+5 m
+UTD [11]
+CZU [7]
+5 m
+15 m 25 m
+Top-1 Top-3 Top-1 Top-3
+ASIF [50]
+13.3
+24.0
+30.6
+4.0
+6.2
+12.9
+24.5
+7.0
+16.9
+36.0
+46.7
+8.3
+31.0
+54.7
+61.5
+82.2
+MMBind [52]
+5.7
+12.6
+19.1
+5.1
+8.0
+14.5
+23.3
+6.7
+7.9
+19.0
+25.1
+2.5
+63.6
+90.3
+70.1
+94.0
+LIP-Loc [54]
+19.5
+35.9
+42.9
+13.6
+7.0
+13.3
+23.3
+9.4
+4.6
+7.5
+10.6
+1.3
+–
+–
+–
+–
+ThermalGen [73]
+8.6
+16.9
+24.2
+4.6
+3.4
+10.0
+17.7
+2.9
+9.6
+20.1
+25.1
+3.5
+–
+–
+–
+–
+DAv2 + AnyLoc [34, 77] 16.0
+27.3
+33.4
+9.8
+15.7
+32.3
+48.2
+17.2
+1.4
+2.5
+3.2
+0.4
+–
+–
+–
+–
+MINIMA [58]
+33.4
+46.6
+51.9
+12.4
+23.1
+34.1
+47.6
+19.1
+2.6
+3.4
+4.2
+1.8
+–
+–
+–
+–
+C3T [33]
+–
+–
+–
+–
+–
+–
+–
+–
+–
+–
+–
+–
+52.7
+82.6
+73.9
+93.7
+CA [33]
+–
+–
+–
+–
+–
+–
+–
+–
+–
+–
+–
+–
+44.2
+69.8
+85.9
+97.1
+PRAM (Ours)
+55.3 74.6 84.8
+51.9
+31.9
+49.0 64.3
+35.9
+26.2 43.9 50.3
+15.0
+80.6
+95.0
+90.8
+99.4
+seconds (Table S9), with fixed feature layers.
+J
+Sensing-Scenario Protocols and Re-
+sults
+The three sensing scenarios test the same statistical
+construction with task-specific frozen features. Ta-
+ble S26 reports the multi-metric results in the three
+sensing scenarios. Tables S27 and S28 complete the
+domain-method comparisons for Figure 5 of the main
+text. The following subsections specify the sensors,
+data splits, and supervision used for these localization
+and wearable comparisons.
+J.1
+Domain-Method Comparisons
+The localization comparison covers seven method
+families:
+MINIMA
+[58],
+Depth
+Anything
+V2
+(DAv2) [77] with AnyLoc [34], LIP-Loc [54], Thermal-
+Gen [73], DINOv2-G [51] with AnyLoc, Omnivorous-
+DINO [32], and LC2 [39]. The depth-estimation cas-
+cade and DINOv2-G each choose between two fields
+of view for AnyLoc-VLAD by R@10 on held-out pairs;
+MINIMA reranks the cascade’s shortlist. The Om-
+nivorous comparison combines AnyThermal with the
+released Omnivorous-DINO encoder. LC2 is evalu-
+ated with released weights and with adaptation on the
+depth–RGB edge. Table S27 reports the localization
+metrics plotted in Figure 5 of the main text.
+The wearable action recognition comparison covers
+ten methods: C3T [33], its contrastive-alignment
+(CA) and student–teacher (ST) baselines, IMU-Video-
+OOD-HAR (IMU-Video-OOD) [13], PRIMUS [16],
+Babel
+[15],
+COMODO
+[10],
+IMU2CLIP
+[49],
+AnyMo [9], and UniMTS [80].
+C3T has no pub-
+lic code. We reimplement C3T, CA, and ST from
+the paper’s description using the same splits, seeds
+1–3, and test clips as PRAM. PRIMUS is evaluated
+Table S27 Localization Domain Methods. Success
+rates (%) of seven localization domain methods for the
+metrics in Figure 5 of the main text: MS2 and vehicle
+map at 5 m, OBV at 0.25 m. Released and fine-tuned
+LC2 variants are reported separately.
+Method
+MS2 [59]
+(5 m)
+OBV [41]
+(0.25 m)
+Vehicle [38, 59]
+(5 m)
+MINIMA [58]
+33.4
+23.1
+2.6
+DAv2 + AnyLoc [34, 77]
+16.0
+15.7
+1.4
+LIP-Loc [54]
+19.5
+7.0
+4.6
+ThermalGen [73]
+8.6
+3.4
+9.6
+DINOv2-G + AnyLoc [34, 51]
+6.5
+11.0
+0.2
+Omnivorous-DINO [32]
+2.5
+7.0
+0.2
+LC2 (Released) [39]
+3.0
+3.6
+0.1
+LC2 (Fine-Tuned) [39]
+10.0
+2.4
+0.8
+PRAM (Ours)
+55.3
+31.9
+26.2
+both frozen and after continued paired pretraining.
+PRIMUS, IMU2CLIP, COMODO, IMU-Video-OOD,
+and Babel use video class prototypes for the label-
+free IMU decision. IMU-Video-OOD, ST, continued
+PRIMUS, COMODO, and IMU2CLIP train on unla-
+beled video–IMU pairs and, like Babel, select epochs
+on held-out pairs, never test clips; Babel realigns
+its IMU branch with paired data, and its pretrain-
+ing includes UTD-MHAD IMU data. AnyMo and
+UniMTS use their text-based zero-shot decisions and
+their documented sensor-placement conventions. Fig-
+ure 5 of the main text shows the four highest-scoring
+domain methods in each panel, ranked by mean score
+on MS2 at 5 m, OBV at 0.25 m, and the vehicle map
+condition at 5 m for panel (a), and by mean IMU-only
+test accuracy on UTD and CZU for panel (b).
+J.2
+Robot Localization
+MS2 [59] uses 979 test samples and projected LiDAR
+depth. OBV [41] uses 502 dark-sequence samples,
+with separate bright-sequence halves for fitting. The
+thermal query’s retrieved depth sample is counted as
+35
+
+
+Table S28 Wearable Domain Methods. Mean top-1
+accuracy (%) ± standard deviation over seeds 1–3 on
+UTD and CZU for ten wearable action recognition meth-
+ods; PRIMUS appears both frozen and with continued
+pretraining.
+Method
+UTD [11]
+CZU [7]
+CA [33]
+44.2 ± 7.6
+85.9 ± 4.0
+C3T [33]
+52.7 ± 11.9
+73.9 ± 10.0
+IMU-Video-OOD [13]
+45.3 ± 5.3
+67.2 ± 7.9
+ST [33]
+45.7 ± 2.9
+49.1 ± 0.9
+PRIMUS (Frozen) [16]
+5.0 ± 2.7
+7.2 ± 2.6
+PRIMUS (Continued) [16]
+29.5 ± 9.7
+49.1 ± 4.8
+Babel [15]
+27.1 ± 3.7
+48.0 ± 4.1
+COMODO [10]
+28.7 ± 4.7
+45.7 ± 7.1
+IMU2CLIP [49]
+25.2 ± 1.3
+35.9 ± 2.8
+AnyMo [9]
+14.3 ± 1.3
+20.7 ± 0.9
+UniMTS [80]
+15.5 ± 1.8
+11.8 ± 1.3
+PRAM (Ours)
+80.6 ± 4.7
+90.8 ± 3.3
+localized if its pose lies within the specified distance.
+Generic comparison methods use the same AnyTher-
+mal and DINOv2-B features as the corresponding
+PRAM configuration. LIP-Loc is trained through
+RGB pairs; ThermalGen synthesizes thermal data
+from the depth–RGB edge for downstream retrieval
+training. MINIMA reranks the top 20 candidates
+from a depth-estimation and place-recognition cas-
+cade. Its bidirectional exact-frame recall uses the
+cascade scores for the reverse depth-to-thermal direc-
+tion.
+J.3
+Cross-Device Vehicle Localization
+The queries are 851 nighttime thermal frames from
+ViViD++ [38] campus_night. The query vehicle’s
+RGB–thermal edge contains 3,555 daytime frames
+from campus_day1. The map condition uses 3,474
+MS2 depth-map frames and a depth–RGB edge of
+10,421 moving frames from that mapping traversal.
+Thus, map samples are represented in this edge. The
+separate-traversal condition uses a 3,365-frame map
+from another traversal of the same route, with map
+frames excluded from the fitting edge. Approximately
+69% of nighttime queries have a map sample within
+5 m, and 88% within 15 m. The corresponding ran-
+dom localization rates are 0.11% and 0.43%. ASIF
+and LC2 configurations and LIP-Loc loss variants
+are selected by R@10 on held-out pairs. The initial
+training adaptations of ThermalGen and fine-tuned
+LC2 subsample every third depth–RGB edge frame
+(giving 9.6% and 0.6% map-condition 5 m success,
+respectively), while LIP-Loc uses all edge frames. Re-
+training ThermalGen and fine-tuned LC2 on all edge
+frames gives 4.4% and 0.8%; Table S27 reports each
+baseline’s stronger regime (9.6% and 0.8%), favoring
+the comparators.
+J.4
+Wearable Action Recognition
+The C3T [33] protocol provides labeled video and
+unlabeled paired video–IMU samples, with only IMU
+supplied at test time.
+PRAM connects category-
+indicator vectors to IMU through the video pivot.
+The video representation is chosen from ImageBind
+frames and the ResNet18 representation used by C3T.
+The IMU candidates are ImageBind, PRIMUS [16],
+and the AnyMo graph encoder [9], selected using
+the paired training edges without IMU labels. UTD-
+MHAD selects ImageBind video with AnyMo IMU;
+CZU-MHAD [7] selects ResNet18 video with Image-
+Bind IMU. ASIF and MMBind use the same video
+and IMU features as PRAM on each dataset. ASIF
+selects its configuration for each seed by R@10 on
+held-out pivot pairs, without test data or labeled val-
+idation data. For these PRAM features, the AnyMo
+latent sequence is averaged into eight time bins. Ev-
+ery UTD clip uses the right-hand sensor node, in-
+dependently of its action label. CZU depth-video
+preprocessing uses the dataset’s foreground crop for
+all video-based comparators; its ten inertial sensors
+are concatenated with side identities preserved. Ta-
+ble S26 reports top-1 and top-3 means over seeds 1–3.
+Table S28 adds the standard deviations over seeds;
+PRAM has the highest top-1 accuracy in each of the
+three seeds on both datasets. For each of seeds 1–3,
+the 861 UTD-MHAD clips are split with class strati-
+fication, pooling the eight subjects, into 86 IMU-only
+test clips, 86 IMU-only validation clips, 344 labeled
+videos, and 345 unlabeled video–IMU pairs, following
+the 10/10/40/40 fractions of C3T [33]. On these
+splits, PRAM with ImageBind instead of AnyMo
+IMU features reaches 79.5 ± 1.8% top-1, versus C3T’s
+reported 62.5% on its own splits.
+K
+Limitations
+PRAM uses registered spatial cells or synchronized
+time segments as parts; a single global vector is broad-
+cast across the other modality’s parts. Relations use
+covariances of features from frozen encoders. Exten-
+sions include learned or adaptive correspondence for
+unregistered inputs and integration with fine-tuned
+encoders.
+36

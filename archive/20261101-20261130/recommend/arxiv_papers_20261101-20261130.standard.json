@@ -1,0 +1,556 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-11-30T03:18:42.463659+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 4,
+    "deep_cap": 6,
+    "deep_selected": 4,
+    "quick_candidates": 8,
+    "quick_skim_target": 11,
+    "quick_selected": 8
+  },
+  "deep_dive": [
+    {
+      "id": "2611.25408v1",
+      "source": "arxiv",
+      "title": "FG-GraphBench: Benchmarking and Enhancing Fine-Grained Visual Understanding with Multimodal Scene Graphs",
+      "abstract": "Fine-grained visual understanding requires multimodal large language models (MLLMs) to recognize small visual entities and understand their relationships. Scene graphs offer a natural way to represent this information, organizing visual entities as nodes and their relationships as edges. However, we identify two challenges: existing scene graph benchmarks provide insufficient coverage of fine-grained entities and the relationships among them, and existing methods for fine-grained visual understanding have yet to effectively leverage such graph-structured information in MLLMs. To address these challenges, we introduce Fine-Grained Multimodal Scene Graph Benchmark (FG-GraphBench) and FiGRA. FG-GraphBench is a benchmark comprising three complementary tasks: fine-grained visual question answering (FG-QA), image captioning (FG-Caption), and image description generation (FG-Description). We develop a two-stage construction pipeline that discovers and grounds fine-grained entities and establishes their relations to construct the fine-grained multimodal scene graphs (MSGs) in FG-GraphBench. Building on these MSGs, we propose FiGRA, a Fine-grained Graph Representation Augmentation method for MLLMs. FiGRA adopts a two-stage training strategy. It encodes multimodal entity and relation features as continuous graph tokens, and integrates them into the MLLM. Experiments show that FiGRA significantly outperforms strong baselines across three tasks of FG-GraphBench. Further analyses confirm the effectiveness of FG-GraphBench and highlight the importance of preserving fine-grained entity and relation information for visual understanding.",
+      "authors": [
+        "Sicheng Liu",
+        "Xunkai Li",
+        "Ziyu Han",
+        "Xingnan Zhang",
+        "Ru Zhang",
+        "Rong-Hua Li"
+      ],
+      "primary_category": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.CV"
+      ],
+      "published": "2026-11-19T02:49:37+00:00",
+      "link": "https://arxiv.org/pdf/2611.25408v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 9.0,
+      "llm_evidence_en": "Benchmark and method for fine-grained visual understanding with MLLMs via multimodal scene graphs",
+      "llm_evidence_cn": "面向多模态大模型细粒度视觉理解的场景图基准与增强方法",
+      "llm_evidence": "面向多模态大模型细粒度视觉理解的场景图基准与增强方法",
+      "canonical_evidence": "面向多模态大模型细粒度视觉理解的场景图基准与增强方法",
+      "llm_tldr_en": "Introduces FG-GraphBench and FiGRA to benchmark and enhance fine-grained visual understanding in MLLMs by representing small entities and their relations as multimodal scene graphs.",
+      "llm_tldr_cn": "该文指出细粒度视觉理解要求多模态大模型识别小实体并理解其关系，而现有场景图基准对细粒度实体及关系覆盖不足，方法也未能有效利用图结构信息。为此作者构建细粒度多模态场景图基准FG-GraphBench，并提出FiGRA方法将图结构信息注入多模态大模型。实验表明该基准与方法能有效评测并提升模型的细粒度视觉理解能力，为该方向提供了数据与方法双重支撑。",
+      "llm_tldr": "该文指出细粒度视觉理解要求多模态大模型识别小实体并理解其关系，而现有场景图基准对细粒度实体及关系覆盖不足，方法也未能有效利用图结构信息。为此作者构建细粒度多模态场景图基准FG-GraphBench，并提出FiGRA方法将图结构信息注入多模态大模型。实验表明该基准与方法能有效评测并提升模型的细粒度视觉理解能力，为该方向提供了数据与方法双重支撑。",
+      "llm_title_zh": "FG-GraphBench：基于多模态场景图的细粒度视觉理解基准与增强",
+      "llm_motivation_cn": "现有场景图基准对细粒度实体及关系覆盖不足，方法未有效利用图结构信息。",
+      "llm_method_cn": "构建FG-GraphBench基准并提出FiGRA，将场景图结构信息注入多模态大模型。",
+      "llm_result_cn": "实验表明基准与方法能有效评测并提升细粒度视觉理解能力。",
+      "llm_conclusion_cn": "为多模态大模型的细粒度视觉理解提供数据与方法双重支撑。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Methods that leverage multimodal large models for fine grained visual recognition and detailed category discrimination.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2611.27264v1",
+      "source": "arxiv",
+      "title": "EAGLE: Entity-Aware Grounding with Layered Evidence for High-Resolution Image Understanding",
+      "abstract": "Multimodal large language models (MLLMs) still struggle with fine-grained understanding of high-resolution images: attention heads vary in their reliability for grounding target entities and their attributes, while localized details are often disconnected from the broader scene context. We propose EAGLE (Entity-Aware Grounding with Layered Evidence for High-Resolution Image Understanding), a plug-in framework that jointly selects grounding signals and organizes hierarchical visual evidence. EAGLE employs a fine-grained dataset to screen visually-grounded attention heads, followed by entity-aware grounding to extract target-specific regions. It then integrates hierarchical evidence construction and question-guided routing to select optimal view combinations, feeding them into the frozen MLLM to enhance fine-grained visual understanding. Experiments with Qwen2.5-VL-7B and InternVL3-8B demonstrate that EAGLE consistently improves performance across both backbones and achieves SOTA results on V*, HRBench-4K, and HRBench-8K compared with existing methods using the same backbone.",
+      "authors": [
+        "Zhongjian Zou",
+        "Quan Qian"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI"
+      ],
+      "published": "2026-11-20T08:03:40+00:00",
+      "link": "https://arxiv.org/pdf/2611.27264v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "Entity-aware grounding and layered evidence for fine-grained high-resolution image understanding in MLLMs",
+      "llm_evidence_cn": "面向多模态大模型高分辨率图像细粒度理解的实体感知定位与分层证据",
+      "llm_evidence": "面向多模态大模型高分辨率图像细粒度理解的实体感知定位与分层证据",
+      "canonical_evidence": "面向多模态大模型高分辨率图像细粒度理解的实体感知定位与分层证据",
+      "llm_tldr_en": "Proposes EAGLE, a plug-in framework that screens visually grounded attention heads and builds hierarchical evidence with question-guided routing for fine-grained high-resolution image understanding in MLLMs.",
+      "llm_tldr_cn": "该文指出多模态大模型在高分辨率图像的细粒度理解上仍存在困难，注意力头对目标实体及其属性的定位可靠性不一，局部细节也常与整体场景脱节。为此提出即插即用框架EAGLE，先用细粒度数据筛选视觉定位注意力头，再进行实体感知定位提取目标区域，并结合分层证据构建与问题引导路由。方法提升了模型对细粒度实体的定位与理解能力。",
+      "llm_tldr": "该文指出多模态大模型在高分辨率图像的细粒度理解上仍存在困难，注意力头对目标实体及其属性的定位可靠性不一，局部细节也常与整体场景脱节。为此提出即插即用框架EAGLE，先用细粒度数据筛选视觉定位注意力头，再进行实体感知定位提取目标区域，并结合分层证据构建与问题引导路由。方法提升了模型对细粒度实体的定位与理解能力。",
+      "llm_title_zh": "EAGLE：面向高分辨率图像理解的分层证据实体感知定位",
+      "llm_motivation_cn": "多模态大模型对高分辨率图像细粒度理解不足，注意力头定位可靠性不一且局部与全局脱节。",
+      "llm_method_cn": "提出即插即用框架EAGLE，筛选视觉定位注意力头并结合实体感知定位与分层证据路由。",
+      "llm_result_cn": "提升了模型对目标实体及其属性的细粒度定位与理解能力。",
+      "llm_conclusion_cn": "为高分辨率细粒度图像理解提供可插拔的定位与证据组织方案。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Methods that leverage multimodal large models for fine grained visual recognition and detailed category discrimination.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2611.32463v1",
+      "source": "arxiv",
+      "title": "Describe, Don't Ask: Caption-Driven On-Policy Distillation for Fine-Grained Visual Perception",
+      "abstract": "Vision-language models (VLMs) often recognize fine-grained details more accurately in a relevant crop than in the full image. Multimodal on-policy distillation (OPD) methods exploit this by transferring the advantage of a crop-view teacher to a full-image student. However, their supervision relies on region-specific questions curated through an elaborate synthesis pipeline, which brings three weaknesses: (1) every region needs a question--answer pair written exclusively for it, locking training into costly QA curation that is hard to scale to unlabeled images; (2) all rollouts of a region answer the same question, so the teacher supervises only the details it asks about, leaving other visual elements in the region unsupervised; and (3) every question presupposes that its target exists, so the student becomes prone to answering even when the target is absent. In this paper, we study how to turn unlabeled images into broad visual supervision through multi-aspect self-description and privileged-view distillation, and propose CaptionOPD, which replaces tailored questions with a fixed set of image-agnostic caption prompts, ranging from general descriptions to focused captions of parts, colors, counts, text, and layout. The rollouts of a region receive different prompts, so the teacher supervises various aspects of the region. Moreover, because caption prompts mask the model to describe what is visible instead of querying a specific target, they avoid presupposing what the region contains. Using the model itself as the crop-view teacher, CaptionOPD requires no questions, no answers, and no larger model annotations: only images and region boxes. Experiments show that, trained on the same images and regions, CaptionOPD outperforms prior OPD methods across multiple fine-grained and general perception benchmarks.",
+      "authors": [
+        "Haozhan Shen",
+        "Liangbo He",
+        "Jun Lan",
+        "Huijia Zhu",
+        "Weiqiang Wang",
+        "Tiancheng Zhao",
+        "Jianwei Yin"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI"
+      ],
+      "published": "2026-11-24T11:59:22+00:00",
+      "link": "https://arxiv.org/pdf/2611.32463v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "Caption-driven distillation to improve fine-grained visual perception in VLMs",
+      "llm_evidence_cn": "以描述驱动蒸馏提升视觉语言模型的细粒度视觉感知",
+      "llm_evidence": "以描述驱动蒸馏提升视觉语言模型的细粒度视觉感知",
+      "canonical_evidence": "以描述驱动蒸馏提升视觉语言模型的细粒度视觉感知",
+      "llm_tldr_en": "This work replaces costly region QA with caption-driven on-policy distillation, transferring crop-view teacher advantages to full-image students and improving VLMs' fine-grained visual perception.",
+      "llm_tldr_cn": "视觉语言模型在整图中识别细粒度细节常不如在裁剪区域准确，但现有在线策略蒸馏依赖逐区域人工构造的问答对，成本高且监督不全。作者提出以描述驱动的在线策略蒸馏，用区域描述替代问答作为监督信号，把裁剪视图教师优势迁移到整图学生。实验表明该方法在减少标注开销的同时提升了细粒度视觉感知。该工作为多模态模型细粒度识别提供了可扩展的监督方案。",
+      "llm_tldr": "视觉语言模型在整图中识别细粒度细节常不如在裁剪区域准确，但现有在线策略蒸馏依赖逐区域人工构造的问答对，成本高且监督不全。作者提出以描述驱动的在线策略蒸馏，用区域描述替代问答作为监督信号，把裁剪视图教师优势迁移到整图学生。实验表明该方法在减少标注开销的同时提升了细粒度视觉感知。该工作为多模态模型细粒度识别提供了可扩展的监督方案。",
+      "llm_title_zh": "描述而非提问：面向细粒度视觉感知的描述驱动在线策略蒸馏",
+      "llm_motivation_cn": "视觉语言模型在整图上细粒度识别不如裁剪区域，现有蒸馏依赖昂贵且覆盖不全的区域问答监督。",
+      "llm_method_cn": "提出描述驱动的在线策略蒸馏，用区域描述替代问答，把裁剪视图教师优势迁移到整图学生。",
+      "llm_result_cn": "实验表明该方法降低标注成本并提升视觉语言模型的细粒度视觉感知表现。",
+      "llm_conclusion_cn": "为多模态模型细粒度视觉感知提供了可扩展、低成本的监督蒸馏方案。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Methods that leverage multimodal large models for fine grained visual recognition and detailed category discrimination.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2611.32817v1",
+      "source": "arxiv",
+      "title": "Beyond Image-Text Pairs: Aligning Semantic Changes for Fine-Grained Visual Understanding",
+      "abstract": "Image-text alignment serves as a foundation for modern vision-language models (VLMs), yet prevailing training paradigms provide limited supervision for learning how semantic changes correspond across modalities. To address this limitation, we propose a post-training method that learns cross-modal semantic change correspondences through controlled visual and textual variations. Specifically, we introduce a Semantic Difference Alignment (SDA) loss which can align the directions of corresponding visual and textual representation changes. We combine our proposed SDA with pairwise sigmoid matching to jointly learn image-text correspondences and cross-modal semantic changes, encouraging more fine-grained and discriminative visual representations. To support this learning, we construct VarFamily-40K, a dataset of image-text pairs with controlled cross-modal semantic variations. Experiments demonstrate consistent improvements in compositional understanding and downstream classification performance, alongside further gains on multimodal tasks when the adapted visual encoder is integrated into VLMs.",
+      "authors": [
+        "Yujie Sun",
+        "Zeqing Wang",
+        "Shuang Liang",
+        "Zhenlin Zhao",
+        "Kunyu Zhang",
+        "Xiaowu Sun"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-24T15:35:18+00:00",
+      "link": "https://arxiv.org/pdf/2611.32817v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "Cross-modal semantic change alignment for fine-grained visual understanding",
+      "llm_evidence_cn": "面向细粒度视觉理解的跨模态语义变化对齐",
+      "llm_evidence": "面向细粒度视觉理解的跨模态语义变化对齐",
+      "canonical_evidence": "面向细粒度视觉理解的跨模态语义变化对齐",
+      "llm_tldr_en": "This post-training method aligns directions of visual and textual semantic changes via a Semantic Difference Alignment loss, yielding more fine-grained, discriminative image-text representations for VLMs.",
+      "llm_tldr_cn": "现有视觉语言模型的对齐训练缺乏监督来学习语义变化如何在图文模态间对应，限制了细粒度判别能力。作者提出后训练方法，通过受控的视觉与文本变化构造样本，并设计语义差异对齐损失，使对应的视觉与文本表示变化方向一致，再结合成对sigmoid匹配联合学习。实验表明该方法得到更细粒度、更具判别性的视觉表示。该工作为多模态对齐提升细粒度视觉理解提供了有效途径。",
+      "llm_tldr": "现有视觉语言模型的对齐训练缺乏监督来学习语义变化如何在图文模态间对应，限制了细粒度判别能力。作者提出后训练方法，通过受控的视觉与文本变化构造样本，并设计语义差异对齐损失，使对应的视觉与文本表示变化方向一致，再结合成对sigmoid匹配联合学习。实验表明该方法得到更细粒度、更具判别性的视觉表示。该工作为多模态对齐提升细粒度视觉理解提供了有效途径。",
+      "llm_title_zh": "超越图文对：对齐语义变化以实现细粒度视觉理解",
+      "llm_motivation_cn": "主流图文对齐训练缺乏对跨模态语义变化对应关系的监督，导致视觉表示细粒度判别能力不足。",
+      "llm_method_cn": "提出语义差异对齐损失，结合受控视觉文本变化与成对sigmoid匹配，联合学习图文对应与语义变化。",
+      "llm_result_cn": "实验表明该方法可学到更细粒度、更具判别性的视觉表示，提升细粒度视觉理解。",
+      "llm_conclusion_cn": "证明对齐跨模态语义变化是增强视觉语言模型细粒度表示的有效手段。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Fine grained visual understanding through multimodal alignment and visual instruction tuning.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2611.03007v1",
+      "source": "arxiv",
+      "title": "Q-CamTuning: A Multimodal Large Language Model for Fine-Grained Quality Reasoning in Livestreaming Camera Tuning",
+      "abstract": "With the popularization of livestreaming applications, automatic camera tuning has become indispensable for ordinary users to enjoy high Quality of Experience (QoE). However, the existing Image Quality Assessment (IQA) methods face two challenges in camera tuning. First, they struggle to identify subtle quality difference between images, which is common in camera tuning. Second, the ability to explain fine-grained differences and to provide suggestions for camera tuning are even more lacking. To address these challenges, we first construct FGLive-Comments, an instruction tuning dataset with rich annotations of both preferences for fine-grained image pairs and quality reasoning from global and local visual evidence, which supports selective adjustment recommendations of camera parameters. Based on FGLive-Comments, we develop Q-CamTuning, a multimodal large language model for livestreaming camera tuning. Its progressive perception-evidence-guidance framework learns quality-aware visual representations, enhances fine-grained reasoning with global-local evidence, and maps quality issues to camera-parameter adjustment directions. Extensive experimental results demonstrate that Q-CamTuning outperforms existing IQA models in both quality scoring and fine-grained image pair ranking. User study also validates its ability to recommend camera tuning suggestions.",
+      "authors": [
+        "Yanchao Bi",
+        "Pengfei Chen",
+        "Yulong Yan",
+        "Qian Zhang",
+        "Biao Wang",
+        "Leida Li"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI"
+      ],
+      "published": "2026-11-02T12:10:15+00:00",
+      "link": "https://arxiv.org/pdf/2611.03007v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "MLLM with instruction tuning for fine-grained quality reasoning",
+      "llm_evidence_cn": "多模态大模型结合指令微调进行细粒度质量推理",
+      "llm_evidence": "多模态大模型结合指令微调进行细粒度质量推理",
+      "canonical_evidence": "多模态大模型结合指令微调进行细粒度质量推理",
+      "llm_tldr_en": "Q-CamTuning builds an instruction-tuning dataset and adapts a multimodal LLM to discriminate subtle image quality differences and give fine-grained, explainable camera-tuning suggestions.",
+      "llm_tldr_cn": "直播场景的自动相机调优需要识别图像间细微质量差异并解释原因，而现有图像质量评估方法难以区分细微差别、缺乏可解释建议。本文构建FGLive-Comments指令微调数据集，标注细粒度图像对偏好及基于全局与局部视觉证据的质量推理，并据此训练多模态大语言模型Q-CamTuning。实验表明该模型能更准确判别细粒度质量差异并给出调优建议。其贡献在于将多模态大模型与指令微调用于细粒度视觉判别任务。",
+      "llm_tldr": "直播场景的自动相机调优需要识别图像间细微质量差异并解释原因，而现有图像质量评估方法难以区分细微差别、缺乏可解释建议。本文构建FGLive-Comments指令微调数据集，标注细粒度图像对偏好及基于全局与局部视觉证据的质量推理，并据此训练多模态大语言模型Q-CamTuning。实验表明该模型能更准确判别细粒度质量差异并给出调优建议。其贡献在于将多模态大模型与指令微调用于细粒度视觉判别任务。",
+      "llm_title_zh": "Q-CamTuning：面向直播相机调优细粒度质量推理的多模态大语言模型",
+      "llm_motivation_cn": "现有图像质量评估难以区分细微质量差异，且缺乏可解释的细粒度调优建议。",
+      "llm_method_cn": "构建FGLive-Comments指令微调数据集，训练多模态大模型进行细粒度质量推理。",
+      "llm_result_cn": "实验表明模型能更准确识别细粒度质量差异并提供有依据的相机调优建议。",
+      "llm_conclusion_cn": "该工作展示多模态大模型结合指令微调在细粒度视觉判别上的潜力。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Fine grained visual understanding through multimodal alignment and visual instruction tuning.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.08996v1",
+      "source": "arxiv",
+      "title": "UniMore: Fine-Grained Supervision for Unified Understanding and Generation",
+      "abstract": "Unified multimodal models combine image understanding and generation within one system, creating an opportunity to improve both capabilities through paired image--text supervision. We examine the outputs of a pretrained unified model in both directions and observe a loss of specificity: generated images can contain the requested objects with incorrect attributes, while captions identify a scene without expressing its distinguishing details. These failures call for supervision that specifies both the visual content to realize and the descriptive differences to distinguish. We propose UniMore, a post-training method that derives these complementary learning tasks from the fine-grained content of image--text pairs. The generation route predicts grounded crops from their corresponding phrases, matching the scope of the condition and visual target while using the native visual objective. The understanding route combines positive-caption fitting with ranking against captions that omit or alter details, conditioned on the full image. The two routes are optimized independently, and their learned updates are combined into a single unified model without changing its inference procedure. Experiments show gains across multiple understanding and generation benchmarks.",
+      "authors": [
+        "Haoyue Bai",
+        "Yinyi Luo",
+        "Yicheng He",
+        "Qingsong Wen",
+        "Sharon Li",
+        "Jindong Wang"
+      ],
+      "primary_category": "cs.MM",
+      "categories": [
+        "cs.MM",
+        "cs.CV"
+      ],
+      "published": "2026-11-06T05:11:14+00:00",
+      "link": "https://arxiv.org/pdf/2611.08996v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Fine-grained supervision for unified multimodal understanding and generation",
+      "llm_evidence_cn": "面向统一多模态理解与生成的细粒度监督",
+      "llm_evidence": "面向统一多模态理解与生成的细粒度监督",
+      "canonical_evidence": "面向统一多模态理解与生成的细粒度监督",
+      "llm_tldr_en": "UniMore is a post-training method that derives complementary fine-grained supervision from image-text pairs, reducing loss of specificity in unified multimodal models' captions and generated images.",
+      "llm_tldr_cn": "统一多模态模型在生成与理解两个方向上都存在细节丢失：生成图像属性错误，描述又缺乏区分性细节。作者提出UniMore后训练方法，从图像-文本对的细粒度内容中构造互补学习任务，强化内容还原与差异区分能力。实验表明该方法提升了生成与描述的细粒度准确性。该工作凸显了细粒度监督对多模态模型的重要价值，与细粒度视觉理解主题相关但侧重生成。",
+      "llm_tldr": "统一多模态模型在生成与理解两个方向上都存在细节丢失：生成图像属性错误，描述又缺乏区分性细节。作者提出UniMore后训练方法，从图像-文本对的细粒度内容中构造互补学习任务，强化内容还原与差异区分能力。实验表明该方法提升了生成与描述的细粒度准确性。该工作凸显了细粒度监督对多模态模型的重要价值，与细粒度视觉理解主题相关但侧重生成。",
+      "llm_title_zh": "UniMore：面向统一理解与生成的细粒度监督",
+      "llm_motivation_cn": "统一多模态模型在生成和描述时都丢失细节，缺乏区分性，需要能指明内容与差异的监督信号。",
+      "llm_method_cn": "提出UniMore后训练方法，从图像-文本对的细粒度内容中派生互补的学习任务进行监督。",
+      "llm_result_cn": "实验表明该方法缓解了生成与描述中的细节丢失，提升了细粒度准确性。",
+      "llm_conclusion_cn": "说明细粒度监督能同时改善统一多模态模型的理解与生成能力。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Fine grained visual understanding through multimodal alignment and visual instruction tuning.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.20936v1",
+      "source": "arxiv",
+      "title": "ReAccess: Look Once, Stay Focused with Efficient Test Time Memory",
+      "abstract": "Despite recent advances, vision-language models (VLMs) still struggle with fine-grained visual understanding, often failing to effectively utilize critical evidence already encoded in their visual representations. Existing approaches address this limitation through repeated visual processing or explicit reasoning, introducing substantial computational overhead. In this paper, we propose ReAccess, a lightweight framework that preserves and reuses question-relevant visual evidence through compact associative memory. Constructed during a single visual prefill, the memory supports progressive evidence retrieval that steers both attention queries and hidden representations, enabling effective visual grounding without repeated image encoding or explicit reasoning traces. Extensive experiments demonstrate consistent improvements in both general visual understanding and fine-grained perception, while achieving substantially faster inference than existing reasoning-intensive approaches, demonstrating a promising path to efficient multimodal reasoning.",
+      "authors": [
+        "Tianhao Chen",
+        "Yilong Fan",
+        "Yuheng Wu",
+        "Xiaobin Hu",
+        "Dongman Lee"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI"
+      ],
+      "published": "2026-11-16T11:46:36+00:00",
+      "link": "https://arxiv.org/pdf/2611.20936v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "Efficient framework for fine-grained visual understanding in VLMs",
+      "llm_evidence_cn": "面向视觉语言模型细粒度视觉理解的高效框架",
+      "llm_evidence": "面向视觉语言模型细粒度视觉理解的高效框架",
+      "canonical_evidence": "面向视觉语言模型细粒度视觉理解的高效框架",
+      "llm_tldr_en": "ReAccess tackles fine-grained visual understanding in VLMs by storing question-relevant visual evidence in compact associative memory during a single prefill, avoiding repeated encoding while improving grounding.",
+      "llm_tldr_cn": "视觉语言模型在细粒度视觉理解上常无法利用已编码的关键证据，而重复视觉处理或显式推理又带来高昂开销。作者提出ReAccess，在单次视觉预填充中构建紧凑联想记忆，保存与问题相关的视觉证据，并据此引导注意力查询与隐表示进行渐进式检索。实验表明该方法无需重复编码即可实现有效视觉定位并提升细粒度理解。该工作为多模态模型的细粒度视觉推理提供了高效方案。",
+      "llm_tldr": "视觉语言模型在细粒度视觉理解上常无法利用已编码的关键证据，而重复视觉处理或显式推理又带来高昂开销。作者提出ReAccess，在单次视觉预填充中构建紧凑联想记忆，保存与问题相关的视觉证据，并据此引导注意力查询与隐表示进行渐进式检索。实验表明该方法无需重复编码即可实现有效视觉定位并提升细粒度理解。该工作为多模态模型的细粒度视觉推理提供了高效方案。",
+      "llm_title_zh": "ReAccess：一次观看，凭高效测试时记忆保持专注",
+      "llm_motivation_cn": "视觉语言模型在细粒度理解中难以利用已编码的关键视觉证据，现有重复处理或显式推理开销过大。",
+      "llm_method_cn": "提出ReAccess，在单次预填充中构建紧凑联想记忆，保存并渐进检索与问题相关的视觉证据。",
+      "llm_result_cn": "实验表明该方法无需重复图像编码即可有效引导注意力，提升细粒度视觉定位与理解。",
+      "llm_conclusion_cn": "为多模态模型提供了一种低开销的细粒度视觉证据复用机制。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Fine grained visual understanding through multimodal alignment and visual instruction tuning.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.13150v1",
+      "source": "arxiv",
+      "title": "VIGOR: Benchmarking Visual Rationale Correctness in Multimodal Large Language Models",
+      "abstract": "Multimodal large language models (MLLMs) are typically evaluated by whether they produce correct answers, but correctness alone does not reveal whether their outputs are supported by the right visual evidence. We introduce VIGOR, a benchmark for evaluating VIsually GrOunded Rationales in MLLMs. VIGOR represents visual rationales as explicit concepts paired with pixel-level groundings, covering multiple abstraction levels including low-level visual properties, intermediate structures, objects, parts and high-level motion, relations. To construct VIGOR at scale, we develop an automatic annotation framework that reuses existing dense supervision when available and generates missing concept groundings through proposal-based annotation followed by conservative multimodal verification. Using VIGOR, we evaluate whether MLLMs \"look at what they say\" by comparing model-derived visual evidence for each expressed concept against annotated ground-truth rationales. Our results show that current MLLMs exhibit limited visual rationale correctness and reveal distinct grounding failures across concept levels. VIGOR provides a benchmark and scalable data construction pipeline for studying whether MLLM outputs are supported by appropriate visual evidence. Code is available at https://github.com/deep-real/VIGOR",
+      "authors": [
+        "Yanlin Chen",
+        "Tang Li",
+        "Xi Peng"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.LG"
+      ],
+      "published": "2026-11-09T19:30:03+00:00",
+      "link": "https://arxiv.org/pdf/2611.13150v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Benchmark for visually grounded rationales covering parts and low-level properties",
+      "llm_evidence_cn": "评测多模态大模型视觉理由的基准，覆盖部件与低层属性",
+      "llm_evidence": "评测多模态大模型视觉理由的基准，覆盖部件与低层属性",
+      "canonical_evidence": "评测多模态大模型视觉理由的基准，覆盖部件与低层属性",
+      "llm_tldr_en": "Introduces VIGOR, a benchmark evaluating whether MLLM rationales are grounded in correct visual evidence, with explicit concepts paired to pixel-level groundings across abstraction levels.",
+      "llm_tldr_cn": "该文指出仅以答案正确性评价多模态大模型，无法反映其输出是否由正确的视觉证据支撑，因而提出VIGOR基准，将视觉理由表示为显式概念并配以像素级定位，覆盖低层视觉属性、结构、物体、部件及高层运动与关系。作者构建自动标注框架以规模化生成数据，从而系统评测模型的视觉依据推理，为细粒度视觉理解提供了新的评估维度。",
+      "llm_tldr": "该文指出仅以答案正确性评价多模态大模型，无法反映其输出是否由正确的视觉证据支撑，因而提出VIGOR基准，将视觉理由表示为显式概念并配以像素级定位，覆盖低层视觉属性、结构、物体、部件及高层运动与关系。作者构建自动标注框架以规模化生成数据，从而系统评测模型的视觉依据推理，为细粒度视觉理解提供了新的评估维度。",
+      "llm_title_zh": "VIGOR：多模态大语言模型视觉理由正确性基准评测",
+      "llm_motivation_cn": "仅凭答案正确性无法判断多模态大模型的输出是否有正确视觉证据支撑。",
+      "llm_method_cn": "提出VIGOR基准，将视觉理由表示为带像素级定位的显式概念并构建自动标注框架。",
+      "llm_result_cn": "在多个抽象层级上系统评测模型的视觉理由正确性与定位质量。",
+      "llm_conclusion_cn": "为细粒度视觉理解与可解释性评估提供了细粒度基准工具。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Fine grained visual understanding through multimodal alignment and visual instruction tuning.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.15448v1",
+      "source": "arxiv",
+      "title": "Semantic Consistency of Vision Tokens: A Vision-Centric Perspective on Multimodal Large Language Models",
+      "abstract": "In computer vision, vision-language and self-supervised encoders are two unique paradigms characterized by global language alignment and high-quality vision-only patch representations, respectively. Multimodal large language models (MLLMs) often use the former because of language alignment, despite the recent rise in vision-centric tasks resembling traditional dense vision tasks that would likely benefit from the high-quality patch representations, raising the question whether self-supervised models could aid MLLMs in vision-centric tasks. To investigate this, we define semantic (in)consistency of patch tokens from language-aligned encoders and identify two sets of tokens, semantically consistent (SCTs) and semantically inconsistent (SITs). Through systematic probing via the removal of SCTs or SITs from the input of modern MLLMs, we show higher reliance on SCTs than SITs, as removal of the former induces larger performance drops. This demonstrates that MLLMs benefit from semantic consistency of vision tokens. With this in mind, we devise a simple yet effective extension of the MLLM training objective that combines traditional language modeling with semantic guidance via minimization of semantic inconsistency. This strategy, named Semantically-Guided Training (SGT), combines the signals of both loss terms to push the vision encoder towards providing semantically consistent tokens, while preserving language alignment. Extensive evaluation shows that SGT outperforms all baselines and MLLMs with specialized vision encoders on vision-centric benchmarks while keeping strong scores on text-centric benchmarks, thus setting state of the art on average across all tasks. Our results highlight the importance of combining language alignment and semantic consistency through the lens of MLLMs rather than independently from them and pave the way towards the design of better MLLM vision encoders.",
+      "authors": [
+        "Nikola {\\DJ}uki\\'c",
+        "Tim Lebailly",
+        "Tinne Tuytelaars"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-11T13:18:51+00:00",
+      "link": "https://arxiv.org/pdf/2611.15448v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Vision-centric analysis of patch tokens for dense fine-grained visual tasks in MLLMs",
+      "llm_evidence_cn": "从视觉中心视角分析多模态大模型的视觉patch令牌，服务稠密细粒度视觉任务",
+      "llm_evidence": "从视觉中心视角分析多模态大模型的视觉patch令牌，服务稠密细粒度视觉任务",
+      "canonical_evidence": "从视觉中心视角分析多模态大模型的视觉patch令牌，服务稠密细粒度视觉任务",
+      "llm_tldr_en": "Analyzes semantic consistency of patch tokens in MLLMs and examines whether self-supervised encoders can supply higher-quality patch representations for vision-centric dense tasks.",
+      "llm_tldr_cn": "该文指出多模态大模型多采用语言对齐的视觉编码器，而视觉中心任务更依赖高质量的纯视觉patch表示，因而定义patch令牌的语义一致性，并区分语义一致与不一致的令牌集合。作者据此分析自监督编码器能否为多模态大模型在稠密视觉任务上提供帮助，为提升细粒度视觉理解中的视觉表示质量提供了诊断视角与改进线索。",
+      "llm_tldr": "该文指出多模态大模型多采用语言对齐的视觉编码器，而视觉中心任务更依赖高质量的纯视觉patch表示，因而定义patch令牌的语义一致性，并区分语义一致与不一致的令牌集合。作者据此分析自监督编码器能否为多模态大模型在稠密视觉任务上提供帮助，为提升细粒度视觉理解中的视觉表示质量提供了诊断视角与改进线索。",
+      "llm_title_zh": "视觉令牌的语义一致性：多模态大语言模型的视觉中心视角",
+      "llm_motivation_cn": "多模态大模型偏好语言对齐编码器，但视觉中心稠密任务更需高质量patch表示。",
+      "llm_method_cn": "定义patch令牌的语义一致性，划分语义一致与不一致令牌并分析自监督编码器的作用。",
+      "llm_result_cn": "揭示不同令牌的语义一致性差异及其对视觉中心任务的影响。",
+      "llm_conclusion_cn": "为改进多模态大模型的细粒度视觉表示提供诊断视角。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Fine grained visual understanding through multimodal alignment and visual instruction tuning.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.29146v2",
+      "source": "arxiv",
+      "title": "RVLM: Fewer Tokens, Better Resolution Scaling, Fine-Grained Spatial Grounding",
+      "abstract": "Vision-Language Models (VLMs) tokenize images using fixed spatial grids, so visual token count grows with pixel area rather than scene content. We propose to group neighboring patches based on their visual appearance, allowing tokens to represent coherent image regions rather than fixed spatial windows. We introduce RVLM, a VLM trained to use regions rather than patches as its visual units. Analyzing region construction for general-purpose VLMs, we find that regions must cover the full image, stay spatially connected during end-to-end training, and preserve fine structure such as small text, while semantic grouping adds little. RVLM therefore partitions images using training-free Felzenszwalb-Huttenlocher segmentation, assigns each ViT patch to a region, and pools patches within each region into a variable-length sequence of visual tokens. The patch-to-region assignment is retained to support spatially precise prediction through coarse-to-fine decoding. Across tasks spanning VQA, pointing, counting, segmentation, and depth estimation, RVLM matches or improves example-weighted task performance while using 21.5% fewer visual tokens than an identically trained patch baseline. The advantage grows with image resolution, reaching a 5.3-point gain while using 51.8% fewer visual tokens at the highest-resolution setting. The gains are largest on spatially demanding tasks, where prior token-reduction methods degrade most sharply. RVLM adds no model parameters and improves inference throughput by up to 35.9%. On unseen pathology and satellite images and on video benchmarks without any video training, RVLM performs on par with the patch baseline while using 2-3$\\times$ fewer visual tokens. These results establish regions as a scalable alternative to patch-based visual representations while preserving the spatial precision required for grounded prediction.",
+      "authors": [
+        "Savya Khosla",
+        "Chris Dongjoo Kim",
+        "Alex Schwing",
+        "Derek Hoiem",
+        "Christopher Clark",
+        "Sangho Lee"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-22T01:59:22+00:00",
+      "link": "https://arxiv.org/pdf/2611.29146v2",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "Region-based visual units enabling fine-grained spatial grounding with fewer tokens",
+      "llm_evidence_cn": "以区域为视觉单元，用更少令牌实现细粒度空间定位",
+      "llm_evidence": "以区域为视觉单元，用更少令牌实现细粒度空间定位",
+      "canonical_evidence": "以区域为视觉单元，用更少令牌实现细粒度空间定位",
+      "llm_tldr_en": "Proposes RVLM, a VLM that uses appearance-grouped regions instead of fixed patch grids as visual units, preserving fine structure and improving resolution scaling and spatial grounding.",
+      "llm_tldr_cn": "该文指出视觉语言模型按固定空间网格切分图像，令牌数量随像素面积而非场景内容增长，造成冗余。作者提出按视觉外观将相邻patch分组成连贯区域，训练RVLM以区域而非patch作为视觉单元，并发现区域需覆盖全图、保持空间连通并保留小结构细节。实验表明该方法在减少令牌的同时改善了分辨率扩展与细粒度空间定位能力。",
+      "llm_tldr": "该文指出视觉语言模型按固定空间网格切分图像，令牌数量随像素面积而非场景内容增长，造成冗余。作者提出按视觉外观将相邻patch分组成连贯区域，训练RVLM以区域而非patch作为视觉单元，并发现区域需覆盖全图、保持空间连通并保留小结构细节。实验表明该方法在减少令牌的同时改善了分辨率扩展与细粒度空间定位能力。",
+      "llm_title_zh": "RVLM：更少令牌、更好的分辨率扩展与细粒度空间定位",
+      "llm_motivation_cn": "固定网格切分使视觉令牌随像素面积增长而冗余，且难以保留场景内容结构。",
+      "llm_method_cn": "用免训练的图分割将patch聚合为区域，训练RVLM以区域作为视觉单元。",
+      "llm_result_cn": "在减少令牌数量的同时改善分辨率扩展与细粒度空间定位。",
+      "llm_conclusion_cn": "区域化视觉单元为高效且细粒度的视觉语言建模提供新思路。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Methods that leverage multimodal large models for fine grained visual recognition and detailed category discrimination.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.30193v1",
+      "source": "arxiv",
+      "title": "Visual-RFT++: Extending Visual Reinforcement Fine-Tuning to Multimodal Tool Use",
+      "abstract": "Reinforcement Fine-Tuning (RFT) has recently become a central paradigm for advancing Large Reasoning Models (LRMs), as demonstrated by systems such as OpenAI's o3 and the R1 series. Despite significant progress in LLMs, how to leverage RFT to unify visual perception, step-by-step reasoning, and agentic tool use into one coherent training paradigm remains an open challenge. In this work, we present Visual Reinforcement Fine-Tuning++ (Visual-RFT++), a unified framework that extends RFT to both visual perception tasks and multimodal agentic workflows, enabling LVLMs to reason with images, act upon images, and evaluate their own outputs using verifiable reward. With Visual-RFT++, open-source LVLMs not only show significant gains on diverse visual perception tasks, but also acquire agentic abilities such as web searching for real-time information and code-based image manipulation (e.g., cropping, rotation, and analysis). Across visual perception tasks, including fine-grained classification, few-shot detection, reasoning grounding, and open-vocabulary detection, Visual-RFT++ delivers strong gains over SFT, including a +24.3 percentage points improvement in one-shot fine-grained classification and +21.0 percentage points on COCO's 4-shot setting and +15.4 percentage points on LVIS with around several hundred samples. To evaluate agentic behaviors, we introduce the Multimodal Agentic Tool Bench (MAT) with MAT-Search and MAT-Coding. Visual-RFT++ surpasses its baseline by +18.6 F1 / +13.0 EM percentage points on MAT-Coding and +10.3 F1 / +8.7 EM percentage points on MAT-Search. It also shows gains of 29.3 F1 and 25.9 EM percentage points on multi-hop QA benchmarks such as 2Wiki and HotpotQA, demonstrating strong cross-modal generalization. Visual-RFT++ introduces a data-efficient and reward-driven framework that strengthens both visual reasoning and agentic adaptability.",
+      "authors": [
+        "Ziyu Liu",
+        "Zeyi Sun",
+        "Xiaoyi Dong",
+        "Yuhang Cao",
+        "Haodong Duan",
+        "Dahua Lin",
+        "Jiaqi Wang",
+        "Yuhang Zang"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-23T07:36:15+00:00",
+      "link": "https://arxiv.org/pdf/2611.30193v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "RFT framework unifying LVLM visual perception and reasoning",
+      "llm_evidence_cn": "统一LVLM视觉感知与推理的强化微调框架",
+      "llm_evidence": "统一LVLM视觉感知与推理的强化微调框架",
+      "canonical_evidence": "统一LVLM视觉感知与推理的强化微调框架",
+      "llm_tldr_en": "Visual-RFT++ extends reinforcement fine-tuning to unify LVLM visual perception, reasoning, and agentic tool use with verifiable rewards, improving diverse visual tasks.",
+      "llm_tldr_cn": "如何用强化微调统一视觉感知、逐步推理与工具使用仍是难题。本文提出Visual-RFT++，将强化微调扩展到视觉感知任务与多模态智能体流程，使LVLM能借助可验证奖励推理、操作并自评输出。实验表明开源LVLM在多种视觉任务上显著提升。该框架为细粒度视觉识别等感知任务提供了可迁移的训练范式。",
+      "llm_tldr": "如何用强化微调统一视觉感知、逐步推理与工具使用仍是难题。本文提出Visual-RFT++，将强化微调扩展到视觉感知任务与多模态智能体流程，使LVLM能借助可验证奖励推理、操作并自评输出。实验表明开源LVLM在多种视觉任务上显著提升。该框架为细粒度视觉识别等感知任务提供了可迁移的训练范式。",
+      "llm_title_zh": "Visual-RFT++：将视觉强化微调扩展到多模态工具使用",
+      "llm_motivation_cn": "现有强化微调尚未统一视觉感知、推理与工具使用。",
+      "llm_method_cn": "提出Visual-RFT++，用可验证奖励将强化微调扩展到视觉感知与智能体流程。",
+      "llm_result_cn": "开源LVLM在多种视觉任务上取得显著提升。",
+      "llm_conclusion_cn": "该统一范式可迁移到细粒度视觉识别等感知任务。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Methods that leverage multimodal large models for fine grained visual recognition and detailed category discrimination.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.34640v1",
+      "source": "arxiv",
+      "title": "PRAM: Activating Latent Multimodal Knowledge through Partwise Reasoning",
+      "abstract": "Emergent cross-modal classification and retrieval enable transfer between modalities without direct paired supervision. However, existing methods often prioritize sample-level alignment, overlooking local discriminative information and partwise statistical relations. To this end, we propose partwise reasoning across modalities (PRAM), which activates latent multimodal knowledge in frozen encoders by composing partwise statistical relations through a shared pivot modality. Specifically, we first present a multi-granularity covariance regularization module that estimates covariances from global and local vectors in two collections of modality-pivot pairs, stabilizing local estimates through adaptive blending with their cross-part means. Second, we devise a pivot-based spectral relational reasoning module that infers global and partwise statistical relations between target modalities through regularized covariance composition and extracts paired projection directions and their correlation strengths via whitening and spectral decomposition. Finally, we introduce a multi-granularity score fusion module that standardizes and fuses matching scores from global and local relations, incorporating task-specific information on pivot associations and class semantics for class prediction and candidate ranking. Extensive experiments across ten datasets demonstrate that PRAM achieves state-of-the-art performance in 16 classification settings and 19 retrieval settings, while exhibiting highly competitive performance in three sensing scenarios.",
+      "authors": [
+        "Haidong Chen",
+        "Ying Guo",
+        "Shangze Li",
+        "Zhongkuan Mao",
+        "Linrui Xu",
+        "Canran Xiao",
+        "Fei Shen",
+        "Tat-Seng Chua"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-25T16:21:29+00:00",
+      "link": "https://arxiv.org/pdf/2611.34640v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "query:fgvr-mllm"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "partwise reasoning activates local discriminative cross-modal knowledge",
+      "llm_evidence_cn": "部件级推理激活局部判别性跨模态知识",
+      "llm_evidence": "部件级推理激活局部判别性跨模态知识",
+      "canonical_evidence": "部件级推理激活局部判别性跨模态知识",
+      "llm_tldr_en": "PRAM activates latent multimodal knowledge in frozen encoders by composing partwise statistical relations through a pivot modality, using multi-granularity covariance regularization for stable local estimates in cross-modal classification and retrieval.",
+      "llm_tldr_cn": "跨模态分类与检索可借助模态间迁移实现无配对监督学习，但现有方法偏重样本级对齐，忽视局部判别信息与部件统计关系。本文提出跨模态部件级推理PRAM，通过共享枢轴模态组合部件统计关系以激活冻结编码器中的潜在知识，并设计多粒度协方差正则与跨部件均值自适应融合来稳定局部估计。实验表明其在跨模态分类与检索上取得提升。",
+      "llm_tldr": "跨模态分类与检索可借助模态间迁移实现无配对监督学习，但现有方法偏重样本级对齐，忽视局部判别信息与部件统计关系。本文提出跨模态部件级推理PRAM，通过共享枢轴模态组合部件统计关系以激活冻结编码器中的潜在知识，并设计多粒度协方差正则与跨部件均值自适应融合来稳定局部估计。实验表明其在跨模态分类与检索上取得提升。",
+      "llm_title_zh": "PRAM：通过部件级推理激活潜在多模态知识",
+      "llm_motivation_cn": "现有跨模态方法偏重样本级对齐，忽视局部判别信息与部件统计关系。",
+      "llm_method_cn": "通过共享枢轴模态组合部件统计关系，并用多粒度协方差正则稳定局部估计。",
+      "llm_result_cn": "在跨模态分类与检索任务上激活冻结编码器的潜在知识并取得提升。",
+      "llm_conclusion_cn": "表明部件级推理有助于利用局部判别信息进行细粒度跨模态识别。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Methods that leverage multimodal large models for fine grained visual recognition and detailed category discrimination.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}

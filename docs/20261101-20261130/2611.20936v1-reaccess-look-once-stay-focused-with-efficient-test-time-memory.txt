@@ -1,0 +1,2647 @@
+ReAccess: Look Once, Stay Focused with Efficient Test Time Memory
+Tianhao Chen1
+Yilong Fan2
+Yuheng Wu1
+Xiaobin Hu3,∗
+Dongman Lee1,∗
+1KAIST
+2Tianjin University
+3National University of Singapore
+ Project Page
+§ Code
+Abstract
+Despite recent advances, vision-language models (VLMs)
+still struggle with fine-grained visual understanding, often
+failing to effectively utilize critical evidence already encoded
+in their visual representations. Existing approaches address
+this limitation through repeated visual processing or explicit
+reasoning, introducing substantial computational overhead.
+In this paper, we propose ReAccess, a lightweight framework
+that preserves and reuses question-relevant visual evidence
+through compact associative memory. Constructed during
+a single visual prefill, the memory supports progressive evi-
+dence retrieval that steers both attention queries and hidden
+representations, enabling effective visual grounding without
+repeated image encoding or explicit reasoning traces. Ex-
+tensive experiments demonstrate consistent improvements
+in both general visual understanding and fine-grained per-
+ception, while achieving substantially faster inference than
+existing reasoning-intensive approaches, demonstrating a
+promising path to efficient multimodal reasoning.
+1. Introduction
+Vision-Language Models (VLMs) [4, 19] have made remark-
+able progress in visual understanding and multimodal rea-
+soning, enabling increasingly capable systems to interpret
+complex scenes. Yet richer visual perception does not al-
+ways translate into more reliable answers [22, 34]. While
+images contain numerous objects, attributes, and spatial rela-
+tionships, answering a question often hinges on a few fine-
+grained clues interpreted in the context of both the question
+and the broader scene. Reliable visual understanding there-
+fore requires more than encoding rich visual information: a
+model must identify task-relevant evidence inside complex
+visual scenes and effectively leverage it during reasoning.
+This highlights a fundamental challenge: bridging the gap
+between visual information encoded by the model and its
+effective utilization in evidence-grounded reasoning.
+Prior work has explored two complementary directions
+to address this challenge. Visual methods [40, 47, 48] focus
+perception on informative regions, while language meth-
+*Co-corresponding authors.
+ods [27, 39] textualize observations through intermediate
+descriptions and reasoning traces. While both directions aim
+to improve evidence utilization, they introduce distinct trade-
+offs: additional visual observations increase computational
+overhead and may disrupt global context, whereas textualiza-
+tion can lose fine-grained details and spatial relations. These
+trade-offs motivate latent reasoning methods [16, 50], which
+aim to preserve visual information without repeated image
+processing or textualization. Beyond these trade-offs, many
+methods require costly fine-tuning, potentially risking catas-
+trophic forgetting [49]. More fundamentally, making richer
+visual information available does not necessarily translate
+into its effective utilization during reasoning. This reveals
+a more critical challenge: improving visual reasoning re-
+quires not only preserving relevant evidence, but selectively
+accessing and integrating it into reasoning.
+Our analysis in Fig. 1 and Tab. 1 provides further insight
+into this challenge. Focusing on informative regions can
+recover overlooked visual details, yet their interpretation still
+benefits from surrounding context. More importantly, as in-
+termediate reasoning text accumulates, attention shifts away
+from the image, weakening the influence of visual evidence
+on predictions. Meanwhile, substantial visual information
+remains recoverable from highly compressed internal rep-
+resentations, suggesting the potential for compact evidence
+preservation. Together, these observations reveal that the
+central difficulty, further explored in Sec. 3, lies not merely
+in preserving visual information, but in keeping relevant
+evidence accessible and influential throughout reasoning.
+These findings motivate a more active role for visual mem-
+ory. Rather than simply introducing additional representa-
+tions, memory should selectively preserve question-relevant
+evidence in a compact form while maintaining access to
+the original visual context. More importantly, the stored
+evidence should be retrieved as the model’s computation
+evolves, directly influencing how it attends to visual infor-
+mation and refines its predictions. The key is therefore to
+connect what evidence is preserved with how that evidence
+is utilized, transforming memory from passive storage into
+an active mechanism for visual reasoning. As evidence rele-
+vance depends on the current input and evolves throughout
+reasoning, such coordination calls for a mechanism that dy-
+namically manages visual evidence during inference.
+1
+arXiv:2611.20936v1  [cs.CV]  16 Nov 2026
+
+
+(a) Global–Local Complementarity
+(b) Evidence Reuse vs. Image Magnification
+(c) Performance Gains by Evidence Attention
+(d) Cost of Explicit Reasoning
+(e) Evidence Attention Decay
+(f) Text–Vision Attention Competition
+Figure 1. Visual evidence accessibility in VLMs. Analysis of focused visual evidence and its utilization during language reasoning.
+We introduce ReAccess, a lightweight test-time evidence
+memory framework that enables direct evidence utilization
+in frozen VLMs. During a single visual prefill, ReAccess
+constructs a compact, question-conditioned associative mem-
+ory while preserving the original visual context. During
+reasoning, successive memory reads retrieve complementary
+visual evidence and integrate it into the model’s native com-
+putation to guide predictions. By unifying selective evidence
+preservation with progressive utilization, ReAccess strength-
+ens visual grounding without repeated image encoding or
+explicit intermediate reasoning.
+Across diverse VLMs and benchmarks, ReAccess con-
+sistently improves visual understanding while achieving a
+better performance–efficiency trade-off than competing ap-
+proaches. Our contributions are as follows:
+• We identify a gap between visual evidence representation
+and utilization, motivating sustained access to relevant
+evidence throughout reasoning.
+• We propose ReAccess, a lightweight test-time memory
+unifying evidence preservation and adaptive utilization to
+enhance visual reasoning in frozen VLMs.
+• We evaluate ReAccess across models and benchmarks
+against various baselines, showing consistent gains and a
+better performance–efficiency trade-off.
+2. Related Work
+2.1. Visual Grounding for Multimodal Reasoning
+Improving visual grounding has motivated interventions
+from both visual and language perspectives. Visual prompt-
+ing methods [14, 43–45] highlight informative regions with
+masks, spatial markers, and crops, helping VLMs focus
+on details in complex scenes. Beyond static visual cues,
+guided search and learned visual operations [30, 40, 47, 48]
+enable models to inspect additional regions as reasoning
+unfolds. From the language perspective, intermediate rea-
+soning traces and reinforcement learning [10, 27, 28, 38] pro-
+mote structured, visually grounded predictions. While these
+approaches highlight the value of evidence selection and
+structured reasoning, additional views or reasoning traces
+do not guarantee that visual evidence remains influential
+throughout generation. ReAccess instead makes previously
+processed evidence directly accessible within the model.
+2.2. Latent Memory and Test-Time Learning
+Recent work [8, 12, 18, 32, 35, 42] explores latent repre-
+sentations for visual reasoning. LVR [16] performs autore-
+gressive visual reasoning by reconstructing visual tokens
+in latent space, while MemVR [50] selectively reinjects en-
+coded visual tokens into intermediate FFN layers to mitigate
+visual forgetting. These advances highlight the importance
+of internal representations, motivating further exploration of
+how to organize and retrieve such information. Along this
+direction, test-time learning methods such as Titans [5] and
+δ-mem [15] use associative memory to retain and retrieve
+long-context information. Building on these advances in
+long-term information management, ReAccess further ex-
+plores the potential of test-time memory for complex visual
+reasoning, organizing visual evidence and directly integrat-
+ing evidence retrieval into the model’s reasoning.
+3. Motivation
+To investigate the gap between visual evidence representa-
+tion and effective utilization, we examine three intercon-
+nected aspects: how relevant evidence is identified within
+2
+
+
+Table 1. Visual evidence recoverability in compact representations.
+Baselines
+Matched Image
+Evidence Type
+Question Only
+Unrelated Image
+Full State
+PCA (16D)
+PCA (64D)
+Random (16D)
+Visual Appearance
+23.5
+21.3
+64.5
+64.3
+65.4
+44.4
+Attribute Grounding
+51.5
+53.5
+85.9
+86.3
+86.6
+84.3
+Spatial Structure
+53.2
+51.0
+89.5
+90.5
+89.8
+78.8
+Physical Properties
+41.6
+40.1
+75.2
+73.7
+70.1
+45.3
+complex scenes, how its accessibility changes during rea-
+soning, and whether it can be preserved in compact internal
+representations using Qwen2.5-VL-7B [4] in Fig. 1.
+Obs. 1: Focused evidence relies on global context. We
+first examine how a frozen VLM utilizes localized evidence
+across full images, oracle crops, and their combination.
+Though relevant regions occupy only 2.8% of visual tokens,
+isolating them reduces accuracy, while adding them to the
+full image improves it (Fig. 1(a)). This contrast highlights
+a key challenge in visual grounding: critical information
+often lies in small regions, yet its interpretation requires
+broader context. Notably, these gains cannot be attributed
+solely to finer visual detail. Adding tokens from unmagni-
+fied relevant visual tokens preserves most of the gains from
+enlarged crops (Fig. 1(b)). More notably, as the model’s
+ability to attend to relevant regions diminishes, the gains
+from additional evidence become increasingly pronounced
+(Fig. 1(c)). This trend further suggests that improving visual
+grounding requires not just finer details, but also effective
+access to critical evidence while preserving global context
+for its interpretation.
+Obs. 2: Explicit reasoning can weaken visual grounding.
+Identifying relevant evidence, however, does not guaran-
+tee its continued influence throughout generation. Since
+VLMs reason through language, explicitly describing visual
+observations offers a natural way to carry evidence into sub-
+sequent reasoning [39]. We examine this using a frozen
+VLM’s native capabilities. Surprisingly, intermediate ev-
+idence descriptions and CoT increase computational cost
+without improving accuracy (Fig. 1(d)). More revealingly,
+our attention analysis shows that the model progressively
+shifts its focus away from relevant image regions as tex-
+tual reasoning unfolds, with larger declines for incorrect
+predictions (Fig. 1(e)). Meanwhile, generated text increas-
+ingly competes with visual input for attention (Fig. 1(f)).
+These observations reveal a deeper limitation of explicit rea-
+soning: visual evidence may lose influence as reliance on
+accumulated text grows. The challenge thus extends beyond
+preserving visual information to making relevant evidence
+effectively accessible when needed. We thus turn to the
+model’s internal representations to assess what visual infor-
+mation remains available for reasoning.
+Obs. 3: Compact representations facilitate visual ev-
+idence access. We further investigate how task-relevant
+visual information is preserved in the hidden representa-
+tions of a frozen VLM. Specifically, we apply dimension-
+ality reduction to the last question-token representations
+[7] and evaluate their ability to recover different types of
+visual evidence through linear probing. Remarkably, low-
+dimensional representations achieve comparable or even
+superior performance to the original high-dimensional states
+on several tasks (Tab. 1). These findings suggest that rich
+representations contain substantial redundancy, while task-
+relevant visual information can remain readily accessible in
+a compact space. Beyond reducing storage and computa-
+tional costs, such compactness provides a promising basis
+for more focused and efficient evidence retrieval, motivating
+a lightweight memory that connects evidence preservation
+with adaptive utilization throughout reasoning.
+4. Method
+The analysis in Sec. 3 highlights two closely related chal-
+lenges: identifying the visual evidence relevant to a question
+and ensuring that it continues to inform the answer. As
+illustrated in Fig. 2, ReAccess addresses both through a
+lightweight test-time evidence memory. Memory Construc-
+tion organizes question-relevant visual relationships into a
+compact state, while Memory Utility recalls and incorpo-
+rates them into the frozen VLM’s native computation. The
+original visual pathway is preserved throughout.
+4.1. Preliminaries
+Given an image I and question Q, let fϕ denote a frozen
+VLM with L Transformer layers. At layer ℓ, we denote the
+visual representations by X(ℓ)
+V
+= {x(ℓ)
+i }N
+i=1, the question
+representation by z(ℓ)
+Q , and the textual state at position t by
+x(ℓ)
+t . Following the standard associative-memory formula-
+tion [26], we use a compact matrix S(ℓ) ∈Rd×d to encode
+visual key–value associations, with a query q retrieving con-
+tent through Sq. Each layer constructs its memory during
+the original prefill for subsequent language states to access.
+We omit the layer index below when clear.
+4.2. Memory Construction
+Spatially aware evidence encoding. Fine-grained evidence
+often depends on both an object’s appearance and its spatial
+surroundings. Preserving these local relationships is there-
+fore important when organizing visual information for later
+retrieval. We project the visual features into compact key
+and value spaces through learnable mappings WK and WV ,
+and incorporate neighboring information using depthwise
+3
+
+
+Image I
+Question Q
+What kind of animal 
+is in the poster?
+Input
+Token Sequence 𝒙𝟏, 𝒙𝟐, 𝒙𝟑, … , 𝒙𝑻
+Image Tokens
+…
+Question Tokens
+…
+Answer Tokens
+…
+Write
+Token  by Token Memory Steering
+Output
+Transformer Layer  l
+Memory Construction
+Visual Token Sequence
+Image Prefill
+Question Prefill
+Autoregressive Generation
+𝑯𝑸
+ℓ#𝟏
+𝑯%
+ℓ
+Question Conditioned 
+Write
+Evidence 
+Memory 𝑴𝒍
+Visual 
+Cue
+Question
+Conditioning
+Evidence 
+Slot
+Memory Utilization
+Visual State
+Question State
+Progressive 
+Reading
+Output
+Steering
+Native
+Attention
+Query
+Steering
+𝑑!
+𝑞!
+𝑑"
+𝑞"
+…
+𝑞#
+𝑞##
+𝑑#
+𝐴𝑡𝑡𝑒𝑛𝑡𝑖𝑜𝑛
+𝑞##
+𝐾
+𝑉
+𝑜#
+𝑜#
+𝑑#
+𝑜##
+Concat
+Project
+Steer
+…
+Visual Encoding
+The animal in 
+the poster is a 
+dove.
+Generated Answer
+Evidence
+Memory
+Retrieved
+Evidence
+…
+Figure 2. Overview of ReAccess. Given an image–question pair, ReAccess constructs a compact associative memory from visual features
+during a single prefill (Memory Construction). The memory is progressively accessed through successive reads to retrieve complementary
+visual evidence, which steers both attention queries and hidden representations of the frozen VLM (Memory Utility).
+convolutions:
+ki = Normalize
+ DWConvK(WKxi)
+
+,
+vi = Normalize
+ DWConvV (WV xi)
+
+.
+(1)
+The keys provide a compact addressing space, while the
+values retain visual content informed by nearby regions,
+establishing the associations on which memory is built.
+Question-conditioned evidence selection. A scene offers
+many possible visual cues, but different questions require dif-
+ferent evidence. Treating all associations equally can dilute
+the information most relevant to the answer. We therefore
+assign question-dependent weights to the spatially enriched
+visual keys:
+αi = softmaxi
+(WszQ)⊤ki
+√
+d
+
+.
+(2)
+These soft weights emphasize informative regions while re-
+taining contributions from the surrounding scene, reflecting
+the complementary role of local evidence and global context
+observed in Sec. 3.
+Associative evidence consolidation. A weighted summary
+would merge distinct visual cues into a single representation,
+limiting their independent recovery as reasoning progresses.
+To preserve their associations for subsequent queries, we
+adopt a standard ridge-based [9] write over the question-
+weighted keys and centered values. Defining ¯v = P
+i αivi
+and C = P
+i αikik⊤
+i , we obtain
+S =
+ X
+i
+αi(vi −¯v)k⊤
+i
+
+P,
+P =
+
+tr(C)
+d
++ λw
+
+(C + λwId)−1.
+(3)
+The regularized mapping stabilizes the associations among
+correlated visual features and retains a queryable representa-
+tion of their differences. Its contents are further shaped by
+the evidence supervision described in Sec. 4.4.
+4.3. Memory Utility
+Progressive evidence recall. Fine-grained visual evidence
+and its surrounding context provide complementary infor-
+mation for visual understanding. However, a single query
+derived from the current textual state may fail to capture
+their interdependencies. We therefore employ two sequen-
+tial reads, allowing the initial readout to refine subsequent
+retrieval and progressively recover complementary evidence.
+With dj,t = RMSNorm(Sqj,t) for j ∈{1, 2}, we compute
+q1,t = Normalize(R1xt),
+q2,t = Normalize(R2xt + Ud1,t),
+rt = [d1,t; d2,t].
+(4)
+By conditioning subsequent retrieval on previously accessed
+evidence, this process facilitates the integration of local de-
+tails and surrounding context, while retaining both represen-
+tations for the current prediction.
+Evidence-guided reasoning. Retrieving relevant evidence
+is useful only when it influences how the VLM processes its
+existing context. We incorporate the readout through residual
+steering of the attention query and output. Let Ot( bQt) de-
+note the native attention output evaluated using the corrected
+query. We compute
+bQt = Qt + gQW∆Qrt,
+bOt = Ot( bQt) + gOW∆Ort.
+(5)
+The query correction guides access to the original visual and
+textual context; the output correction incorporates retrieved
+4
+
+
+evidence into the updated representation. Together, they
+connect memory recall with the computations responsible
+for the answer.
+4.4. Training Recipe
+We train ReAccess on VisCoT [27] with ground-truth evi-
+dence boxes, ensuring no train–test overlap. Lightweight
+memory modules are inserted across all layers of the frozen
+backbone. For Qwen2.5-VL-7B [4], ReAccess requires only
+58M trainable parameters (approximately 0.7% of the full
+model) and one training epoch.
+Self-Guided Evidence Reconstruction. To encourage fine-
+grained evidence preservation, we introduce a self-guided
+reconstruction objective. The frozen VLM serves as its
+own teacher, generating concise evidence descriptions from
+ground-truth crops.
+An auxiliary training-time student
+branch then reconstructs these descriptions using only the
+question and full-image memory, without direct access to
+visual tokens. The reconstruction objective is
+Lev = −
+X
+t
+log pϕ,θ
+ yev
+t
+| yev
+<t, Q, cev, SI,Q
+
+,
+(6)
+where yev denotes the teacher-generated description and cev
+the evidence instruction. By reconstructing details directly
+accessible to the teacher but not the student, this objective
+encourages memory to retain fine-grained evidence.
+Spatially Grounded Retrieval. To align memory access
+with relevant visual regions, we derive a spatial retrieval
+distribution from the associative coefficients:
+π(ℓ)
+i,t,j =
+α(ℓ)
+i
+(k(ℓ)
+i )⊤P (ℓ)q(ℓ)
+j,t
+
+P
+m α(ℓ)
+m
+(k(ℓ)
+m )⊤P (ℓ)q(ℓ)
+j,t
+
+.
+(7)
+Given the evidence-token set B, the grounding objective
+maximizes retrieval mass within the annotated regions:
+µ(ℓ)
+t,j =
+X
+i∈B
+π(ℓ)
+i,t,j,
+Lground = −Et∈TQ,j
+"
+log
+ 
+1
+L
+L
+X
+ℓ=1
+µ(ℓ)
+t,j
+!#
+.
+(8)
+where TQ denotes the question-token positions. This directly
+encourages evidence-grounded memory access without in-
+troducing a separate localization module.
+Complementary Evidence Recall. To prevent successive
+reads from retrieving redundant information, we encourage
+complementary evidence through a diversity objective:
+Ldiv = Eℓ,t,b
+h
+cos2 
+˜d(ℓ,b)
+1,t , ˜d(ℓ,b)
+2,t
+i
+,
+(9)
+where ˜dj,t = Sqj,t denotes the unnormalized readout and b
+indexes the answer and evidence branches. Together with
+the answer-generation loss Lans, the overall objective is
+L = Lans + λevLev + λgroundLground + λdivLdiv.
+(10)
+All annotations and descriptions are used exclusively during
+training. More details are provided in appendix.
+5. Experiments
+5.1. Experimental Setup
+Benchmarks. We comprehensively evaluate ReAccess on
+diverse benchmarks covering general visual understanding,
+fine-grained perception, document understanding, and mul-
+timodal reasoning. These include GQA [11], MMBench
+[20], MMStar [6], TextVQA [29], DocVQA [24], InfoVQA
+[25], ChartQA [23], AI2D [13], OCRBench [21], MMMU
+[46], LogicVista [41], and POPE [17]. We further evaluate
+challenging visual grounding and high-resolution perception
+using HR-Bench (4K/8K) [36], V* [40], and CV-Bench [33].
+More details are provided in the Appendix.
+Baselines. We compare ReAccess against representative
+methods from four paradigms: (a) visual prompting methods,
+including SoM [43], API [45], FGVP [44], and ViCrop [14];
+(b) active visual reasoning methods, including DeepEyes
+[48], Thyme-RL [47], and PixelReasoner [30]; (c) reasoning-
+oriented training methods, including Vision-R1 [10], VLM-
+R1 [28], and PAPO [38]; and (d) latent reasoning methods
+including LVR [16], HyLaR [8], SkiLa [32] and Monet [35].
+Implementation Details. Unless otherwise specified, ex-
+periments use Qwen2.5-VL-7B [4] as the default backbone.
+The evidence memory is configured as a 64 × 64 matrix
+per Transformer layer. The image input pixel budget ranges
+from 256 × 28 × 28 to 4096 × 28 × 28 pixels. Further
+implementation details are provided in the Appendix.
+5.2. Main Results
+Generalization Across VLM Backbones. As shown in
+Tab. 2, ReAccess consistently enhances eight VLM back-
+bones spanning diverse architectures and model scales
+across all twelve benchmarks. Gains are particularly pro-
+nounced on evidence-intensive benchmarks including MM-
+Star, TextVQA, InfoVQA, and ChartQA, which require
+fine-grained visual details and relationships. Meanwhile,
+consistent gains on broader understanding and reasoning
+benchmarks also show that ReAccess complements the in-
+herent capabilities of different backbones. With up to 16.6%
+relative improvement, these results highlight the strong gen-
+eralizability of ReAccess across visual understanding tasks.
+Comparison with Existing Methods. We further evaluate
+ReAccess on fine-grained visual perception and reasoning
+tasks, assessing generalization across input resolutions and
+visual granularity. As shown in Tab. 3, ReAccess consistently
+improves upon the original model despite differing training
+and evaluation resolutions, achieving an average gain of 3.4
+5
+
+
+Table 2. Performance on general visual understanding across various VLM backbones.
+Backbone
+GQA
+MMBench MMStar TextVQA DocVQA InfoVQA ChartQA
+AI2D
+OCRBench MMMU LogicVista POPE
+Qwen2.5-VL-7B [4]
+60.4
+82.2
+56.7
+83.2
+93.3
+78.6
+83.3
+78.7
+84.3
+50.1
+39.1
+86.1
++Ours
+62.1 ↑1.7
+83.7 ↑1.5
+61.6 ↑4.9
+85.0 ↑1.8
+95.2 ↑1.9
+80.5 ↑1.9
+87.6 ↑4.3
+82.6 ↑3.9
+86.7 ↑2.4
+51.0 ↑0.9
+42.4 ↑3.3
+87.9 ↑1.8
+LLaVA-NeXT-7B [19]
+63.0
+64.9
+33.5
+65.4
+66.1
+30.7
+53.5
+63.4
+52.4
+35.8
+26.3
+86.1
++Ours
+64.6 ↑1.6
+67.4 ↑2.5
+36.5 ↑3.0
+67.8 ↑2.4
+70.2 ↑4.1
+35.8 ↑5.1
+55.7 ↑2.2
+65.2 ↑1.8
+53.7 ↑1.3
+37.4 ↑1.6
+29.2 ↑2.9
+88.2 ↑2.1
+Qwen3-VL-8B [3]
+61.8
+83.8
+61.1
+82.7
+94.3
+80.8
+84.6
+82.9
+85.8
+54.0
+35.3
+87.3
++Ours
+63.0 ↑1.2
+86.4 ↑2.6
+65.5 ↑4.4
+84.6 ↑1.9
+95.8 ↑1.5
+83.6 ↑2.8
+89.9 ↑5.3
+84.3 ↑1.4
+88.6 ↑2.8
+55.7 ↑1.7
+39.5 ↑4.2
+88.5 ↑1.2
+InternVL3.5-8B [37]
+58.3
+81.1
+64.6
+74.6
+90.2
+73.6
+84.5
+81.0
+83.7
+58.4
+37.3
+89.7
++Ours
+61.1 ↑2.8
+83.2 ↑2.1
+66.6 ↑2.0
+77.8 ↑3.2
+92.5 ↑2.3
+75.5 ↑1.9
+87.5 ↑3.0
+83.7 ↑2.7
+86.0 ↑2.3
+61.9 ↑3.5
+40.0 ↑2.7
+91.0 ↑1.3
+Qwen2.5-VL-3B [4]
+54.6
+77.8
+55.8
+79.9
+93.0
+74.2
+82.5
+76.2
+79.7
+44.2
+32.8
+86.5
++Ours
+56.7 ↑2.1
+79.3 ↑1.5
+58.4 ↑2.6
+80.8 ↑0.9
+93.2 ↑0.2
+76.9 ↑2.7
+83.8 ↑1.3
+78.3 ↑2.1
+82.7 ↑3.0
+45.6 ↑1.4
+34.4 ↑1.6
+88.3 ↑1.8
+LLaVA-OV-1.5-4B [1]
+55.7
+82.1
+60.5
+76.8
+90.4
+70.1
+84.5
+82.2
+78.7
+51.7
+39.1
+86.0
++Ours
+57.0 ↑1.3
+83.7 ↑1.6
+63.6 ↑3.1
+79.0 ↑2.2
+92.1 ↑1.7
+72.7 ↑2.6
+86.1 ↑1.6
+83.0 ↑0.8
+81.2 ↑2.5
+53.2 ↑1.5
+42.4 ↑3.3
+87.2 ↑1.2
+LLaVA-OV-2-8B [2]
+58.5
+84.7
+65.5
+76.9
+93.0
+72.8
+85.1
+81.9
+77.3
+55.0
+41.7
+88.0
++Ours
+60.0 ↑1.5
+86.7 ↑2.0
+68.9 ↑3.4
+79.7 ↑2.8
+93.5 ↑0.5
+74.3 ↑1.5
+87.4 ↑2.3
+83.5 ↑1.6
+79.2 ↑1.9
+56.7 ↑1.7
+43.1 ↑1.4
+89.4 ↑1.4
+Gemma-3-12B [31]
+47.8
+77.0
+49.9
+72.4
+82.9
+52.0
+58.6
+78.3
+70.7
+46.1
+33.3
+90.2
++Ours
+48.7 ↑0.9
+78.8 ↑1.8
+52.3 ↑2.4
+77.7 ↑5.3
+87.1 ↑4.2
+57.2 ↑5.2
+60.0 ↑1.4
+80.8 ↑2.5
+72.6 ↑1.9
+48.3 ↑2.2
+35.3 ↑2.0
+90.7 ↑0.5
+Table 3. Comparison with representative methods based on Qwen2.5-VL-7B. † denotes single-prefill variants.
+Method
+HR-Bench 4K
+HR-Bench 8K
+V∗
+CV-Bench
+Attribute
+Spatial
+Overall
+Multi-turn
+Thyme-RL [47]
+77.0
+72.0
+84.4
+81.6
+83.3
+78.2
+DeepEyes [48]
+73.9
+71.0
+88.7
+79.0
+84.8
+77.8
+Two-stage
+API [45]
+71.5
+68.5
+80.9
+75.0
+78.5
+78.1
+FGVP-Mask [44]
+71.9
+66.9
+82.6
+79.0
+81.2
+77.2
+FGVP-RBM [44]
+41.1
+42.6
+27.8
+50.0
+36.7
+52.3
+SoM [43]
+51.6
+41.4
+33.0
+65.8
+46.1
+50.1
+ViCrop [14]
+72.1
+67.9
+83.5
+72.4
+79.1
+76.4
+Single-pass
+Qwen2.5-VL-7B [4]
+70.9
+66.9
+81.7
+77.6
+80.1
+77.7
+Vision-R1 [10]
+72.5
+70.9
+80.0
+80.3
+80.1
+75.4
+VLM-R1 [28]
+64.5
+61.6
+80.9
+61.8
+73.3
+64.2
+LVR [16]
+67.5
+64.6
+83.5
+76.3
+80.6
+77.7
+HyLaR [8]
+73.1
+70.4
+83.5
+75.0
+80.1
+75.7
+SkiLa [32]
+72.3
+64.6
+84.4
+81.6
+83.3
+76.9
+Monet [35]
+69.0
+65.4
+83.5
+82.9
+83.3
+66.3
+PAPO [38]
+72.0
+69.1
+81.7
+79.0
+80.6
+78.2
+PixelReasoner [30]
+72.3
+65.9
+80.9
+79.0
+80.1
+77.9
+Thyme-RL† [47]
+72.3
+67.8
+81.7
+80.3
+81.2
+77.5
+DeepEyes† [48]
+71.0
+68.3
+80.9
+75.0
+78.5
+76.3
+ReAccess (Ours)
+73.3
+71.8
+84.4
+82.9
+83.8
+78.8
+percentage points, with gains of up to 5.3 points. We group
+competing baselines by inference procedure: multi-turn, two-
+stage, and single-pass methods. Among them, ReAccess
+ranks among the top performers without fine-tuning the
+VLM backbone or relying on computationally expensive
+inference. Remarkably, it approaches the performance of
+multi-turn methods such as Thyme-RL and DeepEyes, even
+surpassing both on V*-Spatial and CV-Bench. These re-
+sults demonstrate strong generalization to challenging visual
+scenarios while maintaining efficient inference.
+5.3. Understanding Evidence Memory
+Having established the effectiveness of ReAccess, We next
+examine how evidence memory drives these improvements.
+Component Ablations. We investigate how evidence preser-
+vation and utilization jointly contribute to ReAccess (Tab. 4).
+Removing auxiliary supervision consistently degrades per-
+formance, with the absence of spatial grounding reducing
+HR-Bench 8K accuracy by 3.9 points. This suggests that
+preserving visual information alone is insufficient without
+reliable access to relevant evidence. More importantly, ef-
+fective retrieval must translate into meaningful changes in
+model computation. Removing output steering, for instance,
+causes a substantial 9.2 points drop on V*-Spatial, while
+the remaining architectural ablations further highlight the
+importance of question-guided and progressive evidence inte-
+gration. Together, these findings demonstrate that ReAccess
+benefits not merely from retaining visual evidence, but from
+making it accessible and actionable throughout reasoning.
+Memory Intervention. To assess the role of stored evidence,
+we investigate how the relevance and availability of visual
+information affect model performance.
+6
+
+
+Table 4. Component Ablations of ReAccess.
+Training Objectives
+Architecture
+Evaluation Benchmarks
+Configuration
+Lev
+Lground
+Ldiv
+Q O Q-Cond. Prog. HR-4K HR-8K V∗-Attr. V∗-Spat. V∗-Overall TextVQA POPE
+Full
+✓
+✓
+✓
+✓✓
+✓
+✓
+73.3
+71.8
+84.4
+82.9
+83.8
+85.0
+87.9
+Training objective ablations
+Evidence reconstruction
+✗
+✓
+✓
+71.6
+69.8
+82.6
+79.0
+81.2
+83.4
+87.2
+Grounding
+✓
+✗
+✓
+72.0
+67.9
+80.9
+77.6
+79.6
+84.2
+86.7
+Diversity
+✓
+✓
+✗
+72.4
+70.8
+83.5
+80.3
+82.2
+84.6
+87.3
+Architecture ablations
+Query steering
+✗✓
+✓
+✓
+72.8
+70.5
+83.5
+77.6
+81.2
+84.6
+86.8
+Output steering
+✓✗
+✓
+✓
+73.0
+70.3
+81.7
+73.7
+78.5
+84.7
+87.6
+Question conditioning
+✓✓
+✗
+✓
+72.1
+69.1
+84.4
+76.3
+81.2
+84.0
+87.0
+Progressive reading
+✓✓
+✓
+✗
+72.5
+71.3
+82.6
+81.6
+82.2
+84.6
+87.2
+Table 5. Assessing the Contribution of Evidence Memory
+HR-Bench
+V*
+Memory Setting
+4K
+8K
+Attr.
+Spatial
+Overall
+Original
+73.3
+71.8
+84.4
+82.9
+83.8
+Wrong-Image
+69.6
+66.1
+80.0
+76.3
+78.5
+Wrong-Question
+71.3
+68.4
+82.6
+79.0
+81.2
+Zero-Memory
+70.9
+66.9
+81.7
+77.6
+80.1
+V*-Attribute
+V*-Spatial
+V*-Overall
+78
+80
+82
+84
+86
+Accuracy (%)
+84.4
+82.9
+83.8
+83.2
+82.9
+83.1
+80.9
+80.3
+80.6
+Original
+Random mask
+Evidence mask
+Figure 3. Causal evidence intervention on V*Bench.
+Global Memory Replacement. We replace memory with vari-
+ants constructed from an unrelated image or a mismatched
+question, alongside a zero-memory setting equivalent to the
+frozen VLM (Tab. 5). Both reduce performance, highlight-
+ing the importance of task-aligned memory. Wrong-image
+memory even underperforms zero memory, suggesting that
+irrelevant evidence can impair predictions.
+Regional Evidence Masking. To further test the model’s
+reliance on specific visual evidence, we exclude ground-
+truth evidence regions during memory construction without
+altering the original image input (Fig. 3). Masking ground-
+truth evidence causes larger performance drops than random
+masking, especially for spatial reasoning. These results
+provide stronger causal evidence that ReAccess benefits
+from retaining and accessing task-relevant evidence rather
+than merely adding memory representations.
+Visualizing Evidence Utilization. To illustrate how ReAc-
+cess preserves and retrieves visual evidence from its evidence
+memory, Fig. 4 contrasts original attention patterns with two
+successive memory readouts. The original model fails to ad-
+equately capture critical evidence, overlooking the bird’s leg
+Table 6. Effect of memory size on visual understanding.
+Memory Size
+HR-Bench
+V*
+TextVQA
+4K
+8K
+Attr. Spatial Overall
+128 × 128
+71.8
+69.8
+81.7
+79.0
+80.6
+84.7
+64 × 64 (default) 73.3
+71.8
+84.4
+82.9
+83.8
+85.0
+32 × 32
+73.1
+71.5
+83.5
+81.6
+82.7
+84.6
+16 × 16
+72.8
+71.0
+82.6
+81.6
+82.2
+84.1
+and struggling to identify the region surrounding the bench,
+leading to incorrect predictions. In contrast, ReAccess pro-
+gressively retrieves complementary evidence from memory:
+successive reads focus on the bird’s bill and leg, while the
+bench example proceeds from locating the object to identify-
+ing its surrounding path. These examples demonstrate how
+progressive evidence retrieval strengthens visual grounding
+and improves prediction accuracy.
+5.4. Designing Effective Evidence Memory
+Inference Efficiency. Beyond improving visual understand-
+ing, ReAccess achieves a favorable balance between accu-
+racy and computational efficiency. As shown in Fig. 5, ReAc-
+cess incurs only approximately 6% additional latency over
+the frozen model on average, achieving the lowest inference
+latency among competing methods across diverse resolu-
+tion settings. Unlike approaches that rely on task-dependent
+reasoning traces, ReAccess retrieves evidence directly from
+hidden states, maintaining a consistent procedure regard-
+less of task complexity. Consequently, ReAccess achieves
+an average speedup of approximately 10× over methods
+such as Thyme-RL and DeepEyes, reaching up to 33× on
+reasoning-intensive benchmarks such as MMMU. These
+results demonstrate that ReAccess achieves strong visual
+understanding without costly explicit reasoning. Moreover,
+anomalous generations in competing methods can prolong
+inference and lead to incorrect answers. Even when these
+methods are evaluated solely on non-anomalous generations,
+ReAccess still achieves the lowest latency and exhibits no
+such anomalies (see appendix for further analysis).
+7
+
+
+Does the bird in the picture have brown bill and brown leg?
+Where is the bench?
+No
+Yes
+Park
+Path
+Only focus on bill
+Focus on bill first
+Focus on leg next
+Sparsely distributed
+Localize the bench
+Identify its surrounding region
+Figure 4. Qualitative visualization of evidence preservation and utilization through ReAccess memory.
+0
+5
+10
+15
+20
+25
+Latency (s / sample)
+Frozen
+ReAccess
+PixelReasoner
+LVR
+PAPO
+VLM-R1
+API
+FGVP-mask
+Vision-R1
+FGVP-RBM
+HyLaR
+SkiLa
+Monet
+DeepEyes
+Thyme
+ViCrop
+SoM
+3.79
+3.98
+4.13
+4.26
+7.70
+8.00
+8.26
+8.28
+8.36
+8.47
+8.86
+9.32
+10.40
+13.50
+13.73
+21.80
+25.43
+HR-8K
+0
+5
+10
+15
+Latency (s / sample)
+Frozen
+ReAccess
+PixelReasoner
+LVR
+API
+FGVP-mask
+FGVP-RBM
+PAPO
+Vision-R1
+VLM-R1
+SkiLa
+HyLaR
+Monet
+SoM
+DeepEyes
+ViCrop
+Thyme
+3.17
+3.34
+3.54
+3.68
+4.98
+5.96
+6.55
+6.94
+7.02
+8.09
+8.31
+8.56
+10.89
+12.23
+12.54
+13.13
+14.36
+HR-4K
+0
+2
+4
+6
+8
+10
+Latency (s / sample)
+Frozen
+ReAccess
+LVR
+API
+PixelReasoner
+FGVP-mask
+PAPO
+Vision-R1
+FGVP-RBM
+VLM-R1
+SkiLa
+ViCrop
+DeepEyes
+HyLaR
+SoM
+Thyme
+Monet
+0.89
+0.95
+1.35
+2.14
+2.66
+2.85
+2.94
+3.02
+3.17
+3.28
+3.60
+3.63
+3.85
+4.51
+4.80
+8.30
+9.88
+V*
+0
+5
+10
+Latency (s / sample)
+Frozen
+ReAccess
+LVR
+ViCrop
+API
+FGVP-mask
+FGVP-RBM
+SoM
+Vision-R1
+PAPO
+PixelReasoner
+VLM-R1
+SkiLa
+DeepEyes
+HyLaR
+Thyme
+Monet
+0.28
+0.31
+0.78
+1.24
+1.56
+1.79
+1.96
+2.23
+3.81
+5.30
+5.71
+7.35
+7.45
+7.71
+7.79
+10.98
+12.31
+MMMU
+Figure 5. Inference efficiency comparison in different scenario
+Memory Capacity. We next examine how memory capacity
+affects visual evidence preservation and utilization in Tab. 6.
+Increasing memory size from 16×16 to 64×64 consistently
+improves performance, indicating that fine-grained evidence
+preservation requires sufficient capacity. However, further
+expanding it to 128 × 128 leads to performance degradation.
+This highlights the distinction between information retention
+and effective retrieval: larger memories may retain more
+visual detail, but can also introduce redundant or irrelevant
+associations competing with task-relevant evidence during
+retrieval. Consequently, greater capacity does not necessarily
+yield more useful evidence for reasoning. The 64 × 64 con-
+figuration best balances evidence preservation and retrieval
+selectivity, reinforcing the effectiveness of compact memory.
+Layer Insertion Depth. We further investigate the effect
+of memory insertion depth in Tab. 7. Enabling memory
+access across all layers achieves the strongest performance,
+particularly on challenging fine-grained visual understanding
+Table 7. Effect of memory insertion depth on performance.
+Depth
+HR-Bench
+V*
+TextVQA
+4K
+8K
+Attr. Spatial Overall
+Full
+73.3
+71.8
+84.4
+82.9
+83.8
+85.0
+Shallow 72.0
+68.9
+80.9
+75.0
+78.5
+84.6
+Middle
+72.5
+69.0
+83.5
+80.3
+82.2
+84.0
+Deep
+72.1
+68.8
+81.7
+77.6
+80.1
+82.9
+tasks, suggesting that visual evidence is most effectively
+utilized when it can influence representations throughout
+the backbone. Among partial-layer configurations, middle-
+layer insertion performs best overall, achieving 80.3% on
+V*-Spatial, compared with 75.0% and 77.6% for shallow and
+deep insertion, respectively. This suggests that intermediate
+layers offer a favorable balance between semantic abstraction
+and subsequent evidence integration. In contrast, shallow-
+layer representations may lack sufficient task-level context
+to guide evidence retrieval, while deep-layer insertion leaves
+limited opportunities for retrieved information to influence
+downstream computation. Full-depth insertion overcomes
+these limitations by allowing question-relevant evidence to
+be progressively incorporated as representations evolve.
+6. Conclusion
+We presented ReAccess, a lightweight framework bridg-
+ing visual evidence representation and utilization in VLMs.
+ReAccess enhances visual grounding by progressively in-
+tegrating evidence from compact memory into native com-
+putation. With a single prefill, ReAccess improves visual
+understanding across diverse VLMs and benchmarks with
+8
+
+
+minimal overhead. Further analyses show that these gains
+stem from accessing stored evidence rather than additional
+representations or computation. Our findings highlight that
+effective visual reasoning depends not only on perception,
+but also on retaining and accessing visual evidence, offering
+a promising direction for efficient multimodal reasoning.
+LLM Usage Statement
+We used ChatGPT (OpenAI) to assist with code implemen-
+tation and language polishing of the manuscript, including
+improvements to grammar, clarity, and readability. All AI-
+assisted content was reviewed and refined by the authors,
+who take full responsibility for the final implementation and
+scientific content.
+References
+[1] Xiang An, Yin Xie, Kaicheng Yang, Wenkang Zhang, Xiuwei
+Zhao, Zheng Cheng, Yirui Wang, Songcen Xu, Changrui
+Chen, Didi Zhu, et al. Llava-onevision-1.5: Fully open frame-
+work for democratized multimodal training. arXiv preprint
+arXiv:2509.23661, 2025. 6
+[2] Xiang An, Yin Xie, Feilong Tang, Yunyao Yan, Huajie Tan,
+Didi Zhu, Changrui Chen, Xiuwei Zhao, Bin Qin, Kaicheng
+Yang, et al. Llava-onevision-2: Towards next-generation
+perceptual intelligence. arXiv preprint arXiv:2605.25979,
+2026. 6
+[3] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui
+Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao,
+Chunjiang Ge, Wenbin Ge, Zhifang Guo, Qidong Huang,
+Jie Huang, Fei Huang, Binyuan Hui, Shutong Jiang, Zhao-
+hai Li, Mingsheng Li, Mei Li, Kaixin Li, Zicheng Lin, Jun-
+yang Lin, Xuejing Liu, Jiawei Liu, Chenglong Liu, Yang Liu,
+Dayiheng Liu, Shixuan Liu, Dunjie Lu, Ruilin Luo, Chenxu
+Lv, Rui Men, Lingchen Meng, Xuancheng Ren, Xingzhang
+Ren, Sibo Song, Yuchong Sun, Jun Tang, Jianhong Tu, Jian-
+qiang Wan, Peng Wang, Pengfei Wang, Qiuyue Wang, Yuxuan
+Wang, Tianbao Xie, Yiheng Xu, Haiyang Xu, Jin Xu, Zhibo
+Yang, Mingkun Yang, Jianxin Yang, An Yang, Bowen Yu, Fei
+Zhang, Hang Zhang, Xi Zhang, Bo Zheng, Humen Zhong, Jin-
+gren Zhou, Fan Zhou, Jing Zhou, Yuanzhi Zhu, and Ke Zhu.
+Qwen3-vl technical report. arXiv preprint arXiv:2511.21631,
+2025. 6
+[4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge,
+Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang,
+Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhaohai Li,
+Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren Fu, Yiheng
+Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen Cheng, Hang
+Zhang, Zhibo Yang, Haiyang Xu, and Junyang Lin. Qwen2.5-
+vl technical report. arXiv preprint arXiv:2502.13923, 2025.
+1, 3, 5, 6
+[5] Ali Behrouz, Peilin Zhong, and Vahab Mirrokni. Titans:
+Learning to memorize at test time. Advances in Neural Infor-
+mation Processing Systems, 38:113506–113543, 2026. 2
+[6] Lin Chen, Jinsong Li, Xiaoyi Dong, Pan Zhang, Yuhang Zang,
+Zehui Chen, Haodong Duan, Jiaqi Wang, Yu Qiao, Dahua
+Lin, et al. Are we on the right way for evaluating large
+vision-language models? Advances in Neural Information
+Processing Systems, 37:27056–27087, 2024. 5
+[7] Tianhao Chen, Yuheng Wu, Kelu Yao, Xiaogang Xu, Xiaobin
+Hu, and Dongman Lee. Last but not least: Boundary atten-
+tion calibration for multimodal kv cache compression. arXiv
+preprint arXiv:2606.14782, 2026. 3
+[8] Tao Cheng, Shi-Zhe Chen, Hao Zhang, Yixin Qin, Jinwen
+Luo, and Zheng Wei. Hylar: Hybrid latent reasoning with
+decoupled policy optimization. In European Conference on
+Computer Vision, pages 613–630. Springer, 2026. 2, 5, 6
+[9] Arthur E Hoerl and Robert W Kennard. Ridge regression: Bi-
+ased estimation for nonorthogonal problems. Technometrics,
+12(1):55–67, 1970. 4
+[10] Wenxuan Huang, Bohan Jia, Shaosheng Cao, Zheyu Ye, Zhe
+Xu, Yao Hu, Shaohui Lin, et al. Vision-r1: Incentivizing
+reasoning capability in multimodal large language models. In
+International Conference on Learning Representations, pages
+63794–63812, 2026. 2, 5, 6
+[11] Drew A Hudson and Christopher D Manning. Gqa: A new
+dataset for real-world visual reasoning and compositional
+question answering. In 2019 IEEE/CVF Conference on Com-
+puter Vision and Pattern Recognition (CVPR), pages 6693–
+6702. IEEE, 2019. 5
+[12] Byungwoo Jeon, Yoonwoo Jeong, Hyunseok Lee, Minsu
+Cho, and Jinwoo Shin. Vision-aligned latent reasoning for
+multi-modal large language model. In Proceedings of the
+43rd International Conference on Machine Learning, pages
+51151–51168. PMLR, 2026. 2
+[13] Aniruddha Kembhavi, Mike Salvato, Eric Kolve, Minjoon
+Seo, Hannaneh Hajishirzi, and Ali Farhadi. A diagram is
+worth a dozen images. In European conference on computer
+vision, pages 235–251. Springer, 2016. 5
+[14] Mahyar Khayatkhoei, Prateek Chhikara, Filip Ilievski, et al.
+Mllms know where to look: Training-free perception of small
+visual details with multimodal llms. In International Con-
+ference on Learning Representations, pages 68194–68213,
+2025. 2, 5, 6
+[15] Jingdi Lei, Di Zhang, Junxian Li, Weida Wang, Kaixuan
+Fan, Xiang Liu, Qihan Liu, Xiaoteng Ma, Baian Chen, and
+Soujanya Poria. δ-mem: Efficient online memory for large
+language models, 2026. 2
+[16] Bangzheng Li, Ximeng Sun, Jiang Liu, Ze Wang, Jialian Wu,
+Xiaodong Yu, Emad Barsoum, Muhao Chen, and Zicheng
+Liu. Latent visual reasoning. In International Conference on
+Learning Representations, pages 148076–148090, 2026. 1, 2,
+5, 6
+[17] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Wayne Xin
+Zhao, and Ji-Rong Wen. Evaluating object hallucination in
+large vision-language models. In Proceedings of the 2023
+Conference on Empirical Methods in Natural Language Pro-
+cessing, pages 292–305, Singapore, 2023. Association for
+Computational Linguistics. 5
+[18] Chengzhi Liu, Yuzhe Yang, Yue Fan, Qingyu Wei, Sheng Liu,
+and Xin Eric Wang. Reasoning within the mind: Dynamic
+multimodal interleaving in latent space, 2025. 2
+9
+
+
+[19] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee.
+Visual instruction tuning. Advances in neural information
+processing systems, 36:34892–34916, 2023. 1, 6
+[20] Yuan Liu, Haodong Duan, Yuanhan Zhang, Bo Li, Songyang
+Zhang, Wangbo Zhao, Yike Yuan, Jiaqi Wang, Conghui He,
+Ziwei Liu, et al. Mmbench: Is your multi-modal model an
+all-around player?
+In European conference on computer
+vision, pages 216–233. Springer, 2024. 5
+[21] Yuliang Liu, Zhang Li, Mingxin Huang, Biao Yang, Wenwen
+Yu, Chunyuan Li, Xu-Cheng Yin, Cheng-Lin Liu, Lianwen
+Jin, and Xiang Bai. Ocrbench: on the hidden mystery of
+ocr in large multimodal models. Science China Information
+Sciences, 67(12):220102, 2024. 5
+[22] Zhining Liu, Ziyi Chen, Hui Liu, Chen Luo, Xianfeng
+Tang, Suhang Wang, Jingying Zeng, Zhenwei Dai, Zhan Shi,
+Tianxin Wei, et al. Seeing but not believing: Probing the
+disconnect between visual attention and answer correctness
+in vlms. In International Conference on Learning Represen-
+tations, pages 72849–72876, 2026. 1
+[23] Ahmed Masry, Jia Qing Tan, Shafiq Joty, Enamul Hoque,
+et al. Chartqa: A benchmark for question answering about
+charts with visual and logical reasoning. In Findings of the
+association for computational linguistics: ACL 2022, pages
+2263–2279, 2022. 5
+[24] Minesh Mathew, Dimosthenis Karatzas, and CV Jawahar.
+Docvqa: A dataset for vqa on document images. In 2021
+IEEE Winter Conference on Applications of Computer Vision
+(WACV), pages 2199–2208. IEEE, 2021. 5
+[25] Minesh Mathew, Viraj Bagal, Rub`en Tito, Dimosthenis
+Karatzas, Ernest Valveny, and CV Jawahar. Infographicvqa.
+In 2022 IEEE/CVF Winter Conference on Applications of
+Computer Vision (WACV), pages 2582–2591. IEEE, 2022. 5
+[26] Imanol Schlag, Kazuki Irie, and J¨urgen Schmidhuber. Linear
+transformers are secretly fast weight programmers. In Inter-
+national conference on machine learning, pages 9355–9366.
+PMLR, 2021. 3
+[27] Hao Shao, Shengju Qian, Han Xiao, Guanglu Song, Zhuofan
+Zong, Letian Wang, Yu Liu, and Hongsheng Li. Visual cot:
+Advancing multi-modal language models with a comprehen-
+sive dataset and benchmark for chain-of-thought reasoning.
+Advances in Neural Information Processing Systems, 37:8612–
+8642, 2024. 1, 2, 5
+[28] Haozhan Shen, Peng Liu, Jingcheng Li, Chunxin Fang, Yibo
+Ma, Jiajia Liao, Qiaoli Shen, Zilun Zhang, Kangjia Zhao,
+Qianqian Zhang, et al.
+Vlm-r1: A stable and generaliz-
+able r1-style large vision-language model. arXiv preprint
+arXiv:2504.07615, 2025. 2, 5, 6
+[29] Amanpreet Singh, Vivek Natarajan, Meet Shah, Yu Jiang, Xin-
+lei Chen, Dhruv Batra, Devi Parikh, and Marcus Rohrbach.
+Towards vqa models that can read. In 2019 IEEE/CVF Con-
+ference on Computer Vision and Pattern Recognition (CVPR),
+pages 8309–8318. IEEE, 2019. 5
+[30] Alex Su, Haozhe Wang, Weiming Ren, Fangzhen Lin, and
+Wenhu Chen. Pixel reasoner: Incentivizing pixel space rea-
+soning via curiosity-driven reinforcement learning. Advances
+in Neural Information Processing Systems, 38:8222–8251,
+2026. 2, 5, 6
+[31] Gemma Team, Aishwarya Kamath, Johan Ferret, Shreya
+Pathak, Nino Vieillard, Ramona Merhej, Sarah Perrin, Ta-
+tiana Matejovicova, Alexandre Ram´e, Morgane Rivi`ere, et al.
+Gemma 3 technical report. arXiv preprint arXiv:2503.19786,
+2025. 6
+[32] Jintao Tong, Jiaqi Gu, Yujing Lou, Lubin Fan, Yixiong
+Zou, Yue Wu, Jieping Ye, and Ruixuan Li.
+Sketch-in-
+latents: Eliciting unified reasoning in mllms. arXiv preprint
+arXiv:2512.16584, 2025. 2, 5, 6
+[33] Shengbang Tong, Ellis Brown, Penghao Wu, Sanghyun Woo,
+Manoj Middepogu, Sai C Akula, Jihan Yang, Shusheng Yang,
+Adithya Iyer, Xichen Pan, et al. Cambrian-1: A fully open,
+vision-centric exploration of multimodal llms. Advances in
+Neural Information Processing Systems, 37:87310–87356,
+2024. 5
+[34] Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann
+LeCun, and Saining Xie. Eyes wide shut? exploring the visual
+shortcomings of multimodal llms. In 2024 IEEE/CVF Con-
+ference on Computer Vision and Pattern Recognition (CVPR),
+pages 9568–9578. IEEE, 2024. 1
+[35] Qixun Wang, Yang Shi, Yifei Wang, Yuanxing Zhang, Pengfei
+Wan, Kun Gai, Xianghua Ying, and Yisen Wang. Monet:
+Reasoning in latent visual space beyond image and language.
+In Proceedings of the IEEE/CVF Conference on Computer
+Vision and Pattern Recognition, pages 12030–12040, 2026.
+2, 5, 6
+[36] Wenbin Wang, Liang Ding, Minyan Zeng, Xiabin Zhou, Li
+Shen, Yong Luo, Wei Yu, and Dacheng Tao. Divide, conquer
+and combine: A training-free framework for high-resolution
+image perception in multimodal large language models. In
+Proceedings of the AAAI Conference on Artificial Intelligence,
+pages 7907–7915, 2025. 5
+[37] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long
+Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Shenglong
+Ye, Jie Shao, et al. Internvl3. 5: Advancing open-source
+multimodal models in versatility, reasoning, and efficiency.
+arXiv preprint arXiv:2508.18265, 2025. 6
+[38] Zhenhailong Wang, Xuehang Guo, Sofia Stoica, Haiyang Xu,
+Hongru Wang, Hyeonjeong Ha, Xiusi Chen, Yangyi Chen,
+Ming Yan, Fei Huang, et al. Perception-aware policy optimiza-
+tion for multimodal reasoning. In International Conference
+on Learning Representations, pages 80502–80530, 2026. 2,
+5, 6
+[39] Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten Bosma,
+Fei Xia, Ed Chi, Quoc V Le, Denny Zhou, et al. Chain-of-
+thought prompting elicits reasoning in large language models.
+Advances in neural information processing systems, 35:24824–
+24837, 2022. 1, 3
+[40] Penghao Wu and Saining Xie. V*: Guided visual search as a
+core mechanism in multimodal llms. In 2024 IEEE/CVF Con-
+ference on Computer Vision and Pattern Recognition (CVPR),
+pages 13084–13094. IEEE, 2024. 1, 2, 5
+[41] Yijia Xiao, Edward Sun, Tianyu Liu, and Wei Wang. Log-
+icvista: Multimodal llm logical reasoning benchmark in visual
+contexts. arXiv preprint arXiv:2407.04973, 2024. 5
+[42] Tianrun Xu, Yue Sun, Qixun Wang, Jingyi Lu, Yuan Wang,
+Tianren Zhang, Longteng Guo, Fengyun Rao, Jing Lyu, Feng
+10
+
+
+Chen, and Jing Liu. Semantic-enriched latent visual reason-
+ing. In Proceedings of the 43rd International Conference on
+Machine Learning, pages 141809–141832. PMLR, 2026. 2
+[43] Jianwei Yang, Hao Zhang, Feng Li, Xueyan Zou, Chunyuan
+Li, and Jianfeng Gao.
+Set-of-mark prompting unleashes
+extraordinary visual grounding in gpt-4v.
+arXiv preprint
+arXiv:2310.11441, 2023. 2, 5, 6
+[44] Lingfeng Yang, Yueze Wang, Xiang Li, Xinlong Wang, and
+Jian Yang.
+Fine-grained visual prompting.
+Advances in
+Neural Information Processing Systems, 36:24993–25006,
+2023. 5, 6
+[45] Runpeng Yu, Weihao Yu, and Xinchao Wang. Attention
+prompting on image for large vision-language models. In
+European Conference on Computer Vision, pages 251–268.
+Springer, 2024. 2, 5, 6
+[46] Xiang Yue, Yuansheng Ni, Kai Zhang, Tianyu Zheng, Ruoqi
+Liu, Ge Zhang, Samuel Stevens, Dongfu Jiang, Weiming Ren,
+Yuxuan Sun, et al. Mmmu: A massive multi-discipline mul-
+timodal understanding and reasoning benchmark for expert
+agi. In Proceedings of the IEEE/CVF conference on computer
+vision and pattern recognition, pages 9556–9567, 2024. 5
+[47] Yi-Fan Zhang, Xingyu Lu, Shukang Yin, Chaoyou Fu, Wei
+Chen, Xiao Hu, Bin Wen, Kaiyu Jiang, Changyi Liu, Tianke
+Zhang, et al. Thyme: Think beyond images. arXiv preprint
+arXiv:2508.11630, 2025. 1, 2, 5, 6
+[48] Ziwei Zheng, Minghao Yang, Jack Hong, Chenxiao Zhao,
+Guohai Xu, Le Yang, and Chao Shen. Deepeyes: Incentiviz-
+ing” thinking with images” via reinforcement learning. In
+International Conference on Learning Representations, pages
+126775–126798, 2026. 1, 2, 5, 6
+[49] Didi Zhu, Zhongyisun Sun, Zexi Li, Tao Shen, Ke Yan,
+Shouhong Ding, Chao Wu, and Kun Kuang. Model tailor:
+Mitigating catastrophic forgetting in multi-modal large lan-
+guage models. In Proceedings of the 41st International Con-
+ference on Machine Learning, pages 62581–62598. PMLR,
+2024. 1
+[50] Xin Zou, Yizhou Wang, Yibo Yan, Yuanhuiyi Lyu, Kening
+Zheng, Sirui Huang, Junkai Chen, Peijie Jiang, Jia Liu, Chang
+Tang, et al. Look twice before you answer: Memory-space
+visual retracing for hallucination mitigation in multimodal
+large language models. arXiv preprint arXiv:2410.03577,
+2024. 1, 2
+11
+
+
+ReAccess: Look Once, Stay Focused with Efficient Test Time Memory
+Supplementary Material
+Overview. This appendix provides additional details and
+analyses to complement the main paper. We first elaborate
+on the implementation of ReAccess, including mathematical
+derivations, training objectives, and hyperparameter config-
+urations. We then provide details for the evaluated VLM
+backbones and benchmarks, followed by a validation of the
+robustness and stability of our proposed method.
+7. Implementation Details
+7.1. Detailed Memory Formulation
+Visual Feature Preparation. ReAccess constructs an inde-
+pendent associative memory at each language Transformer
+layer. Given visual representations {xi}N
+i=1 with hidden
+dimension H, learnable projections transform them into a
+compact space of dimension d. We further incorporate local
+spatial context through depthwise convolutions:
+ki = unit (DWConvK(WKxi)) ,
+vi = RMSNorm (DWConvV (WV xi)) ,
+(11)
+where ki, vi ∈Rd, and unit(·) denotes ℓ2 normalization.
+The question representation zQ is formed by averag-
+ing the textual representations preceding the assistant re-
+sponse, using token embeddings at the first layer. Question-
+dependent weights are then computed as
+αi = softmaxi
+(WszQ)⊤ki
+√
+d
+
+.
+(12)
+These weights determine the relative contribution of visual
+associations during memory construction.
+Closed-Form Associative Writing. We interpret memory
+construction as a regularized regression problem over the
+question-weighted visual associations. To distinguish indi-
+vidual visual features from their shared component, we first
+center the values using their weighted mean:
+¯v =
+N
+X
+i=1
+αivi.
+(13)
+We define the weighted second-moment matrix and the key-
+value association matrix as
+C =
+N
+X
+i=1
+αikik⊤
+i ,
+B =
+N
+X
+i=1
+αi(vi −¯v)k⊤
+i .
+(14)
+The corresponding weighted ridge-regression objective is
+J (A) =
+N
+X
+i=1
+αi ∥Aki −(vi −¯v)∥2
+2 + λ∥A∥2
+F ,
+(15)
+where λ > 0 controls regularization.
+Proposition (Scaled Ridge Solution). For fixed visual
+features and question-dependent weights, the memory con-
+structed by ReAccess is a scaled solution of the weighted
+ridge-regression objective in Eq. (15).
+Proof. Expanding the objective and differentiating with re-
+spect to A yields
+∇AJ = 2
+X
+i
+αi (Aki −(vi −¯v)) k⊤
+i + 2λA
+= 2(AC −B + λA).
+(16)
+Setting the gradient to zero gives
+A(C + λI) = B.
+(17)
+Since C is positive semidefinite and λ > 0, the matrix
+C + λI is positive definite and therefore invertible. The
+unique solution is
+A∗= B(C + λI)−1.
+(18)
+ReAccess applies an additional scale calibration to this
+solution. Specifically, defining
+c = tr(C)
+d
++ λ,
+P = c(C + λI)−1,
+(19)
+the resulting memory is
+S = BP = cA∗.
+(20)
+Thus, the constructed memory is a scaled ridge-regression
+solution specialized to the current visual representations and
+question.
+□
+This formulation provides a closed-form test-time adapta-
+tion mechanism without gradient-based updates. Each layer
+stores a fixed d × d matrix, whose size is independent of the
+number of visual tokens. After feature projection, construct-
+ing the memory requires O(Nd2 +d3) operations for matrix
+accumulation and inversion.
+Progressive Memory Retrieval. Given a textual hidden
+1
+
+
+state xt, ReAccess performs two sequential memory reads:
+q1,t = unit(R1xt),
+˜d1,t = Sq1,t,
+d1,t = RMSNorm( ˜d1,t),
+q2,t = unit(R2xt + Ud1,t),
+˜d2,t = Sq2,t,
+d2,t = RMSNorm( ˜d2,t).
+(21)
+The second query incorporates information retrieved by the
+first read, allowing subsequent access to depend on previ-
+ously retrieved evidence. Both readouts are retained through
+concatenation:
+rt = [d1,t; d2,t] ∈R2d.
+(22)
+Substituting Eq. (20) into the retrieval operation gives
+Sqj,t =
+N
+X
+i=1
+αi(k⊤
+i Pqj,t)
+|
+{z
+}
+retrieval coefficient
+(vi −¯v).
+(23)
+This decomposition distinguishes question-dependent associ-
+ation weights from the state-dependent retrieval coefficients.
+Importantly, the decomposition is analytical: inference ac-
+cesses the stored matrix directly without recomputing the
+contribution of every visual token.
+Integration with Native Computation. The concatenated
+readout modulates the native attention query and output
+through
+Q′
+t = Qt + gQW∆Qrt,
+O′
+t = Ot + gOW∆Ort,
+(24)
+where
+gQ = σ(aQ),
+gO = σ(aO).
+(25)
+The query correction is applied before multimodal rotary po-
+sitional encoding (mRoPE). The native attention output Ot
+is computed using the corrected query and is subsequently
+modified after the output projection.
+The original attention and KV-cache mechanisms remain
+in place. Memory construction occurs once per layer during
+the original prefill, and the resulting state remains fixed
+during autoregressive decoding. In contrast, retrieval queries
+and memory-induced corrections vary with the evolving
+textual representations.
+7.2. Training Objectives and Supervision
+Evidence Reconstruction. To encourage the associative
+memory to preserve question-relevant visual information, we
+employ privileged evidence supervision during training. The
+frozen Qwen2.5-VL-7B backbone acts as a teacher, receiving
+the question and an evidence crop extracted from the VisCoT-
+annotated bounding box, with a crop pixel budget ranging
+from 256×28×28 to 512×28×28 pixels. Operating along
+its native visual pathway without memory augmentation
+or access to the reference answer, the teacher generates a
+concise evidence description using greedy decoding with a
+maximum of 32 tokens.
+The student receives the question and the memory con-
+structed from the complete image, but no direct image to-
+kens. It reconstructs the teacher-generated description under
+teacher forcing. Both teacher generation and student recon-
+struction use the same evidence supervision prompt:
+{Question}
+Provide evidence to answer the question in
+one sentence.
+The reconstruction objective is defined as
+LSFT = −
+|yev|
+X
+t=1
+log pϕ,θ (yev
+t
+| yev
+<t, Q, cev, SI,Q) ,
+(26)
+where yev denotes the teacher-generated evidence descrip-
+tion and cev is the shared evidence instruction.
+Because direct visual tokens are excluded from the stu-
+dent branch, image-conditioned information must be ac-
+cessed through the constructed memory. This provides ex-
+plicit supervision for evidence recoverability without requir-
+ing evidence descriptions during inference.
+Spatial Grounding. Although memory retrieval is condi-
+tioned on the language state, the retrieved associations are
+not necessarily aligned with the visual evidence support-
+ing the question. We therefore introduce spatial grounding
+supervision based on the decomposition in Eq. (23).
+For each retrieval query, we define the magnitude-based
+contribution of visual token i as
+w(ℓ)
+i,t,j = α(ℓ)
+i
+(k(ℓ)
+i )⊤P (ℓ)q(ℓ)
+j,t
+ .
+(27)
+The corresponding normalized spatial distribution is
+π(ℓ)
+i,t,j =
+w(ℓ)
+i,t,j
+P
+m w(ℓ)
+m,t,j
+.
+(28)
+Let B(ℓ) denote the visual tokens corresponding to the
+annotated evidence region at layer ℓ. The retrieval mass
+assigned to this region is
+µ(ℓ)
+t,j =
+X
+i∈B(ℓ)
+π(ℓ)
+i,t,j.
+(29)
+We further aggregate the evidence mass across memory lay-
+ers:
+¯µt,j = 1
+L
+L
+X
+ℓ=1
+µ(ℓ)
+t,j.
+(30)
+2
+
+
+The grounding objective penalizes the negative logarithm
+of the layer-aggregated evidence mass, using the question
+positions and both memory reads. This directly constrains
+the memory retrieval process without introducing a separate
+visual localization head.
+The spatial distribution reflects the magnitude of mem-
+ory retrieval coefficients and serves as a proxy for evidence
+access, rather than a direct causal attribution of the model’s
+final prediction.
+Complementary Retrieval. Sequential retrieval alone does
+not prevent the two readouts from producing redundant repre-
+sentations. We therefore encourage complementary retrieval
+by penalizing their squared cosine similarity:
+Ldiv = Eℓ,t,b
+
+
+
+˜d(ℓ,b)⊤
+1,t
+˜d(ℓ,b)
+2,t
+2
+∥˜d(ℓ,b)
+1,t ∥2
+2∥˜d(ℓ,b)
+2,t ∥2
+2
+
+,
+(31)
+where ˜dj,t denotes the readout before RMS normaliza-
+tion, and b indexes the answer and evidence-reconstruction
+branches. This objective is applied across all memory layers
+and applicable reader positions.
+Joint Optimization. The standard answer objective super-
+vises answer tokens and the end-of-response token:
+Lanswer = −
+X
+t∈Y
+log pϕ,θ (yt | I, Q, y<t; SI,Q) ,
+(32)
+where Y denotes the supervised output positions.
+The four objectives are optimized jointly:
+L = Lanswer + 0.3LSFT
++ 0.2Lground + 0.05Ldiv.
+(33)
+All losses contribute to the memory modules within a single
+optimization step, while the backbone remains frozen. The
+evidence teacher is used only to generate training targets and
+does not participate in inference.
+7.3. Training Configurations
+We train ReAccess on the VisCoT training split using four
+NVIDIA A800 80GB GPUs with distributed data parallelism.
+The training procedure uses 396,256 examples for one epoch,
+corresponding to 6,192 optimizer updates with a global batch
+size of 64.
+Only the lightweight memory modules are optimized,
+comprising 57,949,780 trainable parameters (approximately
+0.7% of the backbone) in total. All 28 language Transformer
+layers are equipped with independent memory parameters.
+We use AdamW with separate learning rates and weight
+decay for matrix projections, scalar parameters, and spa-
+tial convolutions. A linear warmup is followed by cosine
+learning-rate decay. The backbone operates in BF16, while
+Table 8. Architecture and training hyperparameters of ReAc-
+cess.
+Configuration
+Parameter
+Value
+Core
+Backbone
+Qwen2.5-VL-7B
+Memory dimension
+64
+Memory layers
+28
+Memory reads
+2
+Spatial kernel
+Depthwise 3 × 3
+Trainable parameters
+57.9M (∼0.7%)
+Training
+Dataset
+VisCoT
+Batch size
+64
+Epochs
+1
+Visual tokens
+256–4,096
+Learning rate
+2 × 10−4 / 2 × 10−3
+Warmup ratio
+0.03
+Optimizer
+AdamW
+Scheduler
+Cosine
+Gradient clipping
+1.0
+Loss weights
+0.3 / 0.2 / 0.05
+memory parameters, construction, retrieval, and associated
+optimization are maintained in FP32.
+Training examples are grouped into micro-batches accord-
+ing to their visual-token lengths to limit padding overhead,
+while gradient accumulation maintains the specified global
+batch size. Detailed configurations are provided in Tab. 8.
+8. Datasets and Evaluation
+8.1. Vision-Language Backbones
+To evaluate the generalizability of ReAccess, we conduct
+experiments across seven vision-language backbones with
+different model scales and architectural designs. All back-
+bone parameters remain frozen, and ReAccess is integrated
+through lightweight, trainable memory modules.
+Qwen2.5-VL-3B. Qwen2.5-VL-3B is a compact vision-
+language model from the Qwen2.5-VL family. It employs a
+vision Transformer with dynamic-resolution image process-
+ing and multimodal rotary positional embeddings (mRoPE),
+enabling the model to accommodate images with varying spa-
+tial resolutions. We include this model to examine whether
+ReAccess can improve visual understanding under a rela-
+tively limited model capacity.
+Qwen2.5-VL-7B. Qwen2.5-VL-7B is a larger variant of the
+same model family, retaining its dynamic-resolution visual
+encoding and multimodal positional modeling. It provides
+stronger capabilities in visual perception, document under-
+standing, and multimodal reasoning. We adopt this backbone
+for our primary experiments, including comparisons with ex-
+isting methods, component ablations, and detailed memory
+3
+
+
+analyses.
+Qwen3-VL-8B. Qwen3-VL-8B is a newer-generation multi-
+modal model with enhanced visual perception and reasoning
+capabilities. Its architecture incorporates improved multi-
+modal positional encoding and multi-level visual feature
+integration through DeepStack, allowing visual information
+from different depths of the vision encoder to contribute to
+language modeling. This backbone evaluates the applicabil-
+ity of ReAccess to more recent multimodal architectures.
+InternVL3.5-8B. InternVL3.5-8B belongs to the InternVL
+family of multimodal models, combining a dedicated vision
+encoder with a large language model through visual feature
+alignment. It supports dynamic visual processing and is
+designed for general image understanding, document inter-
+pretation, and multimodal reasoning. We use this backbone
+to assess the compatibility of ReAccess with an alternative
+vision-language architecture.
+LLaVA-NeXT-7B. LLaVA-NeXT-7B extends the LLaVA
+architecture with dynamic high-resolution image process-
+ing and improved visual instruction tuning. Its AnyRes
+strategy represents images through multiple visual patches,
+preserving additional spatial details compared with conven-
+tional fixed-resolution inputs. This backbone allows us to
+investigate whether ReAccess remains effective when visual
+information is already processed through a high-resolution
+representation strategy.
+LLaVA-OneVision-1.5-4B. LLaVA-OneVision-1.5-4B is a
+compact multimodal model built upon a Rice vision Trans-
+former and a Qwen3 language backbone. It supports native-
+resolution image processing and employs spatial token merg-
+ing for efficient visual representation. We include this model
+to assess the generalizability of ReAccess across different
+visual architectures and multimodal integration designs.
+LLaVA-OneVision-2-8B. LLaVA-OneVision-2-8B is a re-
+cent model from the LLaVA-OneVision series, designed to
+support unified image and video understanding. It introduces
+a native OneVision visual encoder with windowed attention
+for efficient visual feature processing. We include this model
+to examine the generalizability of ReAccess to a different
+visual encoding and multimodal integration design.
+Gemma-3-12B. Gemma-3-12B is a multimodal model from
+the Gemma family, integrating a SigLIP-based vision en-
+coder with a language model. Its visual processing operates
+on fixed-resolution image inputs, with optional adaptive crop-
+ping through a pan-and-scan mechanism for high-resolution
+images. As the largest backbone in our evaluation, it further
+examines the scalability of ReAccess across model sizes and
+visual processing architectures.
+8.2. Evaluation Benchmarks
+We evaluate ReAccess on twelve general visual understand-
+ing benchmarks and three additional benchmarks targeting
+fine-grained visual perception and reasoning. Together, these
+datasets cover object recognition, visual reasoning, scene
+text, document understanding, spatial relationships, and high-
+resolution perception.
+GQA. GQA evaluates compositional visual question answer-
+ing in natural images. Its questions are constructed around
+scene graphs and require understanding object attributes, re-
+lationships, and multi-step visual dependencies. The bench-
+mark emphasizes compositional reasoning while reducing
+biases associated with question-answer distributions. Perfor-
+mance is measured using answer accuracy.
+MMBench. MMBench is a comprehensive multiple-choice
+benchmark designed to evaluate general multimodal under-
+standing. It covers a diverse range of perception and rea-
+soning abilities, including object recognition, fine-grained
+perception, attribute reasoning, and relational understanding.
+Its evaluation framework incorporates circular evaluation
+to reduce sensitivity to answer-option ordering, providing a
+more robust assessment of multimodal capabilities.
+MMStar. MMStar is a vision-dependent multimodal bench-
+mark designed to assess whether models genuinely use visual
+information when answering questions. It contains 1,500
+carefully curated multiple-choice samples spanning six ma-
+jor dimensions, including perception, instance reasoning,
+logical reasoning, science and technology, and mathematics.
+The benchmark emphasizes challenging visual reasoning
+while reducing the influence of language-only shortcuts. Per-
+formance is evaluated using multiple-choice accuracy.
+TextVQA. TextVQA evaluates the ability to read and reason
+about textual information embedded in natural scene images.
+Questions require recognizing scene text and integrating it
+with surrounding visual context, such as identifying signs,
+labels, or written information associated with objects. The
+dataset contains over 45,000 questions and uses the standard
+VQA accuracy metric.
+DocVQA. DocVQA evaluates visual question answering
+over document images, including forms, reports, and other
+structured documents. Answering its questions requires rec-
+ognizing textual content while interpreting document lay-
+outs and the spatial relationships between different elements.
+Performance is measured using Average Normalized Leven-
+shtein Similarity (ANLS), which accounts for minor textual
+differences between predicted and reference answers.
+InfoVQA. InfoVQA focuses on question answering over
+infographic images, where information is conveyed through
+combinations of text, illustrations, charts, and spatial layouts.
+Models must integrate textual recognition with visual struc-
+ture to identify relevant information and produce accurate
+answers. The benchmark assesses the ability to interpret vi-
+sually complex, information-dense content and is evaluated
+using ANLS.
+ChartQA. ChartQA evaluates question answering over data
+visualizations, including bar charts, line charts, and pie
+charts. Its questions require understanding chart structures,
+4
+
+
+extracting numerical values, comparing quantities, and per-
+forming basic arithmetic or logical reasoning. Performance
+is evaluated using relaxed accuracy, allowing limited numer-
+ical variation in predicted answers.
+AI2D. AI2D evaluates understanding and reasoning over
+scientific and educational diagrams. The dataset contains
+illustrations with objects, labels, arrows, and other structural
+elements that encode scientific concepts or relationships.
+Answering its multiple-choice questions requires interpret-
+ing both visual components and their semantic connections.
+Performance is reported using answer accuracy.
+OCRBench. OCRBench provides a comprehensive eval-
+uation of text recognition and text-oriented visual under-
+standing in multimodal models. It includes tasks such as
+scene text recognition, text-centric visual question answer-
+ing, document-oriented question answering, key informa-
+tion extraction, and handwritten mathematical expression
+recognition. The benchmark measures whether models can
+accurately recover and utilize textual evidence across diverse
+visual settings, using its official aggregate scoring protocol.
+MMMU. MMMU evaluates advanced multimodal under-
+standing and reasoning across academic and professional
+disciplines. It contains questions involving diagrams, charts,
+scientific illustrations, and other specialized visual materi-
+als, requiring domain knowledge together with visual inter-
+pretation. The benchmark spans multiple disciplines and
+includes both multiple-choice and open-ended questions.
+Performance is measured using the official answer accuracy
+protocol.
+LogicVista. LogicVista evaluates fundamental logical rea-
+soning in visual contexts. It contains 448 questions covering
+five reasoning categories: deductive, inductive, numerical,
+spatial, and mechanical reasoning. These tasks involve in-
+terpreting visual patterns, diagrams, spatial configurations,
+and logical relationships rather than relying solely on object
+recognition. Performance is evaluated through multiple-
+choice accuracy.
+POPE. POPE evaluates object hallucination in vision-
+language models through binary questions about object pres-
+ence. It probes whether a model incorrectly identifies objects
+that are absent from an image, using random, popular, and
+adversarial negative sampling strategies. The benchmark
+assesses the reliability of visual grounding and the tendency
+to produce unsupported object claims.
+HR-Bench. HR-Bench evaluates fine-grained perception
+and reasoning over high-resolution images. It provides sepa-
+rate 4K and 8K evaluation settings, where visually relevant
+details may occupy only a small portion of the complete im-
+age. Questions require models to identify subtle attributes or
+relationships while retaining sufficient global context. The
+benchmark is particularly relevant for evaluating whether
+ReAccess improves access to localized evidence in visually
+complex scenes.
+V*. V* evaluates fine-grained visual understanding in high-
+resolution and visually crowded images. It comprises two
+categories: Attribute Recognition, which requires identifying
+detailed properties of target objects, and Spatial Relationship
+Reasoning, which examines relationships between objects in
+complex scenes. These tasks require precise localization and
+interpretation of potentially small or visually inconspicuous
+regions. We report performance on both categories and their
+overall accuracy.
+CV-Bench. CV-Bench is a vision-centric benchmark de-
+signed to evaluate fundamental two-dimensional and three-
+dimensional visual understanding. Its 2D tasks include ob-
+ject counting and spatial relationship recognition, while its
+3D tasks assess depth ordering and relative distance esti-
+mation. The benchmark contains 2,638 manually inspected
+questions derived from established computer vision datasets.
+It examines whether multimodal models can perform ba-
+sic visual perception and spatial reasoning beyond general
+semantic understanding.
+8.3. Evaluation Protocol
+All models are evaluated following their official inference
+configurations, including the corresponding image prepro-
+cessing and conversation formatting procedures. We adopt
+the evaluation protocols and scoring metrics specified by
+each benchmark, ensuring consistent comparisons between
+the original backbones and ReAccess. No additional evi-
+dence crops, external visual tools, or intermediate evidence
+generation are introduced during ReAccess inference.
+8.4. Comparison Baselines
+We evaluate all baseline methods following their respective
+official inference protocols and configurations. Below, we
+briefly introduce each baseline.
+Thyme-RL. Thyme-RL enables multimodal reasoning
+through executable code that performs image manipulation
+and computational operations. It combines supervised fine-
+tuning with reinforcement learning to develop adaptive tool-
+use capabilities for fine-grained perception and complex
+visual reasoning.
+DeepEyes. DeepEyes introduces a thinking-with-images
+framework that learns to actively inspect visual evidence
+through reinforcement learning. By leveraging the model’s
+inherent grounding capabilities, it performs iterative region
+localization and visual cropping without relying on special-
+ized external perception models.
+PixelReasoner. PixelReasoner extends visual reasoning
+into pixel space by incorporating operations such as image
+zooming and frame selection. It employs instruction tun-
+ing followed by curiosity-driven reinforcement learning to
+encourage effective exploration of visual evidence.
+LVR. Latent Visual Reasoning (LVR) enables autoregressive
+reasoning directly in the continuous visual embedding space.
+5
+
+
+Table 9. Inference latency and anomalous generations across benchmarks. Average latency (s/sample) includes anomalous generations
+and retries. Parentheses indicate anomalous sample counts.
+HR-Bench
+V*
+MMMU
+Anomalies
+Method
+8K
+4K
+Latency
+Latency
+/400
+ReAccess
+3.98 (0)
+3.34 (0)
+0.95 (0)
+0.31 (0)
+0
+Frozen
+3.79 (0)
+3.17 (0)
+0.89 (0)
+0.28 (0)
+0
+LVR
+4.26 (0)
+3.78 (0)
+1.38 (0)
+1.00 (0)
+0
+API
+8.26 (0)
+4.98 (0)
+2.14 (0)
+1.24 (0)
+0
+FGVP-Mask
+8.28 (0)
+5.93 (0)
+2.86 (0)
+1.70 (0)
+0
+FGVP-RBM
+8.47 (0)
+6.55 (0)
+3.02 (0)
+1.94 (0)
+0
+SoM
+25.43 (0)
+12.23 (0)
+4.80 (0)
+2.23 (0)
+0
+ViCrop
+21.80 (0)
+13.13 (0)
+3.63 (0)
+5.30 (0)
+0
+VLM-R1
+8.60 (0)
+8.09 (0)
+3.17 (0)
+7.35 (0)
+0
+PAPO
+7.70 (0)
+6.84 (0)
+2.94 (0)
+1.56 (0)
+0
+PixelReasoner
+4.13 (0)
+3.54 (0)
+2.66 (0)
+5.71 (1)
+1
+Vision-R1
+11.93 (7)
+9.30 (3)
+3.02 (0)
+32.94 (19)
+29
+DeepEyes
+13.50 (0)
+12.54 (0)
+3.85 (0)
+16.71 (2)
+2
+Thyme-RL
+13.73 (0)
+17.36 (1)
+8.30 (0)
+22.78 (5)
+6
+HyLaR
+9.15 (1)
+8.56 (0)
+4.51 (0)
+9.76 (9)
+10
+SkiLa
+9.32 (0)
+8.31 (0)
+3.60 (0)
+7.87 (2)
+2
+Monet
+10.40 (0)
+11.71 (2)
+10.31 (1)
+19.06 (17)
+20
+Table 10. Causes of anomalous inference latency. Anomalies
+primarily arise from repetitive generation and retry mechanisms.
+Method
+Anomalies
+Failure Cause
+Thyme-RL
+6
+Repetitive outputs reaching token
+limits and triggering repeated
+retries.
+DeepEyes
+2
+Repeated unsuccessful action
+requests with excessive token
+generation.
+Vision-R1
+29
+Overlong, repetitive reasoning and
+retry loops during sampled
+decoding.
+PixelReasoner
+1
+Repetitive generation exhausting
+the output token limit.
+HyLaR
+10
+Erroneous generation continuing
+until the maximum token limit.
+SkiLa
+2
+Erroneous generation continuing
+until the maximum token limit.
+Monet
+20
+Erroneous generation continuing
+until the maximum token limit.
+It generates intermediate latent states that reconstruct task-
+relevant visual representations, allowing visual and textual
+reasoning to interact during generation.
+Vision-R1.
+Vision-R1 enhances multimodal reasoning
+through a two-stage training framework combining cold-
+start supervised fine-tuning and reinforcement learning. It
+employs progressively constrained reasoning trajectories to
+improve reasoning accuracy while mitigating excessive tex-
+tual deliberation.
+VLM-R1. VLM-R1 extends R1-style reinforcement learn-
+ing to vision-language models through rule-based rewards.
+It leverages verifiable task-specific feedback to improve vi-
+sual grounding and multimodal reasoning without requiring
+learned reward models.
+API. Attention Prompting on Image (API) employs an aux-
+iliary vision-language model to generate question-guided
+attention maps. These maps are overlaid on the original
+image to emphasize relevant visual regions and guide subse-
+quent perception.
+FGVP-Mask. Fine-Grained Visual Prompting (FGVP) uses
+segmentation-based visual cues to highlight target objects.
+Its Mask variant emphasizes the selected region through
+pixel-level masking, reducing interference from irrelevant
+visual content.
+FGVP-RBM. FGVP-RBM adopts Blur Reverse Mask
+prompting, which blurs image regions outside the target
+segmentation mask. This preserves contextual spatial infor-
+mation while emphasizing the visual details of the target
+object.
+SoM. Set-of-Mark (SoM) prompting overlays numbered
+markers on segmented image regions to establish explicit
+visual references. These markers allow vision-language mod-
+els to associate textual descriptions with specific objects and
+6
+
+
+spatial locations.
+ViCrop. ViCrop is a training-free visual cropping approach
+that identifies question-relevant image regions using internal
+attention or gradient information. It introduces magnified
+regional observations alongside the original image to recover
+fine-grained visual details.
+PAPO. Perception-Aware Policy Optimization (PAPO) im-
+proves multimodal reinforcement learning by explicitly en-
+couraging visual grounding.
+It introduces a perception-
+sensitive KL objective contrasting original and corrupted
+visual inputs, together with entropy regularization for stable
+optimization.
+HyLaR. Hybrid Latent Reasoning (HyLaR) interleaves tex-
+tual reasoning with continuous visual latent representations
+through a Canvas-in-Latents mechanism. It further intro-
+duces Decoupled Policy Optimization to jointly optimize
+discrete textual and continuous latent reasoning.
+SkiLa. Sketch-in-Latents (SkiLa) enables multimodal mod-
+els to alternate between explicit textual reasoning and con-
+tinuous latent visual sketches. A semantic reconstruction ob-
+jective guides the generation of visual thoughts, supporting
+interleaved reasoning without explicit image reconstruction.
+Monet. Monet enables reasoning through continuous latent
+visual embeddings that serve as intermediate visual thoughts.
+It combines a multi-stage distillation-based training pipeline
+with Visual-latent Policy Optimization to strengthen latent
+visual reasoning.
+9. Inference Stability
+To characterize typical inference efficiency, the main paper
+reports latency after excluding anomalous generations that
+exhaust the maximum new-token limit, preventing extreme
+outliers from obscuring general inference trends. However,
+such anomalies also reflect an important aspect of practi-
+cal inference stability. We therefore provide a complemen-
+tary analysis of unfiltered inference latency in this appendix.
+Specifically, we randomly sample 100 examples from each
+of four benchmarks: HR-Bench 4K, HR-Bench 8K, V*, and
+MMMU, yielding 400 evaluation samples per method. We
+measure end-to-end inference latency, retaining all samples,
+including anomalous generations and retries, to capture their
+actual computational costs.
+As shown in Tab. 9, ReAccess exhibits **no anomalous
+generations across all 400 samples**, matching the stabil-
+ity of the frozen backbone while introducing only marginal
+latency overhead. In contrast, several competing methods
+exhibit substantial instability, with 29 anomalous cases for
+Vision-R1, 20 for Monet, 10 for HyLaR, and 6 for Thyme-
+RL, alongside additional failures in other methods. These
+anomalies are particularly prevalent on MMMU, where pro-
+longed reasoning and repeated generation can substantially
+inflate inference costs. As detailed in Tab. 10, representa-
+tive failures involve repetitive outputs, exhausted generation
+limits, and repeated inference attempts, resulting in unpre-
+dictable latency spikes. Unlike approaches relying on po-
+tentially lengthy, task-dependent reasoning traces, ReAccess
+directly retrieves visual evidence from hidden states through
+a consistent inference procedure, avoiding such generation-
+related overhead in our evaluation. These results highlight
+that ReAccess not only improves fine-grained visual un-
+derstanding efficiently, but also preserves the runtime pre-
+dictability and inference stability of the original backbone,
+making its computational cost more reliable across diverse
+tasks.
+7
