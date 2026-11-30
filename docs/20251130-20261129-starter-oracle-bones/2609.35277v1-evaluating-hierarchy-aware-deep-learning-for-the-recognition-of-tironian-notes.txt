@@ -1,0 +1,361 @@
+Title: Evaluating Hierarchy-Aware Deep Learning for the Recognition of Tironian Notes
+
+URL Source: https://arxiv.org/pdf/2609.35277v1
+
+Published Time: Tue, 29 Sep 2026 04:18:07 GMT
+
+Number of Pages: 25
+
+Markdown Content:
+# Evaluating Hierarchy-Aware Deep Learning for the Recognition of Tironian Notes 
+
+Yule Kang 1, Thomas Gorges (ORCID) 1, Janne van der Loop (ORCID) 2,Franziska Marske (ORCID) 2, Nikolaus Weichselbaumer (ORCID) 3,Tino Licht 4, and Vincent Christlein (ORCID) 11Pattern Recognition Lab, Friedrich-Alexander-Universität Erlangen-Nürnberg, Germany, yule.kang@fau.de, thomas.gorges@fau.de, vincent.christlein@fau.de 
+
+> 2
+
+Buchwissenschaft, Johannes Gutenberg-Universität Mainz, Germany, 
+
+jannevanderloop@uni-mainz.de, fmarske@students.uni-mainz.de 
+
+> 3
+
+Abteilung Handschriften und Historische Drucke, Staatsbibliothek zu Berlin, Germany, Nikolaus.Weichselbaumer@sbb.spk-berlin.de 
+
+> 4
+
+Lateinische Philologie des Mittelalters und der Neuzeit am Historischen Seminar, Universität Heidelberg, Germany, 
+
+Tino.Licht@urz.uni-heidelberg.de 
+
+Abstract 
+
+Tironian notes are generally regarded as the first Latin shorthand system and are notable for their large, fine-grained symbol inventory. Their high visual similarity and large class set make manual reading time-consuming, leaving manuscripts that contain Tironian notes inac-cessible to many researchers. Automatic recognition is also challenging because models must distinguish subtle differences in stroke shape and sign structure while realistic training data remain scarce. However, standard flat classifiers do not explicitly use visual or structural rela-tions between related signs. This paper investigates whether structural relationships between Tironian notes can support automatic recogni-tion. We use the Supertextus Notarum Tironianarum ( snt ) by Martin Hellmann, which provides idealized sign forms and a hierarchical organi-zation of Tironian notes. We compare flat ResNet18, ConvNeXt, Shifted Window Transformer ( swin ), and Vision Transformer ( vit ) classifiers with Hierarchical Deep Convolutional Neural Network ( hd-cnn )-style coarse-to-fine models and hierarchy-aware routing models based on visual class cleaning and similarity-based re-clustering. The models are evaluated on handwritten samples and manuscript-domain samples from Vergilius Turonensis, both with and without limited few-shot 
+
+1arXiv:2609.35277v1 [cs.CV] 28 Sep 2026 adaptation to the manuscript domain. The results show that the rela-tive performance of flat and hierarchical models depends on adaptation. On Vergilius Turonensis, hd-cnn achieves the best non-adapted Top-1 result with 45.43 %, while flat classification reaches the best Top-1 result after few-shot adaptation with 82.09 %. Overall, the results indi-cate that hierarchical structure can support Tironian note recognition, especially under non-adapted conditions.  
+
+> Keywords: Tironian notes; historical document analysis; handwrit-ten symbol recognition; hierarchical classification; HD-CNN; few-shot adaptation.
+
+# 1 Introduction 
+
+Tironian notes are an ancient Latin shorthand system that was widely used in medieval manuscripts in the early Middle Ages. Unlike alphabetic writing systems, individual Tironian symbols typically represent complete words, word parts, or phrases rather than single letters [24]. Because of this compact and specialized notation, manuscripts containing Tironian notes remain inaccessible to many researchers, as their interpretation typically requires highly specialized expertise [20]. Historical reference materials exist, including the Commentarii Notarum Tironianarum ( cnt ) as an index of Tironian notes [24] and the more recent Supertextus Notarum Tironianarum ( snt ) by Martin Hellmann, a digital hypertext lexicon in which Tironian symbols are organized hierarchically [7]. This structure provides a basis for moving beyond flat classification and investigating whether visual and structural relationships between symbols can support automatic recognition. Automatic recognition remains challenging under realistic manuscript conditions. The symbol inventory is large and fine-grained; many sym-bols are visually similar and differ only in subtle local stroke patterns or small structural variations. Furthermore, there is a strong visual gap be-tween clean standard symbols, modern handwritten samples, and historical manuscript crops. Annotated manuscript-domain data are scarce, and histori-cal manuscript images may exhibit background texture, degraded strokes, low contrast, and incomplete local details. As a result, Tironian note recognition is not only a fine-grained image classification problem, but also a low-resource and domain-adaptation problem [14]. Standard deep learning classifiers typically treat this task as flat multi-class classification, where each input image is mapped directly to one label from the full symbol inventory [6, 13, 12, 4]. This provides a strong baseline, but relations between visually or structurally related symbols are not explicitly encoded in the flat classification objective. Coarse-to-fine and hierarchy-aware routing strategies offer an alternative by organizing the label space into broader groups before predicting fine-grained classes [26, 28]. In this study, 2both hierarchical strategies, Coarse-to-fine and hierarchy-aware routing, are built from visually generated clustering trees; each of them uses the tree structure differently. The Hierarchical Deep Convolutional Neural Network (hd-cnn ) model [28] uses only the lowest two levels of the generated tree: the leaf labels define the fine classes, while their immediate parent nodes define the coarse groups. The hierarchy-aware routing model uses a deeper part of the generated tree and performs prediction as a sequence of local routing decisions through multiple hierarchy levels. This paper evaluates three recognition strategies for Tironian notes: flat classification, hd-cnn coarse-to-fine classification, and hierarchy-aware rout-ing classification. The experiments investigate whether structured approaches can support recognition under low-resource, manuscript-domain conditions, while also accounting for the potential instability introduced by additional routing decisions. For the evaluation, clean standard symbols are used, along with augmented training data, modern handwritten notes, and expert-cropped manuscript symbols from Vergilius Turonensis[5]. In addition, we study the effect of a limited few-shot adaptation to the manuscript domain. The comparison focuses on recognition and Top-k performance. 
+
+# 2 Related Work 
+
+Deep learning has been widely used in visual recognition and historical docu-ment analysis, where Convolutional Neural Network ( cnn )s learn local visual patterns such as edges, strokes, curves, and shape fragments [10, 9]. For sym-bol recognition, these local patterns often determine the differences between visually similar classes. Modern image classification architectures extend this principle in different ways. Residual Network ( resnet ) uses residual connections to enable the training of deeper convolutional networks [6], while ConvNeXt updates convolutional architectures with design choices inspired by recent vision models [13]. Transformer-based models such as vit and swin 
+
+use self-attention to model relationships between image regions; swin further combines local shifted windows with a hierarchical feature design [4, 12]. Tironian note recognition follows the pattern of historical document recognition, which often involves limited annotated data, domain shifts, and degraded image quality [14], and additionally works from clean standard forms, modern handwritten samples, as well as from historical manuscript crops that differ in background, contrast, stroke quality, and writing style. Data augmentation is commonly used under such low-resource conditions to increase training-data variability [25]. For handwritten symbol recognition, augmentation must preserve stroke structure because excessive geometric transformations can alter a symbol’s visual identity. Chen et al. [1] propose a script-level augmentation method for few-shot handwritten text recognition, where generated variants preserve writing structure, which is relevant for 3Tironian notes as well, where small stroke-level modifications can heavily change the symbol’s meaning. When labels can be organized into groups or multi-level structures, hierar-chical classification provides an alternative to flat prediction [26]. Instead of predicting directly over all labels, hierarchical methods divide recognition into broader and finer decisions. Combining a shared feature extractor, a coarse classifier, and several fine-level specialist classifiers, hd-cnn serves as a rep-resentative coarse-to-fine visual recognition model where fine predictions are made within coarse category groups [28]. Other neural hierarchical models use label structure differently. Organizing classification through a tree-structured model, Tree-structured Convolutional Neural Network ( tree-cnn ) was in-troduced in the context of incremental learning [23], whereas Branch Con-volutional Neural Network ( b-cnn ) utilizes multiple classification branches corresponding to different hierarchy levels within a shared convolutional network [29]. These approaches represent different ways of integrating label structure into neural recognition. Not only does the performance of hierarchical classification depend on the model architecture, but it also depends on the label hierarchy. Label tree learning studies how to arrange class labels into tree structures for efficient or structured prediction [3]. Extreme classification methods such as Parabel and Bonsai also use label trees, with different choices of depth, balance, and tree diversity [21, 8]. For visually grounded hierarchy construction, agglomerative clustering can build nested groups from feature distances [18, 22]. Hierarchical inference methods further address how local tree decisions are combined into final predictions [11, 27]. Building on this work, this paper compares flat classifiers, hd-cnn -style two-level coarse-to-fine models, and hierarchy-aware routing models based on visually generated clustering trees. 
+
+# 3 Data 
+
+The evaluation covers three main visual domains for Tironian note recognition: clean standard symbols from snt [7], modern handwritten samples, and cropped historical Tironian notes from the Vergilius Turonensis manuscript [5]. These sources differ in visual appearance, class coverage, origin, and role in the evaluation pipeline. As additional training data, augmented variants of the snt standard symbols are used. Figure 1 shows representative examples from the three visual domains. Table 1 summarizes the image data sources used in the experiments. snt 
+
+provides clean standard symbol images and metadata [7]. These standard images provide broad class coverage and are used for training and for con-structing visual hierarchies. Since many classes contain a small number of standard samples or even only one, augmented snt variants are generated to increase the amount of training data. These generated samples are used for 4Vergilius  handwritten  snt Figure 1: Examples of visually corresponding Tironian symbols from the three main visual domains used in this paper: historical manuscript crops from Vergilius Turonensis [5], modern handwritten samples from the internal handwritten notes dataset created by jgu Mainz and Heidelberg University, and clean standard forms from the snt [7]. Table 1: Overview of the data sources used in this paper. 
+
+Source Description Classes Samples 
+
+snt Standard symbol images, meta-data, and reference hierarchy 14,445 15,898 Augmented snt Synthetic variants of snt sym-bols 14,445 254,368 Handwritten notes Modern handwritten samples from jgu Mainz and Heidelberg University 310 57,179 Vergilius Turo-nensis Cropped manuscript symbols from the e-codices facsimile 142 691 training and validation only and are not treated as an independent evaluation domain. In this paper, the hierarchical organization of Tironian symbols of the 
+
+snt [7] is represented in a structured form and retained as a reference hierarchy. It is, however, not used directly as the training hierarchy, since recognition strategies that require hierarchical grouping use visually generated clustering trees. This separates the lexicon-based organization of the snt 
+
+from the visual grouping for model evaluation. The handwritten notes dataset is an internal dataset and was created by 
+
+jgu Mainz and Heidelberg University. The modern handwritten reproductions of Tironian symbols on a clean background introduce variation in stroke shape, stroke thickness, and spatial arrangement, while avoiding the more pronounced degradation found in historical manuscript crops. The modern dataset covers only a subset of the full snt label inventory and mainly contains the more frequent symbols. It is used for training and for controlled-domain evaluation. The Vergilius Turonensis dataset contains cropped Tironian symbols from 5Figure 2: Representative cropped Tironian note samples from Vergilius Turonensis [5]. historical manuscript pages. The original digitized manuscript is available through e-codices [5], while the cropped dataset used in this paper was created before this study by jgu Mainz and Heidelberg University. Compared with the standard and handwritten data, these crops contain background texture, uneven contrast, ink variation, degraded strokes, and incomplete local details. Representative samples are shown in Fig. 2. This dataset was used for manuscript-domain evaluation and few-shot adaptation. A small subset of crops (24 samples) was excluded from the evaluation because their labels are not present in snt .
+
+# 4 Evaluation Pipeline and Recognition Strategies 
+
+This section describes the evaluation pipeline and the three recognition strategies compared in this paper. The pipeline first standardizes the input images, cleans the snt label space, and expands the low-resource snt training data through augmentation. Additionally, flat classifiers are trained as non-hierarchical baselines and also serve as feature extractors for visual clustering. K-nearest-neighbor ( knn ) is evaluated as an additional non-parametric base-line. The resulting clustering trees are used in two ways: hd-cnn uses the leaf and immediate parent levels for coarse-to-fine classification, while the hierarchy-aware routing model uses a deeper tree structure for multi-level local decisions. Figure 3 summarizes the complete evaluation pipeline. 
+
+4.1 Preprocessing and Data Augmentation 
+
+Before model training, the input images from different visual domains are normalized to reduce low-level variation. For handwritten and manuscript-derived samples, images are converted to grayscale and filtered with a median blur to reduce isolated noise artifacts. The binarization method is chosen based on the visual properties of each dataset. For handwritten samples with a relatively uniform background, Otsu thresholding is used [19], whereas for Vergilius Turonensis, where the background is more uneven, and the contrast 6Input    
+
+> datasets Preprocessing Label-space
+> cleaning
+> Flat
+> training
+> Clustering
+> tree
+> HD-CNN
+> Hierarchy-aware
+> routing
+> Few-shot Evaluation
+
+Figure 3: Overview of the evaluation pipeline. Input datasets are preprocessed and cleaned before training the flat model. The trained flat model provides features for constructing the clustering tree, which is then used by the 
+
+hd-cnn coarse-to-fine model and the hierarchy-aware routing model. Few-shot adaptation is applied before final evaluation. varies across crops, K-means clustering with two intensity clusters is used to separate foreground strokes from background pixels. After binarization, each symbol is placed on a square canvas using aspect-ratio-preserving padding and resized to 224 × 224 pixels. This keeps the symbol shape from being stretched while providing a common input size for all evaluated backbones. During training, moderate online transformations, including small rotations, translations, and scaling, are applied to increase variation without intentionally altering the symbol’s identity. In addition to image preprocessing, the snt label space is cleaned before training and hierarchy construction. Some entries in the original inventory are historically or lexically distinct but visually nearly identical after normaliza-tion. Since training an image classifier on such labels can introduce conflicting supervision, a conservative duplicate detection procedure is applied to the clean snt standard symbols. Each image is converted to grayscale, resized to 64 × 64 pixels, and binarized with a fixed threshold of 128. Candidate pairs are first filtered by ink ratio, defined as the proportion of black pixels. Only pairs with an ink-ratio difference of less than 0.02 are compared further. If their pixel-level similarity is at least 0.998, they are treated as visually equivalent. For each duplicate group, one representative label is retained, and redundant labels are removed from the training label space. Additional training samples are generated from the snt standard symbols to address the small number of available samples per class. The augmentation follows the script-level sample generation approach for few-shot handwritten recognition proposed by Chen et al. [1]. For each standard sample, 16 augmented variants are generated. These samples are used as augmented 
+
+snt training data and are not treated as a separate evaluation domain. 
+
+4.2 Flat Classification Baselines 
+
+Flat classifiers treat all cleaned leaf labels as independent classes in a single output space. A visual backbone extracts features from the input image, while a global classification layer directly predicts all target labels. Fig. 4 illustrates 7Single   
+
+> Classifier
+> Layer
+> Extract Image
+> Features
+> Class 2 Class n Class 1 ......
+
+Figure 4: Flat classification strategy. After feature extraction, a single global classifier predicts directly over all cleaned leaf classes. this flat prediction structure. This setting provides the non-hierarchical baseline for exact Top-k recognition. The flat baseline is implemented with four lightweight backbone variants: 
+
+resnet 18, ConvNeXt-Tiny, swin -Tiny, and vit -Small. They cover different visual families of modern recognition models: residual convolutional networks, modernized convolutional networks, self-attention models, and vision-based transformers [6, 13, 12, 4]. Their approximate parameter counts are 11.7M, 28.6M, 28.3M, and 22.0M, respectively. All four backbones are initialized from ImageNet-pretrained weights. The trained flat models also provide the feature representations used for the subsequent visual clustering step. All flat models are trained with AdamW [16] using a weight decay of 0.05 .The initial learning rate is set separately for each architecture within the range of 1 × 10 −4 to 5 × 10 −4. Additionally, a cosine learning-rate schedule with warm-up is used, with a minimum learning rate of 1×10 −6 [15]. Training is performed for 50 epochs with automatic mixed precision [17]. To handle class imbalance, the cross-entropy loss uses inverse-frequency class weights, and label smoothing with a factor of 0.1 is applied. For manuscript-domain adaptation, the trained models are fine-tuned on a small subset of Vergilius Turonensis. The few-shot protocol is deliberately kept limited to reduce overfitting: Classes with more than five samples provide three fine-tuning samples; classes with exactly five samples provide two samples; classes with two to four samples provide one sample; and singleton classes are kept only for testing. In total, 117 Vergilius samples from 67 classes are used for fine-tuning and removed from the final evaluation set, leaving 550 test samples across 131 classes. The same few-shot protocol is applied to the flat, hd-cnn , and hierarchy-aware routing models. 
+
+4.3 Visual Clustering for Hierarchical Grouping 
+
+The snt provides a lexicon-based reference structure for Tironian notes and is retained as an external reference for group-level evaluation. However, the hierarchical groupings used by the recognition models are generated from 8coarse  
+
+> classifier
+> backbone image final prediction
+> fine
+> classifier 1
+> fine
+> classifier 2
+> fine
+> classifier n
+> ......
+> coarse prediction
+
+Figure 5: hd-cnn -style coarse-to-fine classification strategy. A shared back-bone feeds a coarse classifier that predicts the parent group, while group-specific specialist classifiers predict among the corresponding fine classes. visual feature similarity. This keeps the grouping aligned with the image recognition task. A trained flat model is used as a feature extractor by removing its final classification head. For each retained snt class, a feature vector is extracted from the representative standard symbol image. The feature vectors x are L2-normalized ( ˆx), and pairwise cosine distances are computed as 
+
+Dij = 1 − ˆx⊤ 
+
+> i
+
+ˆxj . (1) The resulting distance matrix D is used for agglomerative clustering with average linkage [18, 22]. Average linkage defines the distance between two clusters as the average pairwise distances between their members, providing a balanced grouping criterion for visually related classes. The clustering tree is generated recursively. For the resnet 18-based tree, a distance-threshold strategy is used, with the threshold adjusted across hierarchy depth. For ConvNeXt, swin , and vit features, the same threshold-based strategy produced excessively deep and unbalanced trees. A dynamic 
+
+K strategy is therefore used to control the local branching factor. For a node containing N classes, the target number of child clusters is set to 
+
+K = √N . For implementation, each resulting clustering tree is stored as a nested structure and provides the visual label organization used by both non-flat recognition strategies. 
+
+4.4 hd-cnn Coarse-to-Fine Classification 
+
+hd-cnn is used as a two-level coarse-to-fine recognition strategy [28]. In this setting, the two-level label structure is derived from the generated visual clustering tree. The leaf labels define the fine classes, while the immediate parent nodes of these leaves define the coarse symbol groups. Each fine class is therefore mapped to one coarse group. The model consists of a shared visual backbone, one coarse classifier, and several fine-level specialist classifiers. Figure 5 shows the hd-cnn -style coarse-to-fine structure used in this paper. During training, the model receives both 9Prune  
+
+> Retain Top-K Paths
+> Root
+> router
+> backbone image Final Predicted
+> Class
+> Retain Top-K Paths
+> Prune
+> Active Internal
+> routers
+> Active leaf
+> routers
+> Top-K Complete Paths
+> Low-score
+> Branches
+> Low-score
+> Branches
+> ......
+
+Figure 6: Hierarchy-aware routing classification strategy. The model follows local routing decisions through a deeper clustering tree and retains top-ranked candidate paths during beam-search inference. the coarse group label and the fine leaf label. The coarse classifier predicts the parent group of the input symbol, while each specialist classifier distinguishes only the fine classes assigned to one parent group. During inference, each leaf class receives a global score by combining the probability of its coarse group with the probability assigned by the corresponding fine specialist. This produces a ranked prediction list across all fine classes, so the model can be evaluated using the same Top-1, Top-5, Top-10, and Top-30 metrics as the flat classifiers. Compared with deeper routing, this two-level structure uses hierarchical information while limiting the number of sequential decisions. 
+
+4.5 Hierarchy-Aware Routing Classification 
+
+The hierarchy-aware routing model uses a deeper part of the generated clustering tree. Instead of using a single global output layer to predict all classes directly, the model replaces the flat classifier with node-specific routing classifiers. Each internal node of the tree has its own classifier, and each classifier predicts among the child nodes of that internal node. A prediction is obtained by following a sequence of local routing decisions from the root of the tree towards a leaf class. Figure 6 illustrates this hierarchy-aware routing strategy. During training, each ground-truth label is converted into its target path in the clustering tree. Only the routing classifiers along this target path contribute to the loss. Since the generated trees are not necessarily balanced, different leaf classes may have target paths of different lengths. A simple sum of local losses would give deeper paths a larger contribution. To reduce this depth-related imbalance, the model uses a path-normalized hierarchical loss: 
+
+Lhier  
+
+> i
+
+= 1
+
+|Pi|
+
+X
+
+> p∈Pi
+
+ℓi,p , (2) where Pi is the target path of sample i and ℓi,p is the local cross-entropy loss at node p. The final batch loss is obtained by averaging the normalized 10 Table 2: Flat classification performance without few-shot fine-tuning.                                         
+
+> Vergilius Turonensis
+> Model Top-1 Top-5 Top-10 Top-30
+> resnet 18 36.28 46.67 50.45 56.30 ConvNeXt 40.37 50.75 54.87 62.93
+> swin 43.82 55.17 60.65 69.83
+> vit 42.62 52.81 59.15 67.70
+> Handwritten
+> Model Top-1 Top-5 Top-10 Top-30
+> resnet 18 98.99 99.91 99.94 99.96 ConvNeXt 99.36 99.88 99.91 99.93
+> swin 99.03 99.91 99.92 99.93
+> vit 99.27 99.94 99.95 99.96
+
+sample losses. Node-specific class weights can also be used inside local routing classifiers when the child branches of a node are imbalanced. During inference, greedy prediction and beam search are used in different phases. Greedy inference follows the locally highest-scoring child at each node, while beam search retains several candidate paths and therefore provides a more robust estimate of the final leaf prediction. The hierarchy-aware routing model is evaluated at the leaf level with the same Top-k metrics as the other strategies. In addition, group-level scores are reported for the routing model to examine whether incorrect leaf predictions still remain within related visual groups derived from the reference hierarchy. 
+
+# 5 Results and Discussion 
+
+This section reports Top-k accuracies for flat classification, hd-cnn coarse-to-fine classification, and hierarchy-aware routing classification. Since handwrit-ten performance is near-perfect in most, the discussion focuses on Vergilius Turonensis, which represents the strongest domain shift. All values are Top-k accuracies in percent. Results are averaged over four runs, except for hd-cnn ,which was averaged over three runs. For the hierarchy-aware experiments, results are reported at the leaf level and, where applicable, at the group level. Cluster-group accuracy is computed using the visual clustering tree generated during training. snt -group accuracy uses the structured representation of the snt reference hierarchy as an external comparison. This metric is interpreted cautiously, because repeated or overlapping parent assignments make it more permissive than the generated cluster-group metric. 
+
+5.1 Flat Classification 
+
+The flat classifiers provide the non-hierarchical baseline. Tables 2 and 3 show the results without, and with few-shot fine-tuning. Without few-shot fine-tuning, the flat models achieve very high accuracy on the handwritten test set, with Top-1 between 98.99 % and 99.36 %. In contrast, Top-1 accuracy on Vergilius Turonensis ranges only between 36.28 % and 43.82 %. This confirms that clean handwritten recognition and historical 11 Table 3: Flat classification performance after few-shot fine-tuning.                                         
+
+> Vergilius Turonensis
+> Model Top-1 Top-5 Top-10 Top-30
+> resnet 18 68.73 82.36 85.68 89.14 ConvNeXt 79.14 86.14 87.32 89.14
+> swin 82.09 87.59 89.36 90.59
+> vit 81.77 88.09 88.96 90.55
+> Handwritten
+> Model Top-1 Top-5 Top-10 Top-30
+> resnet 18 97.98 99.84 99.91 99.96 ConvNeXt 99.34 99.89 99.92 99.96
+> swin 99.03 99.92 99.95 99.96
+> vit 99.32 99.94 99.97 99.97
+
+manuscript recognition behave differently. The manuscript crops contain uneven background texture, lower contrast, degraded strokes, incomplete local details, and stronger ambiguity between visually similar symbols. Few-shot fine-tuning substantially improves the manuscript-domain recog-nition for all flat models. On Vergilius Turonensis, Top-1 accuracy increases from 36.28 % to 68.73 % for resnet 18, from 40.37 % to 79.14 % for ConvNeXt, from 43.82 % to 82.09 % for swin , and from 42.62 % to 81.77 % for vit . The handwritten results remain close to the maximum value, so the main effect of target-domain transfer is visible on Vergilius Turonensis. These results show that even limited manuscript-domain supervision helps the models adapt to manuscript-specific background, stroke, and contrast conditions. Pixel-level knn reaches 90.12% accuracy on the handwritten data but only 4.20% on the Vergilius data. Feature-based knn improves performance on Vergilius to 38.83%, but its performance remains limited. To account for the class imbalance in the evaluation sets, balanced ac-curacy is additionally considered. For the best flat model on Vergilius, 
+
+swin achieves 43.82% Top-1 accuracy without few-shot adaptation, while its balanced accuracy is 29.37%. After few-shot adaptation, swin reaches 82.09% Top-1 accuracy and 51.13% balanced accuracy. The lower balanced scores indicate that rare classes remain more challenging, although few-shot adaptation still improves performance across the class distribution. 
+
+5.2 Hierarchy-Aware Routing Classification 
+
+The hierarchy-aware routing experiments compare self-generated trees, a shared tree from ImageNet-pretrained resnet 18 features [2, 6], and a shared tree from the trained resnet 18 flat classifier. The self-generated setting allows each backbone to use its own feature space, while the shared-tree settings keep the hierarchy fixed across backbones. This shared-tree setting is used to keep the hierarchy fixed across back-bones, so that the comparison is not confounded by independently generated tree structures. resnet 18 is chosen as the reference because it serves as the lightweight convolutional baseline and provides a simple common feature space for constructing the shared hierarchy. This choice is not based on its flat classification accuracy and does not imply that the resnet 18-derived tree is globally optimal. The pretrained and trained resnet 18 trees further 12 ResNet18 ConvNeXt Swin ViT      
+
+> Model
+> 20 40 60 80 100
+> Top-1 Accuracy (%)
+> 48.27 67.45 55.82 56.82 98.40 98.59 97.16 98.59
+> vergilius handwritten
+
+Figure 7: Leaf-level Top-1 accuracy of hierarchy-aware models with self-generated clustering trees after few-shot fine-tuning. allow us to compare generic and task-adapted visual features. Figure 7 summarizes the self-generated tree setting after few-shot fine-tuning. The handwritten results remain high for all models, whereas the Vergilius Turonensis results show clearer differences between the backbones. In this setting, ConvNeXt obtains the highest Top-1 accuracy on Vergilius Turonensis. The main shared-tree setting uses the clustering tree generated from the trained resnet 18 flat model. Table 4 summarizes the Vergilius Turonensis results without, and with few-shot fine-tuning. To keep the table compact, only Top-1 and Top-30 values are shown. Few-shot fine-tuning improves hierarchy-aware results across all four backbones, but it does not consistently outperform flat classification at the leaf level. Group-level scores are usually higher than the corresponding leaf-level scores, indicating that some errors remain within visually or structurally related groups. One possible reason is error propagation: if an early routing decision selects an incorrect branch, the final prediction is restricted to that part of the tree. Figure 8 compares the three tree sources after few-shot fine-tuning. For ConvNeXt, swin , and vit , the shared tree generated from the trained 
+
+resnet 18 flat model performs better than that generated from resnet 18 pretrained features. This suggests that task-adapted visual features provide a more suitable hierarchy than generic pretrained features for the Tironian notes recognition task. 
+
+5.3 hd-cnn Coarse-to-Fine Classification 
+
+Table 5 shows the hd-cnn results on Vergilius Turonensis. The models use a two-level coarse-to-fine structure derived from the lowest levels of the generated clustering tree. 13 Table 4: Hierarchy-aware routing performance on Vergilius Turonensis using the shared tree generated from the trained resnet 18 flat model. 
+
+Without few-shot With few-shot 
+
+Model Level Top-1 Top-30 Top-1 Top-30 
+
+resnet 18 Leaf 37.59 56.45 48.27 70.82 Cluster group 44.76 65.41 55.68 76.27 
+
+snt group 44.14 77.56 53.55 82.65 ConvNeXt Leaf 36.99 54.34 71.82 85.05 
+
+Cluster group 40.59 57.91 74.18 85.95 
+
+snt group 46.89 72.74 75.91 89.07 
+
+swin Leaf 43.78 62.07 69.91 83.04 Cluster group 47.79 65.29 71.00 84.45 
+
+snt group 54.73 79.92 74.41 89.25 
+
+vit Leaf 37.93 57.98 67.68 80.09 Cluster group 47.60 61.84 69.00 81.82 
+
+snt group 45.80 72.93 71.54 86.52 Table 5: hd-cnn coarse-to-fine classification performance on Vergilius Turo-nensis.                                          
+
+> Without few-shot With few-shot
+> Model Top-1 Top-5 Top-10 Top-30 Top-1 Top-5 Top-10 Top-30
+> resnet 18 37.68 46.78 50.13 57.52 67.21 76.91 80.91 86.43 ConvNeXt 36.53 45.53 47.88 52.27 66.43 78.55 81.45 86.12
+> swin 45.43 56.82 60.47 67.37 75.76 82.24 85.15 87.94
+> vit 43.68 56.27 59.62 63.57 74.24 80.49 82.49 86.43
+
+Without few-shot adaptation, hd-cnn compares favorably with flat clas-sification on Vergilius Turonensis. It improves Top-1 accuracy for resnet 18, 
+
+swin , and vit , with the highest performance achieved by swin at 45.43 %. ConvNeXt is the exception in which the flat classifier performs better. How-ever, after few-shot fine-tuning, the flat models show stronger performance in the manuscript domain than hd-cnn . This indicates that the relative advantage of coarse-to-fine classification depends on the adaptation setting. The comparison with hierarchy-aware routing suggests that the shallow two-level hd-cnn structure is more stable than deeper routing in the reported results on the manuscript domain. hd-cnn uses the generated tree only to define coarse groups and fine classes, while the routing model follows several local decisions through a deeper tree, which reduces the number of sequential decisions in hd-cnn and limits the effect of early routing errors. Figure 9 provides a swin -based Top-k comparison between the three 14 ResNet18 ConvNeXt Swin ViT Model       
+
+> 20 30 40 50 60 70 80
+> Top-1 Accuracy (%)
+> 48.27 67.45 55.82 56.82 48.27 71.82 69.91 67.68 39.28 71.68 61.87 63.82
+> Self-Generated Tree ResNet18 Baseline Tree ResNet18 Pretrained Tree
+
+Figure 8: Comparison of different clustering tree sources on Vergilius Turo-nensis after few-shot fine-tuning. Table 6: Representative misclassified examples, including manuscript crops from Vergilius Turonensis [5] and corresponding standard symbols from 
+
+snt [7]. 
+
+Label Image Flat Predict Hierarchical Predict True True-label Rank (Flat) True-label Rank (Hier.) sit 4 1deus 13 3templum > 30 > 30 
+
+15 Top-1 Top-5 Top-10 Top-30 Evaluation Metric     
+
+> 20 30 40 50 60 70 80
+> Accuracy (%)
+> 43.82 55.17 60.65 69.83 42.32 51.87 54.79 59.67 45.43 56.82 60.47 67.37 Flat Hierarchical HD-CNN
+
+Figure 9: Top-k accuracy of swin -based models on Vergilius Turonensis without few-shot. recognition strategies before few-shot adaptation. hd-cnn achieves the highest Top-1 and Top-5 accuracies in this comparison, while the flat swin 
+
+classifier obtains slightly higher Top-10 and Top-30 results. This suggests that the coarse-to-fine structure can improve the highest-ranked predictions, although the flat model still retains stronger broader candidate coverage at larger Top-k values. 
+
+5.4 Error Analysis 
+
+Representative challenging examples are shown in Table 6. Each row presents a manuscript sample, the flat and hierarchy-aware predictions, the standard symbol and the true-label rank. The examples illustrate visually ambiguity in the manuscript domain: some crops resemble symbols with different labels or differ strongly from the standard symbols. In the first two examples, the hierarchy-aware models ranks the true label higher than flat models. This may because hierarchical models narrow the prediction to a visually related subgroup, which can help keep similar candidates closer together. In the last example the true label is outside the Top-30 candidates for both models. This suggests that some errors are caused by ambiguous manuscript evidence. 
+
+# 6 Conclusion and Outlook 
+
+This paper investigated Tironian note recognition as a low-resource visual classification problem using clean snt standard symbols, augmented snt 
+
+samples, modern handwritten notes, and manuscript crops from Vergilius Turonensis. The study compared flat classification, hd-cnn -style coarse-to-fine classification, and hierarchy-aware routing classification under comparable training and few-shot adaptation conditions. The results show that the visual domain has a strong influence on recog-nition performance, since all strategies achieve high accuracy on the cleaner handwritten test set, while the recognition on the Vergilius Turonensis re-mains substantially more difficult because of background texture and degraded 16 strokes. Without few-shot adaptation, hd-cnn performs competitively and achieves the best Top-1 accuracy. However, after few-shot adaptation, flat models achieve the strongest performance in the manuscript domain, showing that even limited target-domain supervision is highly effective. The hierarchy-aware routing model does not consistently improve final leaf-level recognition in the current setting, which suggests that deeper routing can introduce additional instability when early decisions send samples into incorrect branches. Nevertheless, the group-level results are useful for analyzing whether errors remain within visually or structurally related symbols, which is important for Tironian notes. The main limitations are the small amount of annotated manuscript-domain samples, the focus on a single manuscript source, and the dependence of non-flat models on the quality of the visual clustering tree. Future work should, therefore, evaluate the approaches on additional manuscripts, increase coverage for rare symbols, and investigate hierarchy construction methods that combine learned visual similarity with the snt reference structure and historical knowledge. Overall, the results indicate that hierarchical structure can support Tiro-nian note recognition, especially for error analysis and non-adapted recogni-tion. Its final accuracy depends on tree construction, routing depth, backbone architecture, and the amount of available supervision in the manuscript do-main. 
+
+# Acknowledgements 
+
+The authors gratefully acknowledge the scientific support and hpc resources provided by the Erlangen National High Performance Computing Center (nhr@fau ) of the Friedrich-Alexander-Universität Erlangen-Nürnberg ( fau ). The hardware is funded by the German Research Foundation ( dfg ). This work was partially funded by VolkswagenStiftung as part of the project “Stenographie in historischen Dokumenten. Entwicklung eines Kurzschrifttools auf Grundlage der Dechiffrierung eines Vergilkommentars in tironischen Noten” (funding number: A141503). We thank Martin Hellmann for providing access to Supertextus Notarum Tironianarum. 
+
+# References 
+
+[1] Wei Chen, Xiangdong Su, and Haoran Zhang. Script-level word sample augmentation for few-shot handwritten text recognition. In International Conference on Frontiers in Handwriting Recognition , pages 316–330. Springer, 2022. 17 [2] Jia Deng, Wei Dong, Richard Socher, Li-Jia Li, Kai Li, and Li Fei-Fei. Imagenet: A large-scale hierarchical image database. In 2009 IEEE conference on computer vision and pattern recognition , pages 248–255. Ieee, 2009. [3] Jia Deng, Sanjeev Satheesh, Alexander Berg, and Fei Li. Fast and balanced: Efficient label tree learning for large scale object recognition. 
+
+Advances in neural information processing systems , 24, 2011. [4] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weis-senborn, Xiaohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg Heigold, Sylvain Gelly, et al. An image is worth 16x16 words: Transformers for image recognition at scale. arXiv preprint arXiv:2010.11929 , 2020. [5] e-codices. Bern, burgerbibliothek, cod. 165: Vergilius: Bucolica, georgica, aeneis / scholia turonensia. Online manuscript facsimile, 2015. Online since Dec. 17, 2015. Accessed: Apr. 30, 2026. [6] Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image recognition. In IEEE conference on computer vision and pattern recognition , pages 770–778, 2016. [7] Martin Hellmann. Hypertext-lexikon der tironischen noten. [Online]. Available: https://martinellus.de/snt2/n/incipit.htm. Accessed: Apr. 27, 2026. [8] Sujay Khandagale, Han Xiao, and Rohit Babbar. Bonsai: diverse and shallow trees for extreme multi-label classification. Machine Learning ,109(11):2099–2119, 2020. [9] Yann LeCun, Yoshua Bengio, and Geoffrey Hinton. Deep learning. 
+
+nature , 521(7553):436–444, 2015. [10] Yann LeCun, Léon Bottou, Yoshua Bengio, and Patrick Haffner. Gradient-based learning applied to document recognition. IEEE ,86(11):2278–2324, 2002. [11] Baoyuan Liu, Fereshteh Sadeghi, Marshall Tappen, Ohad Shamir, and Ce Liu. Probabilistic label trees for efficient large scale image classifica-tion. In IEEE conference on computer vision and pattern recognition ,pages 843–850, 2013. [12] Ze Liu, Yutong Lin, Yue Cao, Han Hu, Yixuan Wei, Zheng Zhang, Stephen Lin, and Baining Guo. Swin transformer: Hierarchical vi-sion transformer using shifted windows. In IEEE/CVF international conference on computer vision , pages 10012–10022, 2021. 18 [13] Zhuang Liu, Hanzi Mao, Chao-Yuan Wu, Christoph Feichtenhofer, Trevor Darrell, and Saining Xie. A convnet for the 2020s. In IEEE/CVF conference on computer vision and pattern recognition , pages 11976– 11986, 2022. [14] Francesco Lombardi and Simone Marinai. Deep learning for histori-cal document analysis and recognition—a survey. Journal of Imaging ,6(10):110, 2020. [15] Ilya Loshchilov and Frank Hutter. Sgdr: Stochastic gradient descent with warm restarts. arXiv preprint arXiv:1608.03983 , 2016. [16] Ilya Loshchilov and Frank Hutter. Decoupled weight decay regularization. 
+
+arXiv preprint arXiv:1711.05101 , 2017. [17] Paulius Micikevicius, Sharan Narang, Jonah Alben, Gregory Diamos, Erich Elsen, David Garcia, Boris Ginsburg, Michael Houston, Oleksii Kuchaiev, Ganesh Venkatesh, et al. Mixed precision training. arXiv preprint arXiv:1710.03740 , 2017. [18] Daniel Müllner. Modern hierarchical, agglomerative clustering algorithms. 
+
+arXiv preprint arXiv:1109.2378 , 2011. [19] Nobuyuki Otsu et al. A threshold selection method from gray-level histograms. Automatica , 11(285-296), 1979. [20] R. Pearse. An ancient handbook of short-hand: Tironian notes and the commentarii notarum tironianarum. [Online]. Available: https://ww w.roger-pearse.com/weblog/2019/08/14/an-ancient-handbook-of-sho rt-hand-tironian-notes-and-the-commentarii-notarum-tironianarum/, August 2019. Accessed: Apr. 27, 2026. [21] Yashoteja Prabhu, Anil Kag, Shrutendra Harsola, Rahul Agrawal, and Manik Varma. Parabel: Partitioned label trees for extreme classification with application to dynamic search advertising. In 2018 World Wide Web Conference , pages 993–1002, 2018. [22] Lior Rokach and Oded Maimon. Clustering methods. In Data mining and knowledge discovery handbook , pages 321–352. Springer, 2005. [23] Deboleena Roy, Priyadarshini Panda, and Kaushik Roy. Tree-cnn: a hierarchical deep convolutional neural network for incremental learning. 
+
+Neural networks , 121:148–160, 2020. [24] Wilhelm Schmitz, editor. Commentarii notarum Tironianarum cum prolegomenis, adnotationibus criticis et exegeticis, notarumque indice alphabetico . B. G. Teubner, Lipsiae, 1893. Digitized by Boston Public Library. Accessed: Apr. 29, 2026. 19 [25] Connor Shorten and Taghi M Khoshgoftaar. A survey on image data augmentation for deep learning. Journal of big data , 6(1):1–48, 2019. [26] Carlos N Silla Jr and Alex A Freitas. A survey of hierarchical classifica-tion across different application domains. Data mining and knowledge discovery , 22(1):31–72, 2011. [27] Min Sun, Wan Huang, and Silvio Savarese. Find the best path: An effi-cient and accurate classifier for image hierarchies. In IEEE International Conference on Computer Vision , pages 265–272, 2013. [28] Zhicheng Yan, Hao Zhang, Robinson Piramuthu, Vignesh Jagadeesh, Dennis DeCoste, Wei Di, and Yizhou Yu. Hd-cnn: hierarchical deep convolutional neural networks for large scale visual recognition. In IEEE international conference on computer vision , pages 2740–2748, 2015. [29] Xinqi Zhu and Michael Bain. B-cnn: branch convolutional neural network for hierarchical classification. arXiv preprint arXiv:1709.09890 , 2017. 20 Supplementary Material for 
+
+# Evaluating Hierarchy-Aware Deep Learning for the Recognition of Tironian Notes 
+
+# S1 Supplementary Results 
+
+The generated visual clustering trees differ substantially from the SNT reference tree. The SNT tree follows the organization provided by the source glossary, whereas the generated trees are constructed from visual feature similarities and are used as recognition-oriented hierarchies to guide the routing decisions of the hierarchy-aware models. Table S1 compares the number of nodes at each hierarchy level. The SNT tree expands strongly at the lower levels, especially at Levels 3 and 4, while the generated clustering trees remain much more compact. Table S1: Structural comparison of the SNT reference tree and generated visual clustering trees. 
+
+Tree type Level 1 Level 2 Level 3 Level 4 SNT tree 26 392 4,968 10,678 ResNet18 clustering tree 108 355 576 182 ConvNeXt clustering tree 40 612 537 58 Swin clustering tree 40 556 596 7ViT clustering tree 40 655 521 8
+
+Table S2: Flat classification performance without few-shot fine-tuning. 
+
+Vergilius Turonensis Model Top-1 Top-5 Top-10 Top-30 ResNet18 36.28 ± 0.74 46.67 ± 1.02 50.45 ± 0.77 56.30 ± 1.13 ConvNeXt 40.37 ± 0.97 50.75 ± 1.53 54.87 ± 1.01 62.93 ± 1.21 Swin 43.82 ± 0.65 55.17 ± 0.51 60.65 ± 0.40 69.83 ± 1.64 ViT 42.62 ± 0.93 52.81 ± 0.80 59.15 ± 0.34 67.70 ± 0.62 Handwritten Model Top-1 Top-5 Top-10 Top-30 ResNet18 98.99 ± 0.10 99.91 ± 0.02 99.94 ± 0.00 99.96 ± 0.00 ConvNeXt 99.36 ± 0.08 99.88 ± 0.03 99.91 ± 0.03 99.93 ± 0.03 Swin 99.03 ± 0.06 99.91 ± 0.02 99.92 ± 0.01 99.93 ± 0.00 ViT 99.27 ± 0.04 99.94 ± 0.02 99.95 ± 0.01 99.96 ± 0.00 
+
+1Table S3: Flat classification performance after few-shot fine-tuning.                                                                                                         
+
+> Vergilius Turonensis Model Top-1 Top-5 Top-10 Top-30 ResNet18 68.73 ±1.26 82.36 ±1.13 85.68 ±0.91 89.14 ±0.35 ConvNeXt 79.14 ±0.52 86.14 ±0.32 87.32 ±0.49 89.14 ±0.43 Swin 82.09 ±0.69 87.59 ±0.08 89.36 ±0.42 90.59 ±0.41 ViT 81.77 ±0.39 88.09 ±0.46 88.96 ±0.20 90.55 ±0.34 Handwritten Model Top-1 Top-5 Top-10 Top-30 ResNet18 97.98 ±0.11 99.84 ±0.01 99.91 ±0.02 99.96 ±0.01 ConvNeXt 99.34 ±0.08 99.89 ±0.02 99.92 ±0.01 99.96 ±0.01 Swin 99.03 ±0.07 99.92 ±0.01 99.95 ±0.02 99.96 ±0.00 ViT 99.32 ±0.07 99.94 ±0.00 99.97 ±0.00 99.97 ±0.00
+
+Table S4: Hierarchy-aware routing performance on Vergilius Turonensis using the shared tree generated from the trained ResNet18 flat model, without few-shot fine-tuning. 
+
+Model Level Top-1 Top-5 Top-10 Top-30 ResNet18 Leaf 37.59 ± 0.56 46.74 ± 0.40 51.05 ± 0.94 56.45 ± 0.77 Cluster group 44.76 ± 0.86 54.34 ± 0.40 58.39 ± 0.98 65.41 ± 0.25 SNT group 44.14 ± 0.32 60.96 ± 0.99 67.68 ± 0.67 77.56 ± 0.92 ConvNeXt Leaf 36.99 ± 0.32 47.23 ± 0.45 50.00 ± 0.44 54.34 ± 0.57 Cluster group 40.59 ± 0.29 50.48 ± 0.39 52.88 ± 0.36 57.91 ± 0.43 SNT group 46.89 ± 0.43 60.81 ± 0.79 65.92 ± 0.84 72.74 ± 0.38 Swin Leaf 43.78 ± 0.64 54.34 ± 0.48 57.46 ± 0.92 62.07 ± 0.61 Cluster group 47.79 ± 0.81 57.50 ± 0.55 60.42 ± 0.83 65.29 ± 0.40 SNT group 54.73 ± 0.80 68.51 ± 0.71 72.56 ± 0.36 79.92 ± 0.36 ViT Leaf 37.93 ± 0.49 49.81 ± 1.18 53.71 ± 0.89 57.98 ± 0.69 Cluster group 47.60 ± 1.21 54.76 ± 0.77 57.57 ± 0.73 61.84 ± 0.62 SNT group 45.80 ± 0.38 61.34 ± 1.29 65.62 ± 0.67 72.93 ± 0.83 
+
+Table S5: Hierarchy-aware routing performance on Vergilius Turonensis using the shared tree generated from the trained ResNet18 flat model, after few-shot fine-tuning. 
+
+Model Level Top-1 Top-5 Top-10 Top-30 ResNet18 Leaf 48.27 ± 1.37 60.50 ± 1.08 64.50 ± 0.98 70.82 ± 0.30 Cluster group 55.68 ± 1.17 66.59 ± 0.52 70.68 ± 0.33 76.27 ± 0.71 SNT group 53.55 ± 1.06 68.62 ± 0.41 73.91 ± 1.40 82.65 ± 0.50 ConvNeXt Leaf 71.82 ± 0.59 79.68 ± 0.15 81.73 ± 0.42 85.05 ± 0.43 Cluster group 74.18 ± 0.47 81.09 ± 0.36 83.00 ± 0.65 85.95 ± 0.51 SNT group 75.91 ± 0.52 83.83 ± 0.20 85.93 ± 0.41 89.07 ± 0.34 Swin Leaf 69.91 ± 0.42 78.09 ± 0.64 80.23 ± 0.35 83.04 ± 0.15 Cluster group 71.00 ± 0.65 79.54 ± 0.49 81.64 ± 0.13 84.45 ± 0.30 SNT group 74.41 ± 0.58 82.74 ± 0.27 85.39 ± 0.15 89.25 ± 0.41 ViT Leaf 67.68 ± 0.30 74.50 ± 0.87 76.86 ± 0.97 80.09 ± 0.45 Cluster group 69.00 ± 0.20 75.46 ± 0.84 78.09 ± 0.82 81.82 ± 0.29 SNT group 71.54 ± 0.71 78.51 ± 1.12 80.88 ± 0.83 86.52 ± 0.72 
+
+2Table S6: HD-CNN coarse-to-fine classification performance on Vergilius Turonensis.                                                                                                          
+
+> Without few-shot fine-tuning With few-shot fine-tuning Model Top-1 Top-5 Top-10 Top-30 Top-1 Top-5 Top-10 Top-30 ResNet18 37.68 ±0.39 46.78 ±0.53 50.13 ±0.99 57.52 ±0.57 67.21 ±0.48 76.91 ±0.51 80.91 ±0.53 86.43 ±0.43 ConvNeXt 36.53 ±0.25 45.53 ±0.51 47.88 ±0.31 52.27 ±0.67 66.43 ±0.45 78.55 ±0.65 81.45 ±0.39 86.12 ±0.82 Swin 45.43 ±1.17 56.82 ±0.21 60.47 ±0.19 67.37 ±0.31 75.76 ±0.70 82.24 ±0.45 85.15 ±0.73 87.94 ±0.17 ViT 43.68 ±0.92 56.27 ±0.70 59.62 ±0.39 63.57 ±0.21 74.24 ±0.48 80.49 ±0.60 82.49 ±0.34 86.43 ±0.56
+
+S1.1 Balanced Accuracy 
+
+Table S7: Flat classification balanced accuracy. 
+
+Without few-shot fine-tuning With few-shot fine-tuning Model Vergilius Handwritten Vergilius Handwritten ResNet18 18.85 ± 1.49 98.98 ± 0.11 35.15 ± 1.75 97.99 ± 0.09 ConvNeXt 22.83 ± 1.01 99.36 ± 0.07 45.56 ± 1.54 99.35 ± 0.07 Swin 29.37 ± 1.20 99.02 ± 0.06 51.13 ± 0.98 99.03 ± 0.08 ViT 25.57 ± 0.80 99.29 ± 0.04 50.27 ± 1.23 99.34 ± 0.07 
+
+Table S8: Hierarchy-aware routing balanced accuracy with self-generated visual trees. 
+
+Without few-shot fine-tuning With few-shot fine-tuning Model Vergilius Handwritten Vergilius Handwritten ResNet18 18.71 ± 0.22 98.98 ± 0.04 22.48 ± 0.90 98.37 ± 0.05 ConvNeXt 21.13 ± 0.77 99.12 ± 0.03 33.68 ± 0.95 98.57 ± 0.07 Swin 25.62 ± 0.57 98.07 ± 0.06 31.04 ± 0.97 97.16 ± 0.02 ViT 19.87 ± 0.37 98.07 ± 0.06 31.67 ± 0.56 97.16 ± 0.02 
+
+3Table S9: Hierarchy-aware routing balanced accuracy with the shared tree from the trained ResNet18 flat model. 
+
+Without few-shot fine-tuning With few-shot fine-tuning Model Vergilius Handwritten Vergilius Handwritten ResNet18 18.71 ± 0.22 98.98 ± 0.04 22.48 ± 0.90 98.37 ± 0.05 ConvNeXt 18.59 ± 0.73 99.26 ± 0.05 36.85 ± 0.72 99.17 ± 0.04 Swin 26.34 ± 0.35 98.81 ± 0.07 38.95 ± 0.96 98.73 ± 0.04 ViT 22.13 ± 1.14 99.23 ± 0.06 37.42 ± 0.82 99.10 ± 0.04 
+
+Table S10: Hierarchy-aware routing balanced accuracy with the shared tree from ImageNet-pretrained ResNet18. 
+
+Without few-shot fine-tuning With few-shot fine-tuning Model Vergilius Handwritten Vergilius Handwritten ResNet18 17.14 ± 0.71 98.75 ± 0.08 21.91 ± 0.74 98.29 ± 0.09 ConvNeXt 22.82 ± 1.25 99.17 ± 0.02 37.43 ± 0.44 98.97 ± 0.02 Swin 25.17 ± 1.37 98.69 ± 0.03 33.82 ± 0.23 97.99 ± 0.08 ViT 20.01 ± 1.21 99.03 ± 0.03 32.62 ± 0.59 98.79 ± 0.06 
+
+Table S11: HD-CNN balanced accuracy. 
+
+Without few-shot fine-tuning With few-shot fine-tuning Model Vergilius Handwritten Vergilius Handwritten ResNet18 21.08 ± 0.83 98.94 ± 0.03 36.19 ± 0.19 98.11 ± 0.09 ConvNeXt 20.85 ± 1.14 99.19 ± 0.02 34.60 ± 0.86 99.24 ± 0.05 Swin 27.30 ± 0.57 98.76 ± 0.04 43.48 ± 0.46 98.89 ± 0.03 ViT 23.17 ± 0.17 99.16 ± 0.04 42.76 ± 0.87 99.19 ± 0.06 
+
+4S1.2 Additional KNN Retrieval Baselines 
+
+Additional K-nearest-neighbor retrieval baselines are reported to complement the trainable neural baselines. These baselines include five variants. The first variant is a raw pixel-level KNN baseline. Each image is converted to a binarized 64 × 64 representation and flattened into a 4096-dimensional vector. The other four variants are feature-based KNN baselines, where feature representations are extracted from the trained ResNet18, ConvNeXt-Tiny, Swin-Tiny, and ViT-Small flat backbones. These variants test whether the learned visual feature spaces are sufficient for nearest-neighbor retrieval without using the trained classifier heads. For all KNN variants, the reference gallery consists of the cleaned SNT standard symbols together with the handwritten training and validation samples. All reference vectors and test vectors are L2-normalized, and cosine similarity is used for nearest-neighbor ranking. For Top-k evaluation, the ranked neighbors are scanned in descending similarity order, and the first k unique class labels are used as candidate predictions. Since KNN is a deterministic retrieval method without trainable classifier parameters, it is not included in the few-shot fine-tuning protocol. Table S12: Additional KNN retrieval baseline performance 
+
+Vergilius Turonensis Handwritten Variant Top-1 Top-5 Top-10 Top-30 Top-1 Top-5 Top-10 Top-30 Pixel-level KNN 4.20 9.42 12.17 15.80 90.12 97.95 98.43 98.93 ResNet18 KNN 25.19 34.93 38.68 44.98 98.52 99.94 99.96 99.96 ConvNeXt KNN 35.68 45.88 49.78 54.42 99.00 99.94 99.96 99.99 Swin KNN 38.83 52.02 56.22 62.52 98.71 99.93 99.94 99.94 ViT KNN 36.28 48.58 50.67 55.47 98.95 99.94 99.96 99.97 
+
+5

@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/acl-2025-findings/anthology-2025findings-acl1173/fig-001.webp",
+      "caption": "",
+      "page": 4,
+      "index": 1,
+      "width": 665,
+      "height": 223
+    },
+    {
+      "url": "assets/figures/acl-2025-findings/anthology-2025findings-acl1173/fig-002.webp",
+      "caption": "",
+      "page": 4,
+      "index": 2,
+      "width": 448,
+      "height": 449
+    },
+    {
+      "url": "assets/figures/acl-2025-findings/anthology-2025findings-acl1173/fig-003.webp",
+      "caption": "",
+      "page": 4,
+      "index": 3,
+      "width": 656,
+      "height": 658
+    },
+    {
+      "url": "assets/figures/acl-2025-findings/anthology-2025findings-acl1173/fig-004.webp",
+      "caption": "",
+      "page": 4,
+      "index": 4,
+      "width": 656,
+      "height": 658
+    },
+    {
+      "url": "assets/figures/acl-2025-findings/anthology-2025findings-acl1173/fig-005.webp",
+      "caption": "",
+      "page": 4,
+      "index": 5,
+      "width": 625,
+      "height": 223
+    },
+    {
+      "url": "assets/figures/acl-2025-findings/anthology-2025findings-acl1173/fig-006.webp",
+      "caption": "",
+      "page": 4,
+      "index": 6,
+      "width": 836,
+      "height": 223
+    },
+    {
+      "url": "assets/figures/acl-2025-findings/anthology-2025findings-acl1173/fig-007.webp",
+      "caption": "",
+      "page": 4,
+      "index": 7,
+      "width": 936,
+      "height": 223
+    }
+  ]
+}

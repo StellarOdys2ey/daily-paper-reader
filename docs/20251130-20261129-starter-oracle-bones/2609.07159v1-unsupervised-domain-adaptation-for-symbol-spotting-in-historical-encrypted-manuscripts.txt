@@ -1,0 +1,363 @@
+Title: Unsupervised Domain Adaptation for Symbol Spotting in Historical Encrypted Manuscripts
+
+URL Source: https://arxiv.org/pdf/2609.07159v1
+
+Published Time: Wed, 09 Sep 2026 02:41:53 GMT
+
+Number of Pages: 17
+
+Markdown Content:
+# Unsupervised Domain Adaptation for Symbol Spotting in Historical Encrypted Manuscripts 
+
+Giuseppe De Gregorio 1[0000 −0002 −8195 −4118] , Alicia Fornés 1[0000 −0002 −9692 −5336] ,and Lei Kang 1[0000 −0002 −1962 −3916] Beáta Megyesi 2[0000 −0002 −4838 −6518]  
+
+> 1
+
+Computer Vision Center (CVC), Universitat Autònoma de Barcelona, Spain 
+
+{gdegregorio,afornes,lkang}@cvc.uab.cat  
+
+> 2
+
+Stockholm University, Sweden 
+
+beata.megyesi@ling.su.se 
+
+Abstract. The decipherment of historical encrypted manuscripts poses a fundamental challenge in Digital Humanities: before any transcription can begin, the symbol inventory of the underlying cipher alphabet must first be identified and characterized. We address this challenge through symbol spotting: given a candidate alphabet specified as a set of rendered font glyphs, the task is to determine whether and where its characters appear in an unseen handwritten document, without any labeled exam-ples from the target script. The main difficulty lies in the domain gap between clean, digitally rendered font queries and degraded handwrit-ten manuscript symbols. We propose a three-stage pipeline that bridges this gap without manual annotation, combining a joint SimCLR+DANN encoder for domain-invariant glyph representations with an embedding-space style-adaptation mechanism applied at retrieval time, requiring no re-training. Experiments on fourteen pages from seven encrypted manuscript collections show that our method outperforms zero-shot foun-dation models, including CLIP and DINOv2, by a large margin ( +0 .194 
+
+P@1 over CLIP ViT-L/14), and surpasses task-specific trained baselines by +0 .138 P@1. We further demonstrate that the Raw-Cover metric, computed in a fully unsupervised setting, provides a meaningful script-family fingerprint that identifies the underlying alphabet of an unknown document. This capability is of direct practical relevance to palaeog-raphers, historians, and other researchers working with undeciphered manuscripts. .
+
+Keywords: Symbol Spotting · Historical Manuscripts · Domain Adaptation · Contrastive Learning · Zero-Shot Retrieval 
+
+## 1 Introduction 
+
+Recent progress in handwritten text recognition has substantially improved ac-cess to historical manuscripts written in known scripts and languages, partic-ularly when sufficient annotated training data is available. In contrast, docu-ments written in non-standard, rare, undeciphered, or otherwise unknown scripts 
+
+The code is publicly available at https://github.com/giuseppedeg/symbol-spotting-encrypted-manuscripts arXiv:2609.07159v1 [cs.CV] 7 Sep 2026 2 G. De Gregorio et al. 
+
+remain largely beyond the reach of standard computational approaches, since both labelled data and prior knowledge of the underlying symbol system may be limited or absent. The DECODE database [5, 8] has archived hundreds of such manuscripts, spanning cipher alphabets, personal notations, and invented writing systems whose interpretation remains unresolved. These sources raise methodological questions that differ from those addressed by conventional recog-nition pipelines, as they require methods capable of operating under conditions of extreme data scarcity and uncertain script structure. A fundamental prerequisite for deciphering such documents is symbol spot-ting: given a set of candidate symbols, determining whether and where they appear in the manuscript. In the simplest case, this is a same-domain prob-lem. The candidate symbols and the manuscript symbols share the same visual characteristics, and the task reduces to template matching or learned similar-ity. However, the definition of the candidate symbol set is itself a non-trivial challenge when the underlying script is unknown or only partially understood. A natural strategy is to query the manuscript against known alphabets (Greek, Latin, Runic, or other historically attested scripts) and use the retrieval signal to identify which character families are present. The most readily available source of such candidate symbols is the digital Unicode standard, for which high-quality fonts exist that can render any registered character as a clean glyph image. This approach is practical and requires no manual annotation, but it introduces a fundamental asymmetry: the query symbols are clean, regularly spaced, digi-tally rendered glyphs, while the gallery symbols are extracted from degraded, handwritten pages with variable ink, noise, and stroke irregularities. The prob-lem therefore becomes inherently cross-domain, and it is this domain gap be-tween font-rendered queries and manuscript-extracted gallery symbols that is the central challenge we address. Existing approaches to word and symbol spotting in historical documents broadly fall into two categories. Training-based methods [13, 6, 15] achieve strong results but require labelled examples from the target manuscript, a condition rarely met for encrypted scripts. Zero-shot methods based on large vision-language models such as CLIP [10] or self-supervised transformers such as DINOv2 [9] offer an appealing alternative, but as we demonstrate empirically, their patch-based architectures are poorly suited to the retrieval of isolated glyphs at the small resolutions typical of symbol crops. We propose a three-stage pipeline that bridges this gap without requiring any labelled manuscript data. First, individual glyphs are extracted from manuscript pages, and candidate alphabet symbols are rendered from fonts that approximate historical hand-writing styles. Second, a joint DANN+SimCLR encoder is trained to produce domain-invariant embeddings: a contrastive objective [1] encourages structurally similar symbols to cluster together, while a domain adversarial network with gradient reversal [3] penalises features that betray their domain of origin. Third, at retrieval time, a lightweight embedding-space style adaptation shifts each font query towards the local style manifold of the target document, further Unsupervised Domain Adaptation for Symbol Spotting 3
+
+closing the residual domain gap without any re-training. Our contributions are as follows: 
+
+– We frame zero-shot symbol spotting in encrypted manuscripts as a cross-domain retrieval problem and propose a unified pipeline addressing all three stages: extraction, representation, and retrieval. 
+
+– We introduce an embedding-space style adaptation mechanism that operates on-the-fly at inference time and consistently improves retrieval performance across all tested configurations. 
+
+– We provide an extensive empirical evaluation on fourteen pages from seven encrypted manuscript collections, comparing against zero-shot baselines and task-specific trained models, and conduct a thorough ablation study isolating the contribution of each component. 
+
+– We demonstrate that Raw-Cover@k, computed in a fully unsupervised set-ting, can serve as a script signature for identifying the underlying alphabet family of an unknown document. 
+
+## 2 Related Work 
+
+Supervised Symbol and Word Spotting. The dominant paradigm in historical document analysis frames spotting as a supervised retrieval problem: a model is trained on labelled examples from the target collection and then used to rank candidate images by similarity to a query. Early approaches relied on hand-crafted descriptors such as HOG features, projection profiles, and DTW-based alignment, establishing the first retrieval benchmarks on collections like George Washington [11]. The advent of deep learning shifted the paradigm decisively: convolutional and recurrent networks trained with PHOC embeddings [14] and Siamese networks with contrastive losses [2] have since set strong benchmarks on well-annotated collections such as Bentham. For the specific sub-problem of cipher recognition, Souibgui et al. [13] propose a few-shot symbol spotting and recognition pipeline: symbols are first detected in line images, then decoded by mapping similarity scores to the transcribed sequence, with training on synthetic data and optional fine-tuning on a handful of labelled pages. While effective, these methods share a common requirement: at least some annotated material from the target script. For encrypted manuscripts where the alphabet itself may be unknown, this assumption cannot be satisfied. 
+
+Weakly Supervised and Self-Supervised Approaches. To relax the annotation bot-tleneck, a growing body of work exploits weak supervision or self-supervised pretraining. Wolf and Fink [15] demonstrate that annotation-free word spot-ting is achievable by combining a lexicon-guided pseudo-labelling scheme with self-supervised feature learning, attaining query-by-string performance without any ground-truth transcriptions. Jemni et al. [6] propose ST-KeyS, a masked autoencoder pretraining strategy for keyword spotting based on vision trans-formers, which outperforms supervised baselines on several benchmarks when 4 G. De Gregorio et al. 
+
+fine-tuned with minimal annotations. In the broader computer vision literature, SimCLR [1] established that strong visual representations can be learned purely from unlabelled data via contrastive augmentation pairs, a principle we adopt and extend with domain-adversarial training. Domain-Adversarial Neural Net-works [3] provide the complementary mechanism: by routing encoder features through a Gradient Reversal Layer, the model is penalised for any representa-tion that betrays its domain of origin, producing embeddings that generalise across the font-to-manuscript gap. 
+
+Zero-Shot Foundation Models. The recent emergence of large-scale vision foun-dation models has renewed interest in zero-shot retrieval, where no task-specific training is performed at all. CLIP [10] aligns visual and textual representations through contrastive pretraining on billions of image-text pairs, enabling strong zero-shot classification via natural language queries. DINOv2 [9] takes a purely visual route, training a Vision Transformer on 142M curated images with a self-supervised objective, producing features that transfer remarkably well across diverse downstream tasks without fine-tuning. Despite their impressive general-purpose performance, we find empirically that both families of models under-perform task-specific approaches on isolated symbol retrieval: CLIP’s image-text alignment is ill-suited to a purely visual similarity task, while DINOv2’s patch-based ViT architecture loses discriminative power when processing the small glyph crops typical of symbol spotting pipelines. This observation motivates our domain-specific training strategy and positions the present work as complemen-tary to, rather than competing with, foundation model approaches. 
+
+## 3 Method 
+
+Our pipeline (Figure 1) addresses a zero-shot symbol-spotting task: given a his-torical handwritten document whose script is unknown, determine whether the characters of a candidate alphabet appear in it. The alphabet is specified only as a set of rendered font glyphs; no labelled examples from the manuscript are available. The approach consists of three stages: I) symbol extraction and rendering; II) domain-adaptive representation learning; III) embedding-space style adaptation at retrieval time. 
+
+3.1 Symbol Extraction and Rendering 
+
+Manuscript symbols. Historical documents are first binarized using the Sauvola local thresholding algorithm [12], which adapts the local threshold to the back-ground luminance and is therefore robust to uneven illumination and parchment degradation. Because the target manuscripts are written in a detached style (all symbols are well separated with minimal ligatures), individual glyphs can be reliably isolated by analysing the connected components (CC) of the foreground ink pixels. Each CC bounding box is cropped and padded to produce a square Unsupervised Domain Adaptation for Symbol Spotting 5STYLE ADAPTED RETRIEVAL 
+
+> Retrieved similar symbols
+> Cosine Similarity
+> STYLE ADAPTATION
+> ...
+> list of embeddings
+> TRAINED ENCODER
+> ...
+> Gallery of extracted manuscript images Query Font Symbol
+
+# a        
+
+> TRAINING PHASE (SimCLR + DANN)
+> Class logits Projection Domain logits
+> Total Loss
+> AA
+> AA
+> ...
+> ...
+> (3) - Domain Discriminator
+> Linear ReLU
+> GRADIENT REVERSAL LAYER (GRL)
+> (2) - Classi er
+> Linear Linear ReLU Dropout
+> (Active only for Font samples via masking)
+> Linear ReLU BN Linear
+> (1) - ProjectionHead
+> ResNet-50 ENCODER
+> Augmented Views
+
+A
+
+# A
+
+> Parameter Sharing
+
+A
+
+A
+
+> Augmented Views
+> Handwritten Data
+> (Target, unlabelled)
+> Font Data
+> (Source, labelled)
+> 2048-D
+
+Fig. 1. Overview of the proposed system architecture. (Top) The joint training frame-work utilizes SimCLR for structural feature learning and a Domain Adversarial Neural Network (DANN) to achieve font-to-manuscript invariance. (Bottom) Schematic rep-resentation of the style-adapted retrieval process, where font queries are dynamically adjusted toward the local document manifold via local centroid interpolation. 
+
+image with a white background and black ink, yielding a large unlabelled gallery 
+
+G = {gi}Ni=1 of manuscript symbols. 
+
+Alphabet rendering. Candidate alphabets are provided as lists of Unicode code points. For each character c in alphabet A, we render a set of images {F (j)
+
+c }Mj=1 
+
+using a collection of fonts that visually approximate historical handwriting styles. The resulting images share the same white-background, black-ink normalisation as the manuscript crops, reducing the domain gap at the pixel level. A non-trivial gap nonetheless persists at the texture and stroke-regularity levels, which the subsequent training stage is designed to bridge. 
+
+3.2 Domain-Adaptive Representation Learning 
+
+To build a shared embedding space for font and manuscript symbols, we train a network that jointly optimises a supervised contrastive objective on labelled font glyphs and a domain adversarial objective across both domains. The goal is an encoder whose representations are discriminative with respect to character identity yet invariant to the font-versus-manuscript domain shift. 
+
+Encoder architecture. We adopt a ResNet-50 [4] backbone E(·), with the final classification head replaced by an identity mapping, that produces a 2048-D feature vector h = E(x). A two-layer MLP projection head P (·) maps h to a 6 G. De Gregorio et al. 
+
+128-D space z = P (h) used exclusively for the contrastive loss. A separate two-layer MLP classifier C(·) and a two-layer domain discriminator D(·) are both attached directly to h.
+
+Supervised contrastive loss. Because manuscript symbols carry no class labels, we cannot define inter-sample positives for them. For font samples, however, class labels are available and should be fully exploited. We therefore adopt the Super-vised Contrastive loss (SupCon) [7], which generalises NT-Xent [1] by treating all same-class samples in the batch as positives rather than only the augmen-tation pair. Given a mini-batch containing both font samples (with labels) and manuscript samples (without labels), we define the positive set P(i) for anchor 
+
+i as: 
+
+P(i) = 
+
+{
+
+{j̸ = i : yj = yi, d j = 0 }, if di = 0 (font) ,
+
+{i+}, if di = 1 (manuscript) . (1) where di ∈ { 0, 1} is the domain label and i+ denotes the paired augmented view. Font anchors thus benefit from all same-class font samples in the batch as positives; manuscript anchors fall back to the standard augmentation pair. All samples, regardless of domain, contribute to the contrastive denominator as negatives. The loss is: 
+
+LSupCon = − 1
+
+|B| 
+
+∑
+
+> i∈B
+
+1
+
+|P (i)|
+
+∑
+
+> p∈P (i)
+
+log exp( zi · zp/τ )
+
+∑  
+
+> k̸=i
+
+exp( zi · zk/τ ) , (2) where τ is the temperature and B is the full batch of 2N augmented views. 
+
+Supervised classification loss. A two-layer MLP classifier C(·) is attached to 
+
+h and trained with label-smoothed cross-entropy exclusively on font samples (d=0 )): 
+
+Lcls = − ∑
+
+> c
+
+˜yc log C(h)c, (3) where ˜y is the label-smoothed target. 
+
+Domain adversarial loss (DANN). A domain discriminator D(·) attempts to dis-tinguish font embeddings ( d=0 ) from manuscript embeddings ( d=1 ). Its input is routed through a Gradient Reversal Layer (GRL) [3], which negates the gradi-ent during backpropagation and thereby forces the encoder to produce domain-invariant features: 
+
+Ldom = − ∑
+
+> i
+
+[di log D(˜hi) + (1 − di) log(1 − D(˜hi)) ], (4) where ˜hi = GRL λ(hi). The reversal coefficient is annealed as λ = 21+ e−10 p − 1,with p ∈ [0 , 1] denoting the fraction of completed training epochs. Unsupervised Domain Adaptation for Symbol Spotting 7
+
+Total objective. The three losses are combined as: 
+
+L = λs LSupCon + Lcls + Ldom (5) where λs ≤ 1 downweights the contrastive term relative to the classification signal, preventing the SupCon gradient from overwhelming the encoder during early training. 
+
+Training details. To guarantee that each mini-batch contains multiple same-class font samples, we use a class-balanced sampler that draws K font classes per batch with S samples each, where K = ⌊2B/ 3S⌋ is derived from the target batch size B. This sampling strategy extends the class-balanced approach of [7] to a mixed-domain setting, where unlabelled manuscript symbols are systemati-cally included as hard negatives for both the contrastive and domain adversarial objectives. This is a design choice that proves critical for preventing SupCon from degenerating to self-supervised NT-Xent in the presence of unlabelled data. Training proceeds in two stages: for the first Tw epochs the domain adver-sarial loss is disabled, allowing the encoder to build a stable feature space before the GRL begins to align the two domains. The model is trained with early stop-ping based on a composite score Lcls + | ln 2 − L dom |, which jointly minimises classification error and drives the domain discriminator towards its theoretical chance-level entropy of ln 2 ≈ 0.693 .
+
+3.3 Retrieval with Embedding-Space Style Adaptation 
+
+Despite DANN training, a residual domain shift persists at inference time: a single font glyph cannot capture the full distribution of a scribe’s handwriting style, and the encoder’s domain-invariant features may still place the font query at a slight offset from the manuscript cluster it belongs to. We address this with a lightweight style adaptation step that displaces each query towards the local style manifold of the target document at inference time, with no re-training required. 
+
+Style adaptation. Given a manuscript gallery G and a query font glyph Fc for character c, we first compute the raw query embedding E(Fc) ∈ Rd and retrieve its k nearest neighbours in G by cosine similarity. These neighbours approximate the local appearance of symbols in the target document that are visually close to c. Their centroid: 
+
+μstyle = 1
+
+k
+
+∑ 
+
+> s∈N k(Fc)
+
+E(s) (6) summarises the average stroke style in that neighbourhood. The adapted query is then formed as a convex combination: 
+
+Q = α E (Fc) + (1 − α) μstyle (7) where α ∈ [0 , 1] controls the trade-off between preserving character identity (α → 1) and conforming to the document style ( α → 0). Intuitively, Eq. (7) can 8 G. De Gregorio et al. 
+
+be read as a local distribution estimate: it shifts the font query into the region of embedding space actually occupied by the target manuscript, without losing the discriminative identity of c. The adapted embedding Q is ℓ2-normalised before the final retrieval step. 
+
+Retrieval. Final retrieval is performed by ranking all gallery embeddings by cosine similarity to Q. A match is accepted if the similarity exceeds a threshold 
+
+τret , whose optimal value is determined empirically via the sensitivity analysis described in Section 4.2. For each query we retain at most kret = 25 results. In all experiments we use k = 50 neighbours for the style estimation and α = 0 .7,a value that consistently outperforms both extremes ( α = 0 and α = 1 ) across all tested documents. 
+
+## 4 Results 
+
+4.1 Datasets and Experimental Setup 
+
+Dataset. We evaluate our method on fourteen pages drawn from seven collections of encrypted historical manuscripts, all sourced from the DECODE dataset [5]. The collections span a wide range of cipher styles, scribal hands, and historical periods, providing a challenging and diverse testbed. All manuscripts are writ-ten in a detached script style, where individual symbols are well separated, a prerequisite for the connected-component extraction described in Section 3.1. We evaluate on two pages per collection, identified in DECODE by the follow-ing record-ID/image-ID pairs: ASV (19/112, 19/114), Copiale (2/55 pp. 102, 2/55 pp. 103), Borg (210/1662, 210/1663), Maximilian (1471/6694, 1471/6698), Ramanacoil (1564/6996, 1564/6998), Runicus (Codex Runicus pp. 30, 97), and Vaticans (47/249, 47/250).   
+
+> Fig. 2. Three-line examples from (from top) the Copiale, Maximilian, and Vaticans collections. Unsupervised Domain Adaptation for Symbol Spotting 9
+
+Alphabet construction. For each collection, a reference alphabet was constructed by filtering a set of known script families (Arabic, Digits, Latin, Greek, Zodiac, Esoteric, and Runic) against the symbols present in the documents of the col-lection. Concretely, for each script family we retained only those Unicode code points that appear at least once in the manuscript, ensuring that the query set re-flects the actual symbolic vocabulary of the document rather than the full extent of the script. Characters were then rendered using the font pipeline described in Section 3.1. Additionally, a Copiale alphabet was included as a special case: rather than being rendered from fonts, it was constructed by cropping individ-ual character images directly from a manuscript page of the Copiale collection, providing a same-domain query baseline. A Cuneiform alphabet was included as a negative control: none of its symbols appear in any of the test documents, so any retrieval hits for this alphabet can be attributed entirely to false positives. 
+
+Evaluation protocol. For each (document, alphabet, query character) triple, we retrieve up to kret = 25 gallery symbols ranked by cosine similarity. We evaluate performance using four complementary metrics. 
+
+Precision@ k measures the accuracy of the system within the top-k retrieved results. Given a query, the system returns a ranked list of gallery symbols; we truncate this list at rank k and compute: 
+
+P @k = correct matches in top-kk (8) A high Precision@ k indicates that the top results presented to the user are reliable, minimising the need to sift through noise. 
+
+Cover@ k measures what fraction of the target alphabet has been successfully retrieved within the top-k results across all queries: Cover@ k = unique correct symbols in top-k
+
+alphabet size (9) A value close to 1.0 indicates that the system has discovered almost the entire character set of the manuscript within a limited search budget. This metric is particularly relevant for paleographers, who are interested in identifying which 
+
+symbols are present in a document rather than just confirming the presence of known ones. 
+
+Raw-Cover@ k extends Cover@ k by counting both correct and incorrect re-trievals, regardless of their accuracy: Raw-Cover@ k = unique symbols (correct + incorrect) in top-k
+
+alphabet size (10) Comparing Raw-Cover@ k with Cover@ k quantifies the system’s hallucination rate: a large gap between the two indicates that the system is attempting broad coverage but retrieving many false positives. This metric is particularly useful in 10 G. De Gregorio et al. 
+
+the unsupervised script identification scenario of Section 4.4, where no ground truth is available and Raw Cover@ k can be computed without any labelled data. 
+
+MRR (Mean Reciprocal Rank) evaluates ranking efficiency by focusing on the position of the first correct match for each query: MRR = 1
+
+|Q|
+
+> |Q|
+
+∑
+
+> i=1
+
+1
+
+rank i
+
+(11) where Q is the set of queries and rank i is the position of the first correct result for query i. A high MRR indicates that relevant symbols consistently appear near the top of the ranked list. All metrics are reported at the optimal threshold τ = 0 .70 , identified via the sensitivity analysis described in Section 4.2. 
+
+Implementation details. The encoder is a ResNet-50 backbone pretrained on ImageNet, producing 2048-D embeddings. The projection head maps to a 128-D space with temperature τ = 0 .5; label smoothing is set to ε = 0 .2; the SupCon weight is λs = 0 .2. The class-balanced sampler uses S = 4 samples per class and a target batch size of B = 192 , yielding K = 32 font classes per batch (128 font images) supplemented by ∼64 manuscript symbols. The two-stage training uses Tw = 50 warmup epochs; the model is then trained for up to 250 epochs total with early stopping (patience = 25 ). The style adaptation parameters are 
+
+k = 50 neighbours and α = 0 .7.
+
+4.2 Threshold Sensitivity and Optimization. 
+
+A critical parameter in our retrieval pipeline is the similarity threshold τ ∈ [0 , 1] ,which determines the minimum cosine similarity required to accept a match. A low threshold favours discovery increasing Cover at the cost of Precision, while a high threshold prioritises accuracy at the risk of missing valid alphabet members. To identify the optimal operating point, we conducted a systematic sensitivity analysis by varying τ from 0.50 to 1.00 in steps of 0.05 , measuring Precision@5 and Cover@5 across all fourteen test documents. Figure 3 reports the results aggregated by collection, with each line repre-senting the average performance across the two pages of that collection. Solid lines correspond to our full method with style adaptation; dashed lines show the same model without adaptation. For τ ≤ 0.70 , both Precision@5 and Cover@5 re-main remarkably stable across all collections, indicating that the DANN-aligned embeddings produce well-separated clusters where correct matches score consis-tently above background noise. As τ increases beyond 0.70 , performance degrades sharply for the method without style adaptation, while the adapted variant main-tains significantly higher scores, confirming that shifting the font query towards the local style manifold effectively rescues correct matches that would otherwise fall below a strict threshold. Based on these observations, we set τ = 0 .70 as the operating threshold for all subsequent experiments, as it maximises the trade-off Unsupervised Domain Adaptation for Symbol Spotting 11 
+
+between Cover and Precision while marking the point at which the benefit of style adaptation becomes most pronounced. All results in Tables 1 and 2 are reported at this threshold. 0 0 0 0 0 0 #! " 00 0 0 0 0 0 ! "                        
+
+> P     
+> ! $  !  &  $$" #" #  # #   #       #! "       %!
+>      
+> ! $  !  &  $$" #" #  # #   #
+
+Fig. 3. Sensitivity analysis showing the impact of the similarity threshold τ on Pre-cision and Cover. Solid lines represent the proposed method with Style Adaptation; dashed lines represent the proposed method without Style Adaptation. 
+
+4.3 Comparative Analysis and Ablation Study 
+
+Comparison with baseline systems. Table 1 reports Precision@1, Precision@5, Cover@1, Cover@5, and MRR for our full method against eight baseline systems at τ = 0 .70 . We first consider zero-shot baselines, which require no task-specific training. All zero-shot baselines (CLIP, DINOv2) are evaluated with frozen, publicly released weights and no fine-tuning on our font or manuscript data. Among these, CLIP ViT-L/14 achieves the strongest performance (P@1 = 0 .401 ,MRR = 0 .460 ), outperforming both DINOv2 variants by a substantial margin. Notably, DINOv2-large underperforms DINOv2-base (P@1 0.127 vs. 0.222 ), sug-gesting that larger patch-based Vision Transformers lose discriminative power when processing the small ( 64 × 64 ) glyph crops typical of symbol spotting. This finding is consistent with the known sensitivity of ViT architectures to in-put resolution. The strong relative performance of CLIP may be attributed to its contrastive pretraining on a vastly more diverse image distribution, which produces more general low-level features. Task-specific training on our font and manuscript data improves results con-siderably. ResNet50-trained (P@1 = 0 .457 ) surpasses all zero-shot baselines, con-firming that domain-specific supervision is necessary for this task and that no off-the-shelf foundation model can substitute for it. Interestingly, the untrained ResNet50-base (P@1 = 0 .130 ) performs worse than its ResNet18 counterpart 12 G. De Gregorio et al. 
+
+(P@1 = 0 .160 ), further evidence that raw model capacity does not help when the feature distribution is mismatched with the target domain. Our full method (+SimCLR+DANN+adapt) achieves P@1 = 0.595 and MRR = 0.661 , outperforming the strongest baseline (CLIP ViT-L/14) by 
+
++0 .194 in P@1 and +0 .201 in MRR, a margin that leaves little ambiguity about the benefit of task-specific domain-adaptive training. 
+
+Table 1. Comparison of our full method against zero-shot and task-specific baseline systems at τ = 0 .70 . Zero-shot models require no training on the target domain; trained models are fine-tuned on our font and manuscript data. Best result in bold , second best underlined. 
+
+Model P@1 P@5 Cover@1 Cover@5 MRR 
+
+ResNet18-base 0.1596 0.1524 0.1596 0.2909 0.2221 
+
+ResNet50-base 0.1302 0.1164 0.1302 0.2133 0.1678 
+
+DINOv2-base 0.2219 0.2050 0.2219 0.3166 0.2656 
+
+DINOv2-large 0.1269 0.1123 0.1269 0.1859 0.1530 
+
+CLIP ViT-B/32 0.3111 0.2620 0.3111 0.4367 0.3716 
+
+CLIP ViT-L/14 0.4012 0.3304 0.4012 0.5286 0.4604 
+
+ResNet18-trained 0.3764 0.3617 0.3764 0.4064 0.3913 
+
+ResNet50-trained 0.4569 0.4159 0.4569 0.5334 0.4936 Our 0.5949 0.5359 0.5949 0.7326 0.6609 
+
+Ablation study. Table 2 isolates the contribution of each component by augment-ing the ResNet50-trained baseline. Four configurations are evaluated: SimCLR alone, DANN alone, their combination, and the addition of style adaptation at retrieval time. Both SimCLR and DANN individually improve over the baseline (P@1 0.484 
+
+and 0.525 respectively, vs. 0.457 ), but their combination (+SimCLR+DANN, 
+
+Table 2. Ablation study at τ = 0 .70 . Starting from the ResNet50-trained baseline, we progressively add SimCLR contrastive training (+SimCLR), domain adversarial training (+DANN), and embedding-space style adaptation (+adpt). The final row corresponds to our full method. Best result in bold .
+
+Model P@1 P@5 Cover@1 Cover@5 MRR 
+
+Base (ResNet50-trained) 0.4569 0.4159 0.4569 0.5334 0.4936 
+
++SimCLR 0.4838 0.4535 0.4838 0.5736 0.5281 
+
++SimCLR+adpt 0.5386 0.4908 0.5386 0.6596 0.5951 
+
++DANN 0.5246 0.4820 0.5246 0.6365 0.5766 
+
++DANN+adpt 0.5451 0.4872 0.5451 0.6683 0.6044 
+
++SimCLR+DANN 0.5856 0.5426 0.5856 0.7291 0.6525 
+
++SimCLR+DANN+adpt 0.5949 0.5359 0.5949 0.7326 0.6609 Unsupervised Domain Adaptation for Symbol Spotting 13 
+
+P@1 = 0 .595 ) yields a disproportionate gain that exceeds the sum of their indi-vidual contributions. This super-additive interaction suggests a productive com-plementarity: SimCLR shapes the geometry of the embedding space by clustering structurally similar symbols, while DANN aligns the font and manuscript dis-tributions within that space. Each component creates conditions that make the other more effective. Style adaptation provides a consistent further improvement across all configurations. Its contribution is largest when applied to SimCLR alone (+ 0.055 P@1) and smallest when applied to the full SimCLR+DANN model (+ 0.009 P@1). This diminishing return is expected: when the encoder has already reduced the domain gap via DANN, the residual shift that adapta-tion needs to correct is smaller. The fact that adaptation still helps even after DANN confirms that the two mechanisms address complementary aspects of the domain gap: global alignment (DANN) versus local, query-specific adjustment (style adaptation). Taken together, these results establish that all three com-ponents make independent and complementary contributions to the final per-formance, with their combination achieving the best results across all evaluated metrics. 
+
+4.4 Script Identification via Raw Cover 
+
+Beyond evaluating retrieval accuracy on known ground truth, we investigate whether the per-alphabet distribution of Raw-Cover@ k can serve as a script signature , i.e. a fingerprint that identifies the underlying character families of an unknown document without any labelled examples. This use case is of direct relevance to paleographers and historians, who routinely face the problem of characterising an unfamiliar script before any transcription is available. For this analysis we constructed a set of query alphabets consisting of the ten most frequent symbols from each of the following script families: Arabic, Copi-ale, Cuneiform, Digits, Esoteric, Greek, Latin, Runic, and Zodiac. Focusing on the most frequent symbols maximises the likelihood that the queried characters are actually present in the manuscripts, while keeping the query set compact. Cuneiform was included as a negative control: none of its symbols appear in any test document, so a well-calibrated system should produce near-zero Raw-Cover values for this alphabet across all collections. Raw-Cover@5 was computed at a high threshold τ = 0 .95 to minimise spurious matches and make the analysis as robust as possible; crucially, this metric requires no ground-truth labels and can therefore be applied in a fully unsupervised setting. 
+
+Results. Figure 4 reports Raw-Cover@5 averaged across the two pages of each collection. The heatmap reveals several interpretable patterns that align well with the known composition of each cipher alphabet. ASV and Vaticans show high Raw-Cover for Digits ( 0.317 and 0.467 respec-tively), consistent with the fact that both collections employ digit-based ciphers. Runicus, the only collection written in a runic script, is correctly identified by a high Raw-Cover for the Runic alphabet ( 0.175 ) and near-zero values for all others. The Copiale collection presents a particularly interesting case: it scores 14 G. De Gregorio et al. Arabic Copiale Cuneiform Digits Esoteric Greek Latin Runic Zodiac                                                                  
+
+> ASV 0.037 0.450 0.050 0.317 0.000 0.167 0.142 0.000 0.000 Borg 0.000 0.050 0.000 0.000 0.000 0.212 0.017 0.000 0.038 Copiale 0.000 0.550 0.000 0.200 0.150 0.686 0.175 0.000 0.013 Maximilian 0.037 0.250 0.000 0.117 0.050 0.368 0.084 0.000 0.037 Ramanacoil 0.000 0.150 0.000 0.150 0.100 0.373 0.059 0.000 0.300 Runicus 0.000 0.050 0.000 0.000 0.000 0.086 0.000 0.175 0.000 Vaticans 0.037 0.150 0.000 0.467 0.000 0.005 0.084 0.000 0.000
+> Low High RC@5
+> RawCover@5 (style adaptation, >0.90) — averaged across both pages per document type
+
+Fig. 4. Raw-Cover@5 at τ = 0 .95 , averaged across the two test pages of each collection (rows) for nine query alphabets (columns), computed without ground-truth labels. 
+
+highest on the Greek alphabet ( 0.686 ), higher even than on its own Copiale al-phabet ( 0.550 ). This is not an error; in the Copiale cipher, many symbols are indeed borrowed from the Greek script. This is a fact well known to expert in domain but here recovered automatically without any prior knowledge. Ra-manacoil stands out for its high Zodiac coverage ( 0.300 ), reflecting the presence of several zodiac symbols in that collection. The negative control behaves as ex-pected: Cuneiform yields near-zero Raw-Cover throughout, with small residuals (0.050 for ASV) attributable to shape similarity with simple geometric primitives shared across scripts. 
+
+Error analysis. Two systematic sources of error limit the Raw-Cover values from reaching their theoretical maximum. First, query alphabets are built from each script’s most frequent symbols in general, not guaranteed to all appear on the specific test pages (e.g. some Copiale digit symbols are simply absent). Second, visually ambiguous symbol pairs (such as the Greek iota and the digit 1, or the Latin O and the digit 0) produce cross-alphabet retrievals even at high thresh-olds. This ambiguity is intrinsic to the manuscripts themselves, where scribes frequently reused visually similar forms across different semantic functions, and represents a fundamental limit rather than a modelling failure. Figure 5 illus-trates representative examples of this phenomenon: despite high cosine similarity scores, the retrieved symbols belong to different alphabet classes, reflecting gen-uine visual ambiguity in the manuscripts rather than a modelling failure. Taken together, these results demonstrate that Raw-Cover@ k, computed in a fully unsupervised setting, provides a meaningful script-family fingerprint that is consistent with expert paleographic knowledge. Unsupervised Domain Adaptation for Symbol Spotting 15  
+
+> Fig. 5. Each row shows a query font glyph (left) with its top retrieved manuscript symbols, with and without style adaptation. Red labels indicate incorrect matches; green correct ones. Despite high cosine similarity scores, retrieved symbols belong to different alphabet classes.
+
+## 5 Conclusion 
+
+We presented a zero-shot symbol spotting pipeline for encrypted historical manuscripts that requires no labelled target-document examples. A joint Sim-CLR+DANN encoder produces domain-invariant representations of font and manuscript glyphs, complemented by an embedding-space style adaptation that closes the residual domain gap at retrieval time without re-training. The ablation confirms all three components contribute independently and complementarily, with SimCLR+DANN (P@1=0.595) substantially outperforming either alone; against zero-shot foundation models, our method beats the strongest baseline (CLIP ViT-L/14) by +0.138 P@1, showing that large-scale pretraining alone cannot substitute for task-specific domain adaptation here. Beyond retrieval accuracy, Raw-Cover@k, computed without any labels, provides a script-family fingerprint consistent with expert paleographic knowledge that can be considered as a practical tool for the initial exploration of undeciphered collections. 16 G. De Gregorio et al. 
+
+Two limitations remain. First, our experiments target detached-script col-lections, which simplify glyph segmentation; this is a dataset property rather than a method constraint, and future work will extend to cursive scripts with ligatures via alternative segmentation and synthetic augmentation. Second, and more fundamentally, the approach is query-driven: it can only detect symbols resembling some Unicode-renderable candidate alphabet, and offers no traction on scripts unrelated to any attested writing system, which would require an open-set or clustering-based formulation instead. The longer-term goal is a fully automated pipeline that, given only a set of candidate alphabets and an unseen manuscript, can identify the underlying script family, providing a practical first step towards decipherment. 
+
+## Acknowledgments 
+
+This work was partially supported by Riksbankens Jubileumsfond, grant M24-0028 (DESCRYPT), the Spanish project PID2024-157778OB-I00 (SUKIDI), Ministerio de Ciencia e Innovación, the Departament de Cultura and the CERCA Program, Generalitat de Catalunya. A. Fornés acknowledges support from ICREA under the ICREA Academia programme (Departament de Recerca i Universitats, Generalitat de Catalunya). 
+
+## References 
+
+1. Chen, T., Kornblith, S., Norouzi, M., Hinton, G.E.: A simple framework for con-trastive learning of visual representations. In: Proceedings of the 37th Interna-tional Conference on Machine Learning, ICML 2020, 13-18 July 2020, Virtual Event. pp. 1597–1607. Proceedings of Machine Learning Research, PMLR (2020), http://proceedings.mlr.press/v119/chen20j.html 2. Fathallah, A., El-Yacoubi, M.A., Essoukri Ben Amara, N.: A transformer-based siamese network for word image retrieval in historical documents. In: 2023 IEEE Smart World Congress (SWC). pp. 696–703 (2023). https://doi.org/10.1109/SWC57546.2023.10449180 3. Ganin, Y., Ustinova, E., Ajakan, H., Germain, P., Larochelle, H., Laviolette, F., Marchand, M., Lempitsky, V.: Domain-adversarial training of neural networks. J. Mach. Learn. Res. 17 (1), 20962030 (Jan 2016) 4. He, K., Zhang, X., Ren, S., Sun, J.: Deep residual learning for image recognition. In: Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR). pp. 770–778 (2016) 5. Héder, M., Megyesi, B.: The DECODE database of historical ciphers and keys: Version 2. In: Dahlke, C., Megyesi, B. (eds.) Proceedings of the 5th International Conference on Historical Cryptology, HistoCrypt 2022, Ams-terdam, The Netherlands, June 20-22, 2022. pp. 111–114. Linköping Elec-tronic Conference Proceedings, Linköping University Electronic Press (2022). https://doi.org/10.3384/ECP188397, https://doi.org/10.3384/ecp188397 6. Jemni, S.K., Ammar, S., Souibgui, M.A., Kessentini, Y., Ched-dad, A.: St-keys: Self-supervised transformer for keyword spot-ting in historical handwritten documents. Pattern Recognit. 170 ,Unsupervised Domain Adaptation for Symbol Spotting 17 112036 (2026). https://doi.org/10.1016/J.PATCOG.2025.112036, https://doi.org/10.1016/j.patcog.2025.112036 7. Khosla, P., Teterwak, P., Wang, C., Sarna, A., Tian, Y., Isola, P., Maschinot, A., Liu, C., Krishnan, D.: Supervised contrastive learning. In: Larochelle, H., Ranzato, M., Hadsell, R., Balcan, M., Lin, H. (eds.) Advances in Neural In-formation Processing Systems 33: Annual Conference on Neural Information Processing Systems 2020, NeurIPS 2020, December 6-12, 2020, virtual (2020), https://proceedings.neurips.cc/paper/2020/hash/d89a66c7c80a29b1bdbab0f2a1a94af8-Abstract.html 8. Megyesi, B., Rattenborg, R., Láng, B., Waldispühl, M., Héder, M.: Building a cor-pus and database for rare and undeciphered scripts. In: Proceedings of the Work-shop on Language Technologies for Historical and Ancient Languages (LT4HALA). pp. 184–196. European Language Resources Association, Spain (2026), http://lrec-conf.org/proceedings/lrec2026/workshops/lt4hala/2026.lt4hala-1.0 9. Oquab, M., Darcet, T., Moutakanni, T., Vo, H.V., Szafraniec, M., Khalidov, V., Fernandez, P., Haziza, D., Massa, F., El-Nouby, A., Assran, M., Ballas, N., Galuba, W., Howes, R., Huang, P., Li, S., Misra, I., Rabbat, M., Sharma, V., Synnaeve, G., Xu, H., Jégou, H., Mairal, J., Labatut, P., Joulin, A., Bojanowski, P.: Dinov2: Learning robust visual features without supervision. Trans. Mach. Learn. Res. 
+
+2024 (2024), https://openreview.net/forum?id=a68SUt6zFt 10. Radford, A., Kim, J.W., Hallacy, C., Ramesh, A., Goh, G., Agarwal, S., Sastry, G., Askell, A., Mishkin, P., Clark, J., Krueger, G., Sutskever, I.: Learning transferable visual models from natural language supervision. In: Meila, M., Zhang, T. (eds.) Proceedings of the 38th International Confer-ence on Machine Learning, ICML 2021, 18-24 July 2021, Virtual Event. pp. 8748–8763. Proceedings of Machine Learning Research, PMLR (2021), http://proceedings.mlr.press/v139/radford21a.html 11. Rath, T.M., Manmatha, R.: Word spotting for historical documents. Int. J. Doc-ument Anal. Recognit. 9(2-4), 299 (2007). https://doi.org/10.1007/S10032-006-0035-8, https://doi.org/10.1007/s10032-006-0035-8 12. Sauvola, J., Pietikainen, M.: Adaptive document image binarization. In: Proceed-ings of the Fourth International Conference on Document Analysis and Recognition (ICDAR). pp. 147–152 (2000) 13. Souibgui, M.A., Fornés, A., Kessentini, Y., Tudor, C.: A few-shot learning approach for historical ciphered manuscript recognition. In: 25th International Conference on Pattern Recognition, ICPR 2020, Virtual Event / Milan, Italy, January 10-15, 2021. pp. 5413–5420. IEEE (2020). https://doi.org/10.1109/ICPR48806.2021.9413255, https://doi.org/10.1109/ICPR48806.2021.9413255 14. Sudholt, S., Fink, G.A.: Phocnet: A deep convolutional neural net-work for word spotting in handwritten documents. In: 15th Interna-tional Conference on Frontiers in Handwriting Recognition, ICFHR 2016, Shenzhen, China, October 23-26, 2016. pp. 277–282. IEEE Computer Society (2016). https://doi.org/10.1109/ICFHR.2016.0060, https://doi.org/10.1109/ICFHR.2016.0060 15. Wolf, F., Fink, G.A.: Annotation-free learning of deep representations for word spotting using synthetic data and self labeling. In: Bai, X., Karatzas, D., Lopresti, D. (eds.) Document Analysis Systems. pp. 293–308. Springer International Pub-lishing, Cham (2020)

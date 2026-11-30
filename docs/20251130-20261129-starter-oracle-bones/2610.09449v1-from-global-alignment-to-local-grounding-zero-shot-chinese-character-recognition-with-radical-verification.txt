@@ -1,0 +1,431 @@
+Title: From Global Alignment to Local Grounding: Zero-Shot Chinese Character Recognition with Radical Verification
+
+URL Source: https://arxiv.org/pdf/2610.09449v1
+
+Published Time: Thu, 08 Oct 2026 00:43:24 GMT
+
+Number of Pages: 16
+
+Markdown Content:
+# From Global Alignment to Local Grounding: Zero-Shot Chinese Character Recognition with Radical Verification 
+
+Yu-Heng Shih 1, Bing-Chen Wu 1, Tsz-To Wong 1, Ting-En Yen 1, Hong-Han Shuai 1 , Bin-Hua Hsieh 2 , Chien-An Chen 2, Yi-Ren Yeh 3 , and Ching-Chun Huang 1 
+
+> 1
+
+National Yang Ming Chiao Tung University, Taiwan 
+
+{ra890927.cs12,evan20010126.cs12,tsztowong.cs13, tny0302.en12,hhshuai,chingchun}@nycu.edu.tw  
+
+> 2
+
+E.SUN Financial Holding Co., Ltd., Taiwan 
+
+{jeff-23314,lukechen-15953}@esunbank.com.tw  
+
+> 3
+
+National Kaohsiung Normal University, Taiwan 
+
+yryeh@nknu.edu.tw 
+
+Abstract. Zero-shot Chinese character recognition (ZS-CCR) aims to recognize characters whose categories are never observed during training, and typically relies on the compositional structure shared between seen and unseen characters. Recent CLIP-style methods represent this struc-ture with the Ideographic Description Sequence (IDS) and align it with glyph images in a shared embedding space. However, they rely on a single global image–IDS similarity that discards the spatial layout of radicals and, being learned only implicitly from seen classes, generalizes poorly to unseen ones; moreover, global matching often retrieves the correct character within the top candidates yet fails to rank it first when charac-ters differ only in subtle local radicals. To address these issues, we pro-pose a global-to-local two-stage framework. In the first stage, STG-CLIP augments the IDS with explicit tree-position and radical-level geometric priors, yielding a spatial-aware prototype that provides a consistent spa-tial description across seen and unseen categories for high-recall global retrieval. In the second stage, the Radical Verification Module (RVM) uses the radical instances of each retrieved candidate as queries to verify whether the corresponding radicals can be matched to spatially compat-ible regions in the input glyph. A margin-based gating rule activates the RVM only when the leading global candidates receive similar similarity scores. Experiments on the ICDAR2013 benchmark demonstrate that our method achieves state-of-the-art performance under the character-level zero-shot setting, obtaining 83.06% top-1 accuracy with 2,755 seen classes. Ablation studies further show that the explicit geometric priors and radical-level verification provide complementary improvements. 
+
+Keywords: Zero-Shot Learning · Chinese Character Recognition · Rad-ical Verification arXiv:2610.09449v1 [cs.CV] 7 Oct 2026 2 Y.-H. Shih et al. 
+
+## 1 Introduction 
+
+Unlike alphabetic scripts, Chinese contains an enormous number of character categories, and rare characters absent from the training data are routinely en-countered in everyday handwriting, historical documents, and personal or place names. Since collecting handwritten samples for every category is practically impossible, zero-shot Chinese character recognition (ZS-CCR), which recognizes characters without any handwritten training samples, provides a practical direc-tion for handling rare and unseen characters. In ZS-CCR, the vocabulary is split into disjoint seen classes, which have handwritten training samples, and unseen classes, which have none. Every class is described by its Ideographic Description Sequence (IDS), which decomposes a character into radical and structural-operator tokens; e.g., an character 好
+
+decomposes into 女 and 子 in a left–right structure, both of which also appear in seen characters. During training, the model learns to match handwritten images of seen classes to the IDS of their classes. At inference, it takes a handwritten image of an unseen class and outputs the class whose IDS best matches it. No handwritten image, glyph, radical mask, or class description of an unseen class enters optimization. Recognition is possible because Chinese characters are strongly composi-tional: radicals and their spatial arrangements are shared across categories, so knowledge transfers from seen to unseen classes. Recent ZS-CCR methods adopt CLIP-style frameworks [1, 5, 11] that learn a shared embedding space between glyph images and IDS sequences. Relying on a single global image–IDS similarity, however, has two limitations for fine-grained recognition. First, the IDS is flattened into a one-dimensional sequence before text encod-ing, which discards the parent–child and sibling relationships of its tree topology. A prior work, FT-CLIP [5], encodes only the parent relation of each node. More importantly, existing methods lack explicit geometric descriptors of where each radical resides and how much space it occupies, so the model must implicitly in-fer these spatial distributions from seen characters. When transferred to unseen characters with novel radical combinations and layouts, the implicitly learned positional prior extrapolates poorly, causing a seen-to-unseen spatial generaliza-tion gap. Second, a single global similarity score is frequently insufficient for fine-grained discrimination. Characters with similar overall layouts often differ by only a single local radical. Global alignment effectively retrieves the correct cat-egory within the top-k candidates but struggles to rank it first. Global matching thus suits candidate retrieval but not the final decision. To address these limitations, we propose a coarse-to-fine two-stage recogni-tion framework grounded in a dual-role interpretation of the IDS: the IDS is encoded into a spatial-aware class prototype for global retrieval, while the same decomposition serves as radical-level hypotheses to be verified locally. Rather than leaving radical positions to be inferred from data, the first stage, Spa-tial Tree-Geometric CLIP (STG-CLIP), injects tree-position embeddings (depth and sibling indices) and canonical radical geometric priors (normalized centroid, Zero-Shot Chinese Character Recognition with Radical Verification 3
+
+bounding box, and area ratio) into the IDS representation as explicit signals. Because these priors are derived from canonical glyphs and remain indepen-dent of category visibility, STG-CLIP establishes a consistent spatial descrip-tion across seen and unseen categories; the resulting prototypes are used for global image–prototype alignment to retrieve top-k candidates at high recall. The second stage, the Radical Verification Module (RVM), treats the IDS de-composition of each retrieved candidate as a set of radical hypotheses. Through cross-attention between radical queries and localized image features, the RVM extracts radical-level visual evidence and evaluates each candidate by radical presence and glyph coverage. A margin-based gating rule invokes the RVM only when the leading global candidates are indistinguishable. Our main contributions are summarized as follows: 
+
+– Spatial-Aware IDS Representation We introduce a tree- and geometry-aware IDS representation that injects depth and sibling embeddings along-side canonical geometry (centroid, bounding box, and area ratio) into IDS tokens. This explicit class-side information mitigates the seen-to-unseen spa-tial gap. 
+
+– Coarse-to-Fine Framework with Margin Gating We develop a margin-gated coarse-to-fine inference framework that separates global candidate re-trieval from local verification, triggering verification only for ambiguous de-cisions to balance efficiency and accuracy. 
+
+– Radical Verification Module (RVM) The RVM advances ZS-CCR from global similarity matching to candidate-conditioned local verification. By evaluating radical presence and glyph coverage, the RVM leverages localized visual evidence to resolve subtle ambiguities among visually similar charac-ters. 
+
+## 2 Related Work 
+
+2.1 Contrastive Learning-based Methods for ZS-CCR 
+
+Contrastive learning frameworks, particularly CLIP-inspired methods [8], show strong potential in ZS-CCR by aligning visual features with class-level semantic text descriptions. CCR-CLIP [11] pioneers this paradigm by matching printed images with their 1D Ideographic Description Sequences (IDS) in a shared space. However, flattening the 2D spatial layout into a 1D sequence discards the hier-archical tree topology. To capture this, FT-CLIP [5] introduces a tree encoder operating on a novel Formation Tree, while Cai and Zhu [1] align both local components and global features to enrich cross-modal representations. Although these methods improve structural modeling via symbolic or rela-tive component relationships, they lack absolute geometric awareness. They fail to associate radical instances with continuous, character-dependent geometric attributes (e.g., centroid, bounding-box size, and area ratio). Conversely, our STG-CLIP augments tokens with explicit tree-position information and canon-ical geometry, while separating global retrieval from candidate-specific verifica-tion. 4 Y.-H. Shih et al. 
+
+2.2 Generative Sequence Recognition Methods 
+
+Another paradigm treats ZS-CCR as an image-to-sequence translation task. Methods like DenseRAN [9] and SD/SLD [3] employ visual encoders with auto-regressive (AR) decoders to sequentially generate radical or stroke sequences, enabling the recognition of unseen classes via reusable components. However, AR decoding is prone to error accumulation, where early errors propagate through the sequence, and requires complex post-processing to parse valid labels. In con-trast, our method bypasses sequence generation entirely, treating the IDS as established class-side information to directly retrieve character classes through image–prototype alignment. 
+
+2.3 Radical Detection and Localization Methods 
+
+To enhance spatial grounding, several studies formulate radical recognition as a detection or localization problem. JRED [6] employs learnable radical em-beddings as sliding detectors over multi-scale feature maps to generate explicit response maps. Similarly, LERRNet [7] introduces attribute hint vectors initial-ized via Word2Vec to guide the decoder toward specific radical regions, proving that local evidence effectively complements holistic representations. Neverthe-less, these end-to-end models predict component sequences directly rather than verifying candidate hypotheses. Our Radical Verification Module (RVM) instead acts as a candidate-conditioned verifier, extracting localized visual evidence to resolve global prediction ambiguities. 
+
+2.4 Radical Representation Learning 
+
+Representing individual radical identities inherently before structural aggrega-tion is also critical. Early methods represent radicals using discrete multi-hot or random encodings, ignoring visual properties and distorting the encoding space topology. To alleviate this, FaRE [13] introduces a feature-aware encoding strategy that extracts implicit visual features from rendered font images. While FaRE improves radical category embeddings, existing IDS-based methods still treat radicals as static semantic tokens, ignoring their character-dependent lo-cation, scale, or aspect ratio. Since the same radical exhibits distinct physical variations across different characters, our method models the role of a radical *instance* by attaching canonical geometric attributes to the corresponding IDS tokens, resolving their spatial blindness. 
+
+## 3 Proposed Method 
+
+3.1 Problem Formulation and Framework Overview 
+
+In zero-shot Chinese character recognition (ZS-CCR), the objective is to recog-nize handwritten character instances from categories that are not observed dur-ing training. Let Yseen and Yunseen denote the sets of seen and unseen character Zero-Shot Chinese Character Recognition with Radical Verification 5               
+
+> Fig. 1: Overview of our framework. STG-CLIP (Left): the first stage learns ashared image–text space by constructing tree- and geometry-aware IDS prototypes.
+> RVM (Top-right): the RVM uses the radical occurrences of each candidate as queries to verify whether they are grounded in the input image. Two-stage Inference (Bottom-right): STG-CLIP first retrieves the Top-Kcandidates by global similarity; the RVM then verifies the radicals of each candidate against the input glyph and selects the final prediction when the leading candidates are globally ambiguous.
+
+categories, respectively, where Yseen ∩ Y unseen = ∅. During training, handwrit-ten character images are available only for categories in Yseen . During inference, given a handwritten query image I∗ from an unseen category, the model predicts its label ˆy ∈ Y unseen .In our setting, IDS descriptions and canonical geometric descriptors are treated as class-side side information available for all categories, whereas printed glyph images and radical masks belonging to unseen classes are strictly excluded from model optimization. Following the dual-role interpretation of IDS, the proposed framework sep-arates global candidate retrieval from local radical verification, as illustrated in Figure 1. The first stage, Spatial Tree-Geometric CLIP ( STG-CLIP ), augments IDS tokens with explicit tree-position and radical-geometry information to learn a shared image–prototype embedding space. Given a handwritten query, STG-CLIP performs global alignment to retrieve a compact top-K candidate shortlist 
+
+CK ⊂ Y unseen at high recall. The second stage, the Radical Verification Module ( RVM ), treats the IDS decomposition of each retrieved candidate as a specific set of radical hypotheses. Through cross-attention between radical queries and localized visual features, the RVM evaluates whether the queried radicals are visually present and whether their predicted regions spatially support the observed glyph foreground. Finally, a margin-based gating rule decides whether to invoke this local verification to re-rank the candidates or safely trust the global top-1 prediction. 6 Y.-H. Shih et al. 
+
+3.2 Tree- and Geometry-Aware IDS Representation 
+
+For each character category y (either seen or unseen), we construct a geometri-cally augmented IDS representation Sgeo (y) and encode it into a class prototype 
+
+ty . This representation enriches the original IDS token identities by injecting lightweight tree-position information and canonical radical-level geometry. 
+
+IDS Tree-Position Encoding The text encoder in CLIP-style frameworks is inherently designed for sequential inputs, meaning its self-attention mecha-nism does not presuppose any hierarchical tree structures. When the IDS tree is flattened into a one-dimensional sequence, standard sequential encoders strug-gle to distinguish sibling components at the same hierarchical level from nested components across different levels. To preserve the structural relations implicit in the tree topology, we parse the IDS into a tree structure and assign each token a depth index di and a sibling index si. The depth index denotes the token’s distance from the root node, while the sibling index captures the left-to-right order among nodes sharing the same parent. These attributes provide lightweight hierarchical cues to guide the sequence encoding. 
+
+Radical Geometry Augmentation While the tree-position encoding cap-tures the symbolic organization of the IDS tree, it lacks absolute physical aware-ness regarding where each component resides and how much space it occupies. To address this spatial blindness, we augment the tokens with continuous geometric descriptors computed from canonical printed glyph masks. For a radical token, its corresponding stroke paths are grouped and rendered onto a binary canvas to obtain its component mask. For a structural operator token, its geometric attribute is derived from the spatial aggregation (the en-closing bounding box and union of masks) of its corresponding subtree. From the resulting mask of each token i, we extract a five-dimensional geometric prior vector: 
+
+gi = [ cx, c y , b w, b h, r area ] ∈ R5, (1) where (cx, c y ) is the normalized centroid within the character canvas, (bw, b h)
+
+represents the normalized bounding-box width and height, and rarea denotes the foreground area ratio computed specifically within its own bounding box rather than the whole glyph plane. These descriptors serve as stable class-level spatial priors independent of handwriting styles. Given the original token embedding xi, we form a fused token representation by adding the tree-position and projected geometric embeddings: 
+
+xgeo  
+
+> i
+
+= xi + Edepth (di) + Esibling (si) + MLP (gi), (2) where Edepth (·) and Esibling (·) are learnable tree-position embeddings, and MLP (·)
+
+projects the geometric descriptor into the token embedding dimension. The final augmented sequence for category y is denoted as Sgeo (y) = {xgeo  
+
+> i
+
+}Ly
+
+> i=1
+
+, where Ly
+
+is the sequence length. Zero-Shot Chinese Character Recognition with Radical Verification 7
+
+IDS Prototype Encoding The spatial-aware token sequence is fed into a text encoder Ψ (·) to generate the final class prototype vector: 
+
+ty = Ψ (Sgeo (y)) . (3) When instantiated with a CLIP-style Transformer, the hidden state at the end-of-sequence (EOS) token is projected into the shared embedding space as ty .Notably, this representation serves a dual purpose: ty acts as a global retrieval target in STG-CLIP, while the underlying symbolic radical decomposition is passed to the RVM as structural hypotheses for local verification. 
+
+3.3 Global Image–Prototype Alignment (STG-CLIP) 
+
+The first stage, STG-CLIP , learns a shared embedding space between hand-written character images and the spatially enriched IDS prototypes to perform coarse retrieval. 
+
+Image and Prototype Representation Given a handwritten image Ihw and its corresponding canonical printed glyph Istd from a seen category, a shared image encoder Φimg (·) extracts their visual embeddings: 
+
+vhw = Φimg (Ihw ), vstd = Φimg (Istd ). (4) The printed-glyph branch acts purely as an auxiliary regularizer during training and is completely omitted at inference. All visual and text embeddings are L2-normalized before calculating similarity scores. 
+
+Contrastive Alignment with Style Regularization A symmetric InfoNCE objective is then applied to the distinct image–prototype pairs {(¯ vc, tc)}Cc=1 
+
+within the mini-batch: 
+
+Litc = − 12C
+
+> C
+
+X
+
+> c=1
+
+"
+
+log exp( sim (¯ vc, tc)/τ )
+
+PCj=1 exp( sim (¯ vc, tj )/τ ) + log exp( sim (tc, ¯vc)/τ )
+
+PCj=1 exp( sim (tc, ¯vj )/τ )
+
+#
+
+,
+
+(5) where sim (·, ·) denotes cosine similarity and τ is a temperature parameter. To mitigate the visual domain gap caused by diverse handwriting styles, we introduce an auxiliary style regularization term that encourages the handwritten embedding to align closely with the corresponding canonical printed glyph: 
+
+Lstyle = 1
+
+B
+
+> B
+
+X
+
+> i=1
+
+[1 − sim (vhw ,i , vstd ,i )] . (6) The overall objective for global alignment is formulated as: 
+
+Lglobal = Litc + λstyle Lstyle , (7) where λstyle controls the weight of the style regularization term. 8 Y.-H. Shih et al. 
+
+Top-K Candidate Retrieval During inference, given a query handwritten image I∗, its visual feature vector v∗ = Φimg (I∗) is matched against all possi-ble character categories in the entire recognition vocabulary to compute global similarity scores: 
+
+sglobal (y) = sim (v∗, ty ), y ∈ Y vocabulary . (8) The coarse shortlist of candidates is then retrieved by selecting the top-K scoring classes: 
+
+CK = TopK y∈Y vocabulary sglobal (y). (9) 
+
+3.4 Radical Verification Module 
+
+To resolve fine-grained ambiguities among visually similar characters that share a nearly identical global layout but differ by a single radical, we introduce the 
+
+Radical Verification Module (RVM) . The RVM shifts the focus from holistic semantic matching to localized structural alignment, explicitly verifying whether a candidate’s radicals are visually grounded in the input image. 
+
+Localized Visual Features To extract rich local details, a separate CNN back-bone Φlocal (·)—specifically ResNet-50 [4]—is dedicated to the RVM and trained independently of STG-CLIP. The generated visual feature maps are flattened and projected into a sequence of patch tokens F = {f1, . . . , fN } ∈ RN ×d. Stan-dard 2D sinusoidal position embeddings are added to F to preserve the spatial layout of the character. 
+
+Decoder-based Structural Alignment For an evaluated candidate y, its IDS decomposition yields an ordered sequence of radical occurrences R(y) = (r1, . . . , r Qy ). Each radical occurrence is initialized as a learnable embedding to serve as a decoder query: 
+
+R(0) =  Erad (r1), . . . , E rad (rQy ) ∈ RQy ×d. (10) Unlike STG-CLIP text representations, these queries do not encode canonical geometric priors, as handwritten and printed radicals are not pixel-aligned. These queries are fed into a cascade of L transformer decoder layers to attend to the localized visual features F . At the l-th layer, the representations are refined via cross-attention: 
+
+eR(l) = LayerNorm 
+
+
+
+R(l−1) + CrossAttn 
+
+
+
+Q = R(l−1) , K = F, V = F
+
+ 
+
+, (11) 
+
+R(l) = LayerNorm 
+
+ eR(l) + FFN 
+
+ eR(l) 
+
+. (12) The terminal contextualized radical representations R(L) ∈ RQy ×d are sub-sequently forwarded to two parallel prediction heads. The match head applies Zero-Shot Chinese Character Recognition with Radical Verification 9
+
+a linear projection followed by a sigmoid function to output an existence prob-ability ˆsq ∈ [0 , 1] for each radical query, quantifying whether the component is visually supported: 
+
+ˆsq = σ
+
+
+
+hmatch 
+
+
+
+R(L)
+
+> q
+
+ 
+
+. (13) Simultaneously, the mask head projects each token into a spatial response map, which is reshaped and bilinearly upsampled to the input resolution, yielding a soft attention mask ˆMq ∈ [0 , 1] H×W that dynamically delineates the predicted location of the q-th radical: 
+
+ˆMq = hmask 
+
+
+
+R(L)
+
+> q
+
+
+
+. (14) 
+
+Multi-Task Optimization During training, positive queries are formed by the radicals inherently present in the character, while negative queries are randomly sampled from absent categories. Radical existence is supervised via a binary cross-entropy loss: 
+
+Lmatch = − 1
+
+Q
+
+> Q
+
+X
+
+> q=1
+
+[sq log(ˆ sq ) + (1 − sq ) log(1 − ˆsq )] , (15) where sq ∈ { 0, 1} represents the ground-truth presence. For spatial localization, since radical strokes are extremely sparse on the image lattice, we optimize positive queries using a combination of Focal loss (to suppress easy background pixels) and Dice loss (to optimize region overlap): 
+
+L(q) 
+
+> focal
+
+= − 1
+
+HW 
+
+> HW
+
+X
+
+> i=1
+
+αt(1 − pq,i )γ log( pq,i ), (16) where pq,i = ˆ mq,i if the ground-truth mask pixel mq,i = 1 , and pq,i = 1 − ˆmq,i 
+
+otherwise; αt balances foreground/background pixel distributions. The Dice loss is defined as: 
+
+L(q) 
+
+> dice
+
+= 1 − 2⟨ ˆMq , M q ⟩ + ϵ
+
+∥ ˆMq ∥1 + ∥Mq ∥1 + ϵ , (17) where ⟨· , ·⟩ denotes the inner product and ϵ is a small constant. Negative queries bypass the spatial losses. The total multi-task objective is: 
+
+LRVM = Lmatch + λ1
+
+1
+
+|Q +|
+
+X
+
+> q∈Q +
+
+L(q) 
+
+> focal
+
++ λ2
+
+1
+
+|Q +|
+
+X
+
+> q∈Q +
+
+L(q)
+
+> dice
+
+, (18) where Q+ is the set of positive queries, and λ1, λ 2 are balancing weights. 
+
+3.5 Training and Inference Pipeline 
+
+To ensure robust radical grounding and efficient deployment, we design a two-stage training strategy followed by a gated inference mechanism. 10 Y.-H. Shih et al. 
+
+Two-Stage Training Strategy The training procedure consists of a printed pre-training phase followed by a handwritten fine-tuning phase. In the printed pre-training stage (strong supervision), the RVM is optimized on standard, clean printed glyphs from the seen character classes. Because printed glyphs offer pre-cise, pixel-level radical mask annotations, all three loss functions ( Lmatch , Lfocal ,and Ldice ) are fully activated. This stage forces the RVM queries to firmly anchor onto their corresponding visual regions and layouts. In the subsequent hand-written fine-tuning stage (weak supervision), the model transitions to real-world handwritten images from the seen classes. Since real handwritten data lacks radical-level pixel annotations, the mask head is frozen to preserve the anchor-ing capabilities learned from printed glyphs. The remaining parts of the module are optimized using exclusively the character-level occurrence loss Lmatch , al-lowing the local backbone and cross-attention blocks to adapt to handwritten deformations without requiring dense spatial labels. 
+
+Gated Coarse-to-Fine Inference At inference, the RVM serves as a plug-and-play verifier for the retrieved candidate shortlist CK . For each candidate yk ∈ C K , its constituent radicals are queried to output existence scores ˆsj and soft masks 
+
+ˆMj . We evaluate each candidate through a two-fold local verification score. The first component is radical presence ( spres ), which computes the average existence probability of all queried radicals to penalize extraneous components: 
+
+spres (yk) = 1
+
+|R (yk)| 
+
+> |R (yk)|
+
+X
+
+> j=1
+
+ˆsj . (19) The second component is glyph coverage ( scov ), which measures whether the union of the predicted radical masks covers the actual observed strokes in the handwritten foreground mask Mfg obtained by simple image binarization: 
+
+Munion (yk) =  
+
+> |R (yk)|
+
+[
+
+> j=1
+
+I
+
+ ˆMj > θ 
+
+
+
+, (20) 
+
+scov (yk) = ∥Munion (yk) ∩ Mfg ∥1
+
+∥Mfg ∥1 + ϵ , (21) where I(·) binarizes the soft masks at threshold θ. The joint local verification score is formulated as: 
+
+slocal (yk) = spres (yk) · scov (yk). (22) To maintain retrieval efficiency and avoid unnecessary computations, a margin-based gating rule dictates the final prediction. Let y(1) and y(2) be the top-1 and top-2 candidates ranked by the first-stage global score sglobal . We calculate the confidence margin: 
+
+∆ = sglobal (y(1) ) − sglobal (y(2) ). (23) Zero-Shot Chinese Character Recognition with Radical Verification 11 
+
+The final predicted label ˆy is determined by: 
+
+ˆy =
+
+
+
+arg max  
+
+> yk∈C K
+
+slocal (yk), if ∆ ≤ δ, y(1) , otherwise ,
+
+(24) where δ is a predefined threshold tuned on the validation set. When the global confidence margin ∆ is large ( ∆ > δ ), the global top-1 prediction is directly trusted for maximum efficiency. Conversely, when the top two candidates are neck-and-neck ( ∆ ≤ δ), indicating a fine-grained structural ambiguity, the gate is activated, and the local verification score slocal is leveraged to resolve the ambiguity based on explicit local evidence. 
+
+## 4 Experiments 
+
+4.1 Dataset and Implementation Details Dataset. We conduct experiments on two offline handwritten Chinese character datasets, CASIA-HWDB1.0-1.1 [14] and ICDAR2013 [10]. CASIA-HWDB1.0-1.1 aggregates 2,678,424 isolated character samples over 3,881 classes, among which 3,755 belong to the level-1 commonly used character set of GB2312-80, and we use these samples for training. ICDAR2013 is adopted as the test set; it contains 224,419 handwritten samples collected from 60 writers that are disjoint from those in the training set, while covering the identical 3,755 level-1 categories. To supervise the RVM at the radical level, we additionally construct ground-truth radical masks from printed glyphs, since handwritten samples provide no pixel-level radical annotations. Specifically, we render characters from makemea-hanzi and, following the IDS decomposition, group the strokes belonging to each radical and rasterize them onto the glyph canvas to obtain a binary mask for that radical. These printed-glyph masks are used only in the RVM pre-training stage; during handwritten fine-tuning, the mask head is frozen and no mask an-notations are required. Illustrative examples are provided in the supplementary material. 
+
+Implementation Details. Our framework is implemented in PyTorch and evaluated across two processing granularities. For the global retrieval stage, the STG-CLIP image encoder operates on 32 ×32 inputs, and the style-regularization weight is set to λstyle =1 . For the local verification stage, the Radical Verification Module (RVM) adopts a dedicated backbone operating on 64 × 64 inputs, and the balancing weights for multi-task optimization are set to λ1=5 and λ2=1 . At inference time, the gating threshold δ is adaptively selected per setting on the validation set. All remaining hardware configurations, training objectives, and optimization hyperparameters are deferred to the Supplementary Material. 12 Y.-H. Shih et al. 
+
+Table 1: Character-level and radical-level zero-shot recognition accuracy on handwrit-ten datasets under different numbers of seen training classes. Character Zero-shot Radical Zero-shot Method 500 1000 1500 2000 2755 50 40 30 20 10 DenseRAN [9] 1.70% 8.44% 14.71% 19.51% 30.68% 0.21% 0.29% 0.25% 0.42% 0.69% HDE [2] 4.90% 12.77% 19.25% 25.13% 33.49% 3.26% 4.29% 6.33% 7.64% 9.33% SD [3] 5.60% 13.85% 22.88% 25.73% 37.91% 5.28% 6.87% 9.02% 14.67% 15.83% STAR [12] 7.54% 19.47% 27.79% 35.53% 43.86% 6.95% 12.28% 14.74% 18.37% 23.23% FaRE [13] 7.21% 21.78% 36.58% 47.33% 57.17% - - - - -JRED [6] 25.19% 36.21% 41.93% 42.05% 56.26% 10.21% 8.30% 12.67% 19.13% 27.08% CCR-CLIP [11] 21.79% 42.99% 55.86% 62.99% 72.98% 11.15% 13.85% 16.01% 16.76% 15.96% LERRNet [7] 32.73% 55.36% 66.01% 70.81% 73.59% 8.35% 11.22% 14.81% 15.98% 19.37% FT-CLIP [5] 26.17% 50.68% 62.25% 70.39% 78.96% 12.34% 16.66% 21.51% 24.65% 27.80%                   
+
+> STG-CLIP 21.25% 39.38% 59.91% 69.96% 82.26% 8.89% 14.26% 21.62% 27.63% 37.30%
+> STG-CLIP + RVM 22.12% 40.52% 63.93% 71.48% 83.06% 8.74% 14.22% 21.44% 27.52% 37.76%
+
+4.2 Experiments on Unseen Character Recognition 
+
+Zero-shot learning refers to the ability to generalize to unseen categories. In Chi-nese character recognition, this setting is particularly important because many characters may be absent from the training set, while their structures can still be described by IDS. We conduct experiments under two zero-shot settings, in-cluding character zero-shot and radical zero-shot. During testing, all categories appearing in the corresponding experiment are used as candidates. 
+
+Character Zero-shot Settings. The selection of categories in the training and testing sets has a significant impact on zero-shot Chinese character recogni-tion. For handwritten characters, we first sort the 3755 level-1 commonly used Chinese characters according to the order of GB2312. Samples from CASIA-HWDB whose labels belong to the first m characters are used as the training set, where m ∈ { 500 , 1000 , 1500 , 2000 , 2755 }. Samples from ICDAR2013 whose labels belong to the last 1000 characters are used as the test set. 
+
+Radical Zero-shot Settings. In the radical zero-shot setting, characters are split according to the frequency of their radicals. A character is assigned to the test set if it contains at least one radical whose frequency is lower than a threshold 
+
+n; otherwise, it is assigned to the training set. We evaluate five thresholds, where 
+
+n ∈ { 50 , 40 , 30 , 20 , 10 }. This setting evaluates whether the model can generalize to characters containing rare radical compositions. 
+
+4.3 Comparison with Existing Methods 
+
+Table 1 reports accuracy under the character and radical zero-shot settings. CLIP-based methods clearly outperform radical-based ones, and among them our method achieves the best results on most settings. On the character setting, STG-CLIP+RVM reaches 83.06% at 2755 seen classes, surpassing the previous Zero-Shot Chinese Character Recognition with Radical Verification 13            
+
+> Table 2: Cumulative ablation study of the proposed components under the character zero-shot setting with 2,755 seen classes. Each row adds one component to the previous setting. Cumulative setting Top-1 Acc. ∆
+> Baseline 76.27 –+ IDS Prototype Encoding 77.78 +1.51 + Radical Geometry Augmentation 82.26 +4.48 + RVM 83.06 +0.80
+
+best FT-CLIP by 4.10 points and CCR-CLIP by 10.08. RVM consistently im-proves STG-CLIP across all seen-class counts, most notably by 4.02 points at 1500, confirming that local radical verification resolves the fine-grained ambi-guities left by the global stage. Under the radical setting, however, RVM yields little gain: since this split partitions data by radicals, the test characters contain radicals unseen during training, which RVM cannot reliably verify. STG-CLIP is less competitive under small training data, trailing CCR-CLIP at 500 and 1000 seen classes. We attribute this to our ViT-based image encoder, which lacks the local inductive biases of CCR-CLIP’s convolutional encoder and thus needs more data to train well. The same crossover appears in both settings at a comparable data scale, indicating that ViT is more data-hungry but scales better once data is sufficient. 
+
+4.4 Ablation Studies 
+
+Table 2 evaluates the cumulative impact of our components. Compared to a plain CLIP baseline ( 76 .27% ), reinjecting tree topology (depth and sibling indices) lifts accuracy to 77 .78% (+1 .51% ). Further augmenting tokens with explicit canoni-cal geometry yields the most substantial improvement to 82 .26% (+4 .48% ), sug-gesting that explicit physical attributes mitigate the seen-to-unseen spatial gap. Lastly, incorporating the RVM provides an additional boost to 83 .06% (+0 .80% ), demonstrating that localized structural verification resolves fine-grained global ambiguities. Note that per-component gains depend on the order of addition, and this ablation does not fully separate the encoding design from the added geometric information. 
+
+Selection of K and δ We select the shortlist size K and gating threshold δ
+
+using a held-out validation set. As illustrated in Figure 2, a smaller shortlist consistently yields better accuracy ( K=2 > K =3 > K =4 ). Although expanding 
+
+K improves raw retrieval recall, it also admits negative distractors that trigger re-ranking errors. For K=2 , the model exhibits high robustness to the threshold, with performance fluctuating by less than 0.4% across all evaluated δ. Accord-ingly, the validation optimums ( K=2 and δ=0 .03 ) are selected and fixed for final evaluation. 14 Y.-H. Shih et al.      
+
+> Fig. 2: Hyperparameter selection for shortlist size Kand gating threshold δon the validation set (character zero-shot setting). The optimal configuration ( K=2 , δ =0 .03 )is fixed at test time.
+
+## 5 Conclusion 
+
+In this paper, we propose a coarse-to-fine framework for zero-shot Chinese char-acter recognition. By introducing a spatial-aware IDS representation that injects tree topology and continuous geometric priors, we establish a consistent spatial description across categories, effectively mitigating the seen-to-unseen spatial gap. Our framework coordinates STG-CLIP for high-recall global retrieval and a Radical Verification Module (RVM) for local candidate re-ranking, selectively triggered via a margin-gated rule. Extensive experiments demonstrate that our method achieves state-of-the-art accuracy in character zero-shot scenarios. Our analysis also reveals scaling properties of ViT encoders and outlines limitations in radical zero-shot settings. Explicitly modeling radical geometry and local veri-fication provides a robust paradigm for compositional recognition, and extending the RVM to entirely unseen radicals remains an important direction for future work. 
+
+Acknowledgements 
+
+This work was financially supported in part (project number: 112UA10019) by the Co-creation Platform of the Industry Academia Innovation School, NYCU, under the framework of the National Key Fields Industry-University Coopera-tion and Skilled Personnel Training Act, from the Ministry of Education (MOE) and industry partners in Taiwan. It also supported in part by the National Sci-ence and Technology Council, Taiwan, under Grant NSTC-115-2634-F-A49-011-, NSTC-114-2218-E-A49-024-, Grant NSTC-115-2425-H-A49-001, Grant NSTC-114-2622-E-A49-027, Grant NSTC-115-2221-E-A49 -124 -MY3, Grant NSTC-115-2218-E-A49 -017 and in part by the Higher Education Sprout Project of the National Yang Ming Chiao Tung University and the Ministry of Education (MOE), Taiwan. It is also partly supported by E.SUN Financial Holding Co Ltd. (Corresponding author: Ching-Chun Huang.) Zero-Shot Chinese Character Recognition with Radical Verification 15 
+
+## References 
+
+1. Cai, H., Zhu, A.: Cross-modal alignment of local and global features for zero-shot chinese character recognition. In: 2024 IEEE International Conference on Image Processing (ICIP). pp. 2041–2047 (2024). https://doi.org/10.1109/ICIP51287. 2024.10647599 
+
+2. Cao, Z., Lu, J., Cui, S., Zhang, C.: Zero-shot handwritten chinese character recogni-tion with hierarchical decomposition embedding. Pattern Recognition 107 , 107488 (2020). https://doi.org/https://doi.org/10.1016/j.patcog.2020.107488 
+
+3. Chen, J., Li, B., Xue, X.: Zero-shot chinese character recognition with stroke-level decomposition. In: Zhou, Z.H. (ed.) Proceedings of the Thirtieth International Joint Conference on Artificial Intelligence, IJCAI-21. pp. 615–621. International Joint Conferences on Artificial Intelligence Organization (8 2021). https://doi. org/10.24963/ijcai.2021/85 , main Track 4. He, K., Zhang, X., Ren, S., Sun, J.: Deep residual learning for image recognition. In: Proceedings of the IEEE conference on computer vision and pattern recognition. pp. 770–778 (2016) 5. Hong, Y., Qiao, X., Li, Y., Li, R., Zhang, J.: Improving chinese character rep-resentation with formation tree. Neurocomputing 638 , 130098 (2025). https: //doi.org/https://doi.org/10.1016/j.neucom.2025.130098 
+
+6. Luo, G.F., Wang, D.H., Zhang, X.Y., Lin, Z.H., Zhu, S.: Joint radical embedding and detection for zero-shot chinese character recognition. Pattern Recognition 161 ,111286 (2025). https://doi.org/https://doi.org/10.1016/j.patcog.2024. 111286 
+
+7. Pan, S.L., Wang, D.H., Jiang, N., Zhang, X.Y., Zhu, S.: Learning explicit radical representations for zero-shot chinese character recognition. In: Antonacopoulos, A., Chaudhuri, S., Chellappa, R., Liu, C.L., Bhattacharya, S., Pal, U. (eds.) Pattern Recognition. pp. 303–317. Springer Nature Switzerland, Cham (2025) 8. Radford, A., Kim, J.W., Hallacy, C., Ramesh, A., Goh, G., Agarwal, S., Sastry, G., Askell, A., Mishkin, P., Clark, J., Krueger, G., Sutskever, I.: Learning transferable visual models from natural language supervision. In: Meila, M., Zhang, T. (eds.) Proceedings of the 38th International Conference on Machine Learning. Proceed-ings of Machine Learning Research, vol. 139, pp. 8748–8763. PMLR (18–24 Jul 2021), https://proceedings.mlr.press/v139/radford21a.html 
+
+9. Wang, W., Zhang, J., Du, J., Wang, Z.R., Zhu, Y.: DenseRAN for offline hand-written chinese character recognition. In: 2018 16th International Conference on Frontiers in Handwriting Recognition (ICFHR). pp. 104–109 (2018). https: //doi.org/10.1109/ICFHR-2018.2018.00027 
+
+10. Yin, F., Wang, Q., Zhang, X., Liu, C.: ICDAR 2013 chinese handwriting recogni-tion competition. Proceedings of the International Conference on Document Anal-ysis and Recognition, ICDAR pp. 1464–1470 (2013). https://doi.org/10.1109/ ICDAR.2013.218 , 12th International Conference on Document Analysis and Recog-nition, ICDAR 2013 11. Yu, H., Wang, X., Li, B., Xue, X.: Chinese text recognition with a pre-trained CLIP-like model through image-IDS aligning. pp. 11909–11918 (2023) 12. Zeng, J., Xu, R., Wu, Y., Li, H., Lu, J.: Zero-shot chinese character recognition with stroke-and radical-level decompositions. In: 2023 International Joint Conference on Neural Networks (IJCNN). pp. 1–9. IEEE (2023) 13. Zhan, H., Li, Y., Xiong, Y.j., Lu, Y.: FaRE: A feature-aware radical encoding strategy for zero-shot chinese character recognition. In: Proceedings of the Asian Conference on Computer Vision. pp. 390–401 (2024) 16 Y.-H. Shih et al. 14. Zhang, X.Y., Bengio, Y., Liu, C.L.: Online and offline handwritten chinese char-acter recognition: A comprehensive study and new benchmark (2016), https: //api.semanticscholar.org/CorpusID:78363

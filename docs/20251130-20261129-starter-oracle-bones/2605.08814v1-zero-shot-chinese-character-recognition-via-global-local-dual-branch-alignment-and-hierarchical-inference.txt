@@ -1,0 +1,473 @@
+Title: Zero-Shot Chinese Character Recognition via Global-Local Dual-Branch Alignment and Hierarchical Inference
+
+URL Source: https://arxiv.org/pdf/2605.08814v1
+
+Published Time: Tue, 12 May 2026 00:57:39 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Zero-Shot Chinese Character Recognition via Global-Local Dual-Branch Alignment and Hierarchical Inference 
+
+# Wei Cao 1 Hao Xu 1 Xiaolei Diao 2∗
+
+> 1
+
+# Jilin University, China 
+
+> 2
+
+# University College London, UK 
+
+caowei23@mails.jlu.edu.cn, xuhao@jlu.edu.cn, xiaolei.diao@ucl.ac.uk 
+
+# Abstract 
+
+Chinese character categories are extremely large, and unseen characters frequently arise in open-world sce-narios, making zero-shot Chinese character recogni-tion an important yet challenging problem. Existing IDS-based retrieval methods usually encode a char-acter image and its ideographic description sequence into a single global vector for matching. Although ef-ficient, such holistic alignment often under-models lo-cal component differences. Moreover, directly intro-ducing patch-token level fine-grained interaction suf-fers from both the noise of structural operators in IDS and the high cost of full-candidate retrieval.To address these issues, we propose a Global-Local Hier-archical Perception Network (GL-HPN), which jointly learns global and local representations of character im-ages and IDS sequences within a unified cross-modal alignment framework. The global branch supports ef-ficient coarse recall, while the local branch improves component-level discrimination through patch-token interaction. We further introduce a structure filtering mask to suppress structurally meaningful but visually non-entity IDS operators in local similarity aggrega-tion. On top of this, we design a coarse-to-fine hierar-chical inference strategy that performs global retrieval over the full candidate set and local reranking only on Top-K candidates, followed by parameter-free multi-plicative fusion of normalized posterior scores. Exper-imental results show that GL-HPN achieves competi-tive performance across multiple zero-shot splits, per-forms especially well under low-resource settings, and substantially reduces the inference cost of large-scale candidate retrieval. 
+
+> ∗Corresponding author.
+
+# 1. Introduction 
+
+Chinese character recognition is of great importance in applications such as ancient document digitization, variant character normalization, and open-world doc-ument understanding. Unlike the closed-set setting, real-world scenarios often contain a large number of rare characters, variant characters, and newly coined characters that never appear during training, making zero-shot Chinese character recognition a challenging research problem. Although the number of Chinese character categories is extremely large, the set of rad-icals and spatial composition rules on which they are built is relatively limited[6]. Many unseen characters can therefore be regarded as recombinations of known radicals under different structural relations. As a re-sult, if a model can learn transferable component rep-resentations and composition patterns, it has the po-tential to generalize effectively to unseen characters[5]. Existing zero-shot Chinese character recognition methods can be broadly divided into two categories. Predictive methods formulate recognition as the ex-plicit prediction of radicals, structures, or stroke se-quences, followed by rule-based parsing or lexicon matching to recover the final character. These meth-ods are structurally interpretable, but usually suffer from error accumulation and long inference chains. In contrast, retrieval-based methods cast recognition as a cross-modal matching problem between character im-ages and structural descriptions. Inspired by CLIP-style contrastive learning frameworks, recent methods such as CCR-CLIP[17], FT-CLIP[9]align character im-ages with ideographic description sequence (IDS) rep-resentations and have achieved substantial progress in zero-shot Chinese character recognition. Despite their effectiveness, most existing retrieval-based methods adopt a holistic alignment paradigm, where character images and IDS sequences are encoded into single global vectors and matched via global sim-
+
+> arXiv:2605.08814v1 [cs.CV] 9 May 2026
+
+ilarity. While efficient, this paradigm tends to weaken the modeling of local component differences and fine-grained compositional variations[1], leading to unstable discrimination in scenarios dominated by local substi-tutions, subtle structural differences, or visually similar components.As highlighted in recent visual classifica-tion studies, obtaining robust and highly discrimina-tive vision feature representations is crucial for over-all model performance when dealing with such subtle visual patterns [13]. Furthermore, directly introduc-ing patch-token level fine-grained interaction over the full candidate space leads to two additional challenges. First, structural operators in IDS do not correspond to concrete visual entities and may therefore introduce invalid matching noise during local alignment. Second, the cost of fine-grained interaction grows rapidly with the number of candidate categories, limiting its prac-ticality in large-scale retrieval settings. To address these issues, we propose a Global-Local Hierarchical Perception Network (GL-HPN) for zero-shot Chinese character recognition. Within a unified vision-language alignment framework, GL-HPN jointly models global and local representations of character images and IDS sequences. The global branch learns stable holistic structural alignment for efficient recall over large candidate sets, while the local branch ex-plicitly models the correspondence between image re-gions and radical tokens through patch-token interac-tion, thereby enhancing component-level discrimina-tion. Considering that structural operators in IDS lack direct visual correspondence, we further introduce a structure filtering mask to suppress non-entity tokens during local similarity aggregation and reduce invalid responses. During inference, we design a coarse-to-fine hierarchical inference strategy that first performs global ranking over the full candidate set and then conducts local reranking only on Top-K candidates. Finally, global and local evidence are fused through multiplicative posterior fusion, improving recognition performance without significantly increasing inference cost. Our main contributions are summarized as follows: 1. We propose a global-local dual-branch cross-modal alignment framework for zero-shot Chinese charac-ter recognition, balancing holistic structural model-ing and local component-level discrimination. 2. We introduce a structure filtering mask to explicitly suppress the noise caused by IDS structural opera-tors in local fine-grained matching, improving the stability of local alignment. 3. We design a coarse-to-fine hierarchical inference strategy that restricts expensive local interaction to a small set of high-confidence candidates, achieving a favorable trade-off between recognition accuracy and inference efficiency. 
+
+# 2. Related Work 
+
+2.1. Zero-Shot Chinese Character Recognition 
+
+Zero-shot Chinese character recognition for unseen characters has attracted increasing attention in recent years. Existing methods can be broadly categorized into predictive methods and retrieval-based methods. Predictive methods formulate recognition as the ex-plicit prediction of discrete symbol sequences, such as radicals, structures, or strokes, and then recover the final character through rule-based parsing, lexi-con matching, or reasoning modules. Representative works include DenseRAN[15], STAR[19], RSST[18], RZCR[6]. These methods can effectively exploit the compositional regularities of Chinese characters and are often highly interpretable, but they usually suffer from cumulative sequence prediction errors, complex hierarchical decomposition pipelines, and the overhead of post-processing or reasoning modules. In contrast, retrieval-based methods do not explic-itly generate discrete sequences. Instead, they for-mulate zero-shot recognition as similarity matching in a continuous embedding space. Such methods typ-ically treat structural descriptions of characters as textual priors and learn cross-modal consistency be-tween character images and structural descriptions, en-abling retrieval and classification over a candidate set. Inspired by CLIP-style frameworks, CCR-CLIP[17], FT-CLIP[9], and GRSTR[7] have achieved notable progress in zero-shot Chinese character recognition. CCR-CLIP directly aligns character images with ideo-graphic description sequence (IDS) representations. FT-CLIP introduces formation trees and a dedicated tree encoder to strengthen hierarchical structural mod-eling. GRSTR further exploits graph structures and direction-aware positional encoding to improve the modeling of spatial relations. Overall, retrieval-based methods enjoy simple inference pipelines, good scala-bility, and natural suitability for large-scale candidate retrieval. However, most existing methods still adopt a holistic alignment paradigm and therefore struggle to adequately model local component differences and fine-grained compositional changes. 
+
+2.2. Contrastive Learning and Fine-Grained Cross-Modal Alignment 
+
+Contrastive learning aims to learn discriminative repre-sentations by pulling positive pairs closer and pushing negative pairs apart in the embedding space, and has become a fundamental paradigm for cross-modal rep-resentation learning. CLIP[12] adopts a dual-encoder architecture to project images and text into a shared embedding space and uses a symmetric image-text con-trastive objective to achieve global semantic alignment. Owing to its strong scalability and zero-shot transfer ability, CLIP has been widely used in retrieval-based Chinese character recognition. However, global-to-global alignment in CLIP com-presses both image and text into a single vector, which may weaken the modeling of fine-grained semantic cor-respondence. FILIP [16] addresses this issue by in-troducing local-to-local interaction on top of CLIP, constructing finer-grained cross-modal matching scores through patch-token level maximum-response aggrega-tion, thereby improving local correspondence model-ing between images and text. Our method is techni-cally inspired by this idea. Nevertheless, unlike generic vision-language scenarios, the textual side of zero-shot Chinese character recognition uses IDS, which contains both radical tokens and structural operators. Bridging the semantic gap in such cross-modal alignment is no-toriously challenging. Previous studies highlight that representing textual semantics accurately requires ex-plicit awareness of the corresponding visual properties [8], and aligning abstract textual hierarchies without concrete visual semantics often leads to suboptimal fea-ture mappings [4]. Since structural operators and rad-ical tokens differ significantly in terms of visual corre-spondence, it is necessary to explicitly account for the local alignment noise introduced by structural opera-tors. 
+
+2.3. Chinese Character Structural Priors and IDS Representation 
+
+Chinese characters exhibit strong compositional struc-ture. A large number of characters can be formed from a relatively limited set of radicals and their spa-tial relations[3]. The Ideographic Description Sequence (IDS), defined in the Unicode standard[14], provides a linear symbolic form that explicitly encodes the com-ponent composition and structural relations of Chinese characters, and has therefore been widely adopted in zero-shot Chinese character recognition. As illustrated in Fig. 1 using the character ￿ as an example, an IDS sequence typically consists of two kinds of symbols: radical tokens representing concrete components and structural operators describing spatial composition re-lations. Existing methods typically encode a complete IDS sequence into a global representation to achieve cross-modal matching with character images. While this holistic paradigm incorporates structural priors, it often fails to capture fine-grained component varia- 
+
+> Figure 1. Example of IDS decomposition with radical to-kens and structural operators.
+
+tions. Directly introducing patch-token level interac-tion, however, faces a critical dilemma: structural op-erators in IDS lack explicit visual correspondence, pro-ducing invalid local responses that interfere with the discriminative contribution of radical tokens. Consid-ering that the preservation of character semantics can benefit from anchoring fine-grained alignment on con-crete visual entities, we propose the Global-Local Hier-archical Perception Network (GL-HPN). Our method effectively mitigates alignment noise and computa-tional overhead through a structure filtering mask and a coarse-to-fine hierarchical inference strategy. 
+
+# 3. Method 
+
+3.1. Overview 
+
+We propose a Global-Local Hierarchical Perception Network (GL-HPN) for zero-shot Chinese character recognition. Within a unified vision-language align-ment framework, GL-HPN explicitly decouples holistic structural modeling from fine-grained component in-teraction, and jointly learns global and local represen-tations of character images and ideographic descrip-tion sequences (IDS). The global branch captures sta-ble sequence-level structural information and supports efficient candidate recall, while the local branch mod-els patch-token correspondence between image regions and radical tokens, thereby improving component-level discrimination. Given a character image I and its IDS sequence T ,GL-HPN extracts global and local representations from both modalities within a unified vision-language align-ment framework. During training, the model jointly optimizes global and local contrastive objectives with a curriculum-style weighting schedule. During infer-ence, it first performs global candidate recall and then applies local reranking over the Top-K candidates, fol-lowed by parameter-free multiplicative posterior fusion. As illustrated in Fig. 2, the overall framework follows a hierarchical recognition pipeline of global structural alignment and local component discrimination. Figure 2. Overview of the proposed GL-HPN. The model learns decoupled global and local representations for both character images and IDS sequences. The global branch performs holistic structural alignment, while the local branch models fine-grained patch-token correspondence under the structure filtering mask. 
+
+3.2. Global-Local Dual-Branch Representation 
+
+3.2.1. Visual Representation 
+
+Given an input character image I, the visual encoder outputs a 2D feature map 
+
+X = V E (I), X ∈ Rh×w×d (1) where h, w, and d denote the spatial height, width, and channel dimension, respectively. Different from standard image classification settings, the final global pooling and classification layer are removed to preserve spatial layout information. Based on X, we construct a Global Stream and a Local Stream. For the global branch, global average pooling is applied to obtain an image-level representa-tion 
+
+z = GAP( X) (2) which is projected into the shared embedding space by 
+
+vglobal = gϕg (z) (3) For the local branch, a local projection head is ap-plied to the feature map 
+
+Z = gϕl (X) (4) and the projected feature map is flattened into a patch sequence 
+
+Vlocal = {v1, v 2, . . . , v Np }, Np = h × w (5) Since the global and local heads are decoupled, the two streams can specialize in holistic structural alignment and local component alignment, respectively. 
+
+3.2.2. Textual Representation 
+
+For the IDS sequence of a character, we denote 
+
+T = {τ1, τ 2, . . . , τ M } (6) where M is the sequence length. IDS tokens include radical tokens corresponding to concrete visual compo-nents and structural operators describing spatial com-position relations. A Transformer-based text encoder produces token-level features 
+
+H = T E (T ) = {h1, h 2, . . . , h M } (7) For the global branch, all token features are aver-aged to obtain a sequence-level representation 
+
+u = 1
+
+M
+
+> M
+
+∑
+
+> i=1
+
+hi (8) which is projected into the shared embedding space by 
+
+tglobal = gψg (u) (9) Since structural operators participate in contextual en-coding and sequence-level aggregation, tglobal captures both component information and structural relations. For the local branch, each token feature is projected to form a token-level local representation sequence 
+
+Tlocal = {tlocal 1 , t local 2 , . . . , t local  
+
+> M
+
+} (10) where 
+
+tlocal  
+
+> i
+
+= gψl (hi), i = 1 , 2, . . . , M (11) 
+
+3.3. Structure Filtering and Multi-Loss Training 
+
+IDS contains radical tokens and structural operators. While radical tokens usually correspond to concrete lo-cal regions in the image, structural operators mainly describe spatial composition and do not directly cor-respond to visual entities. If structural operators are included in patch-token local alignment, they may in-troduce scattered and non-informative responses. To address this issue, we introduce a Structure Filtering Mask (SFM): 
+
+mi =
+
+{
+
+1, τi ∈ C 
+
+0, τi ∈ S (12) where C denotes the set of radical tokens and S denotes the set of structural operators. The mask is applied only in the local branch, while structural operators are retained in the global branch to preserve holistic struc-tural information. Based on the global and local streams, GL-HPN is trained with a multi-loss objective consisting of a Global Loss, a Local Loss, and a weighted Total Loss. Unless otherwise specified, all global and local features are ℓ2-normalized before similarity computation, and 
+
+⟨· , ·⟩ denotes cosine similarity. 
+
+3.3.1. Global Loss 
+
+For the global branch, we adopt a CLIP-style con-trastive objective to align holistic image and IDS rep-resentations. Let the global visual and textual features in a batch be {v(i)global }Bi=1 and {t(i)global }Bi=1 , respectively. The image-to-text global alignment loss is defined as 
+
+LI→T 
+
+> global
+
+= − 1
+
+B
+
+> B
+
+∑
+
+> i=1
+
+log exp 
+
+(
+
+⟨v(i)global , t (i)global ⟩/τ g
+
+)∑Bj=1 exp 
+
+(
+
+⟨v(i)global , t (j)global ⟩/τ g
+
+)
+
+(13) where τg is the temperature parameter of the global branch. The text-to-image loss is defined symmetri-cally: 
+
+LT →I 
+
+> global
+
+= − 1
+
+B
+
+> B
+
+∑
+
+> i=1
+
+log exp 
+
+(
+
+⟨t(i)global , v (i)global ⟩/τ g
+
+)∑Bj=1 exp 
+
+(
+
+⟨t(i)global , v (j)global ⟩/τ g
+
+)
+
+(14) The final global loss is obtained by averaging the two directions: 
+
+Lglobal = 12
+
+(LI→T 
+
+> global
+
++ LT →I
+
+> global
+
+) (15) 
+
+3.3.2. Local Loss 
+
+For the local branch, we adopt FILIP-style maximum-response aggregation to explicitly model fine-grained correspondence between image patches and textual to-kens. Given local visual features 
+
+Vlocal = {vn}Np 
+
+> n=1
+
+(16) and local textual features 
+
+Tlocal = {tlocal  
+
+> i
+
+}Mi=1 , (17) the token-driven local similarity is defined as 
+
+SI2T (Vlocal , T local ) = 1
+
+∑Mi=1 miM∑
+
+> i=1
+
+mi max 
+
+> n=1 ,...,N p
+
+⟨vn, t local 
+
+> i
+
+⟩
+
+(18) This aggregation measures, for each valid textual to-ken, the strongest response over all visual patches, and then averages over radical tokens only. Similarly, the patch-driven local similarity is defined as 
+
+ST 2I (Vlocal , T local ) = 1
+
+NpNp
+
+∑
+
+> n=1
+
+max 
+
+> i:mi=1
+
+⟨vn, t local 
+
+> i
+
+⟩ (19) This aggregation measures, for each visual patch, the strongest response among valid textual tokens and then averages across all patches. Based on these two local matching scores, we con-struct bidirectional local contrastive objectives over the batch. Let the local visual and textual features of the i-th sample be denoted by V (i)local and T (i)local , respectively. The image-to-text local alignment loss is defined as 
+
+LI→T 
+
+> local
+
+= − 1
+
+B
+
+> B
+
+∑
+
+> i=1
+
+log exp 
+
+(
+
+SI2T
+
+(
+
+V (i)local , T (i)local 
+
+)
+
+/τ l
+
+)∑Bj=1 exp 
+
+(
+
+SI2T
+
+(
+
+V (i)local , T (j)local 
+
+)
+
+/τ l
+
+)
+
+(20) where τl is the temperature parameter of the local branch. Symmetrically, the text-to-image local align-ment loss is defined as 
+
+LT →I 
+
+> local
+
+= − 1
+
+B
+
+> B
+
+∑
+
+> i=1
+
+log exp 
+
+(
+
+ST 2I
+
+(
+
+V (i)local , T (i)local 
+
+)
+
+/τ l
+
+)∑Bj=1 exp 
+
+(
+
+ST 2I
+
+(
+
+V (j)local , T (i)local 
+
+)
+
+/τ l
+
+)
+
+(21) The final local loss is obtained by averaging the two directions: 
+
+Llocal = 12
+
+(LI→T 
+
+> local
+
++ LT →I
+
+> local
+
+) (22) 
+
+3.3.3. Total Loss 
+
+The overall training objective is 
+
+Ltotal = λ1(t)Lglobal + λ2(t)Llocal (23) where λ1(t) and λ2(t) are the epoch-dependent weights of the global and local losses. To stabilize joint optimization, we adopt acurriculum-style weighting schedule. Let T denote the total number of training epochs and Tw the warm-up stage. The two weights are defined as 
+
+λ1(t) = 
+
+
+
+1.0, t < T w
+
+1.0 − α t − Tw
+
+T − Tw
+
+, t ≥ Tw
+
+(24) 
+
+λ2(t) = 
+
+
+
+1.0, t < T w
+
+1.0 + β t − Tw
+
+T − Tw
+
+, t ≥ Tw
+
+(25) In our implementation, Tw is set to 25% of the total training epochs, with α = 0 .8 and β = 1 .0. This sched-ule first emphasizes stable global alignment and then progressively strengthens local fine-grained discrimina-tion. 
+
+3.4. Coarse-to-Fine Hierarchical Inference 
+
+During inference, directly performing local fine-grained interaction over the full candidate set is computation-ally expensive. To balance recognition performance and inference efficiency, we adopt a coarse-to-fine hier-archical inference strategy. For notational convenience, we use vglobal (I) and Vlocal (I) to denote the global and local visual representations extracted from input im-age I. Each candidate category y is associated with an IDS sequence Ty , whose global and local textual representations are denoted by tglobal (y) and Tlocal (y),respectively. First, the global visual representation of the input image is matched with the global textual representa-tions of all candidate categories: 
+
+Sglobal (y | I) = ⟨vglobal (I), t global (y)⟩, y ∈ Y all (26) According to this score, the top-K candidates are se-lected to form a high-confidence candidate set Ytop K .Then, local fine-grained interaction is computed only on the Top-K candidates for reranking: 
+
+Slocal (y | I) = ST 2I (Vlocal (I), T local (y)) , y ∈ Y top K .
+
+(27) Finally, the global and local scores are normalized over the Top-K candidate set: 
+
+Pglobal (y | I) = exp ( Sglobal (y | I)/τ g )
+
+∑ 
+
+> y′∈Y top K
+
+exp ( Sglobal (y′ | I)/τ g )
+
+(28) 
+
+Plocal (y | I) = exp ( Slocal (y | I)/τ l)
+
+∑ 
+
+> y′∈Y top K
+
+exp ( Slocal (y′ | I)/τ l) (29) The final decision score is obtained by multiplicative fusion: 
+
+Sfinal (y | I) = Pglobal (y | I) · Plocal (y | I). (30) This fusion introduces no extra learnable parame-ters and combines holistic structural evidence with lo-cal component evidence. Through this coarse-to-fine design, GL-HPN restricts expensive local interaction to a small set of high-confidence candidates rather than exhaustively matching all candidates, achieving an ef-fective trade-off between recognition accuracy and in-ference efficiency. 
+
+# 4. Experiments 
+
+4.1. Datasets and Experimental Setup 
+
+We conduct experiments on two handwritten Chi-nese character datasets, CASIA-HWDB1.0-1.1 and IC-DAR2013. CASIA-HWDB1.0-1.1 contains 2,678,424 samples from 3,881 categories, among which 3,755 are first-level commonly used Chinese characters. IC-DAR2013 contains 224,419 handwritten character sam-ples from 60 writers and covers the same 3,755 com-monly used categories. Following the standard zero-shot evaluation pro-tocol in CCR-CLIP[17], we split the 3,755 com-monly used Chinese characters into seen and un-seen subsets according to the predefined category order used in prior work.For training setting, the first m categories are treated as seen classes, where 
+
+m ∈ { 500 , 1000 , 1500 , 2000 , 2755 }. Training samples of these seen classes are taken from CASIA-HWDB1.0-1.1. The last 1000 categories are treated as unseen classes, and their samples in ICDAR2013 are used for evaluation. For the textual side, we use the IDS de-composition dictionary adopted in prior work. The visual encoder is ResNet-50 and the text en-coder is a 12-layer Transformer. Input images are re-sized to 128 × 128 , the batch size is 128, and the total number of training epochs is 50. The warm-up stage occupies the first 25% epochs, after which the global and local loss weights are linearly adjusted with α = 0 .8
+
+and β = 1 .0. All experiments are implemented in Py-Torch and conducted on a single NVIDIA RTX4090D Table 1. Comparison of zero-shot recognition performance (Top-1 Accuracy, %) under different training scales.                                                                  
+
+> Method 500 1000 1500 2000 2755 DenseRAN[15] 1.70 8.44 14.71 19.51 30.68 HDE[2] 4.90 12.77 19.25 25.13 33.49 ACPM[21] 9.72 18.50 27.74 34.00 42.43 SideNet[10] 5.10 16.20 33.80 44.10 50.30 HierCode[20] 6.22 20.71 35.39 45.67 56.21 STAR[19] 7.54 19.47 27.79 35.53 43.86 RSST[18] 11.56 21.83 35.32 39.22 47.44 JRED[11] 25.19 36.21 41.93 42.05 56.26 CCR-CLIP[17] 21.79 42.99 55.86 62.99 72.98 FT-CLIP[9] 26.17 50.68 62.25 70.39 78.96 GRSTR[7] 32.87 56.06 67.74 73.41 80.62 GL-HPN 36.19 57.36 68.84 73.30 80.04
+
+GPU. Unless otherwise specified, the coarse retrieval stage uses K = 50 . We further analyze the sensitivity of hierarchical inference to different K values in the accuracy-efficiency analysis. We report Top-1 Accuracy, Recall@ K, and average inference latency (Latency, ms/img). Top-1 Accuracy measures the final recognition accuracy, Recall@ K
+
+evaluates whether the ground-truth class is recalled into the top-K candidates during coarse retrieval, and Latency measures the average end-to-end inference time excluding data loading and I/O overhead. 
+
+4.2. Comparison with Existing Methods 
+
+To systematically evaluate the effectiveness of GL-HPN on zero-shot Chinese character recognition, we compare it with several representative methods, including pre-dictive methods and recent retrieval-based approaches such as CCR-CLIP, FT-CLIP, and GRSTR. Table 1 re-ports the Top-1 accuracy on Test-1000 under different training scales. As shown in Table 1, GL-HPN performs particu-larly well under low- and medium-resource settings. On Train-500, Train-1000, and Train-1500, our method achieves 36.19%, 57.36%, and 68.84% Top-1 accuracy, respectively, outperforming all compared methods. In the most challenging Train-500 setting, GL-HPN im-proves over FT-CLIP by 10.02 points, over CCR-CLIP by 14.40 points, and over GRSTR by 3.32 points. These results suggest that the proposed global-local modeling improves generalization to unseen characters, especially when only limited seen categories are avail-able. When the training scale further increases to Train-2000 and Train-2755, GL-HPN reaches 73.30% and 80.04%, respectively, remaining highly competitive with the strongest baseline GRSTR. Overall, GL-HPN 
+
+> Table 2. Ablation study results.
+
+Model Global Local SFM Top-1 Acc Baseline (FILIP) × ✓ × 34.54 GL-HPN (w/o SFM) ✓ ✓ × 34.19 GL-HPN (Ours) ✓ ✓ ✓ 36.19 demonstrates stable performance across different seen-class scales and exhibits more significant advantages under low-resource settings. 
+
+4.3. Ablation Study 
+
+To verify the effect of each module, we conduct abla-tion studies on the most challenging Train-500 setting, using a FILIP-style local fine-grained alignment model as the baseline. Since the pure global-only setting cor-responds to the standard holistic retrieval paradigm al-ready represented by CCR-CLIP in Table 1, we focus the ablation here on the fine-grained alignment setting in order to isolate the contributions of the proposed dual-branch design and the structure filtering mask. The results are shown in Table 2. As shown in Table 2, simply introducing the dual-branch design without structure filtering does not im-prove performance and even causes a slight drop, from 34.54% to 34.19%. This suggests that, although the dual-branch architecture provides the structural basis for the proposed coarse-to-fine hierarchical inference framework, its effectiveness depends on the stability of the local branch. When structural operators are still involved in local similarity aggregation, their visually unsupported responses may disturb local matching and weaken candidate reranking. After further introduc-ing the structure filtering mask, the accuracy improves from 34.19% to 36.19%, outperforming both the dual-branch variant without SFM and the local-only base-line. These results demonstrate that the proposed SFM is necessary for making the global-local framework ef-fective and for stabilizing local fine-grained alignment. To further understand these observations, we visual-ize the patch-token response maps in the local branch. For each selected token, we compute its cosine simi-larity with all Np visual patch features and reshape the resulting responses into spatial heatmaps over the input image. Fig. 3 shows the local response maps of a representa-tive structural operator token. It can be observed that the responses are spatially scattered and do not form a stable localized activation pattern. This suggests that structural operators do not correspond to concrete vi-sual entities in the character image. Therefore, if such tokens are directly included in patch-token matching and local score aggregation, they may inject spurious Figure 3. Response visualization of a structural operator token. The operator produces scattered and unstable local responses, indicating that it does not correspond to a con-crete visual entity and may introduce noise when directly involved in local similarity aggregation.  
+
+> Figure 4. Response visualization of a radical token un-der different settings. Compared with the FILIP baseline, the dual-branch design produces clearer region-token cor-respondence, while the additional use of SFM further con-centrates the response on the actual component region.
+
+responses into the local alignment process and interfere with the discriminative contribution of radical tokens. We further compare the response maps of a rep-resentative radical token under the three settings in Fig. 4. Compared with the FILIP baseline, GL-HPN (w/o SFM) already produces clearer and more local-ized responses on the corresponding component re-gion, indicating that the global-local dual-branch de-sign strengthens component-aware fine-grained corre-spondence. However, when structural operators are still involved in local aggregation, their scattered re-sponses may perturb the final local similarity, making the contribution of the local branch less stable in candi-date reranking. After introducing SFM, the response of the radical token becomes more concentrated and bet-ter aligned with the actual component region, which is consistent with the improvement observed in Table 2. Overall, the quantitative and qualitative results are consistent. The dual-branch design improves component-level correspondence and provides the ar-chitectural basis for the proposed coarse-to-fine hier-archical inference strategy. At the same time, struc-tural operators may produce spurious local responses because they lack concrete visual grounding. The pro-                                               
+
+> Table 3. Accuracy-efficiency comparison under selected candidate sizes.
+> KMethod Recall@ KTop-1 Acc Lat. (ms) 10 GL-HPN 63.94 36.15 1.09 Baseline 35.25 24.39 1.19 30 GL-HPN 76.27 36.19 1.10 Baseline 51.60 29.76 1.22 50 GL-HPN 81.12 36.19 1.11 Baseline 60.15 31.76 1.22 100 GL-HPN 86.88 36.19 1.20 Baseline 71.37 33.35 1.33 500 GL-HPN 95.80 36.19 2.54 Baseline 91.64 34.43 2.68 3755 GL-HPN 100.00 36.19 14.49 Baseline 100.00 34.54 14.46
+
+posed structure filtering mask alleviates this issue and enables the global-local framework to achieve more re-liable local alignment and better recognition accuracy. 
+
+4.4. Accuracy-Efficiency Analysis of Hierarchical Inference 
+
+To evaluate the effectiveness of the proposed coarse-to-fine hierarchical inference strategy, we further compare recall, final accuracy, and inference latency under dif-ferent candidate sizes K. This analysis also serves as a sensitivity study of the hierarchical inference proce-dure. For fair comparison, both GL-HPN and the base-line model are evaluated under a two-stage retrieval pipeline: the first stage performs candidate recall over the full category set, and the second stage applies fine-grained interaction and reranking only within the Top-
+
+K candidates. Since the baseline model does not con-tain an explicit global branch, we use spatially averaged local patch features as a proxy global representation for the first-stage recall. As shown in Table 3 and Fig. 5, GL-HPN achieves high recall and stable accuracy even with a relatively small candidate size. For example, when K = 30 , Re-call@30 already reaches 76.27%, and Top-1 accuracy reaches 36.19%, which is identical to the result ob-tained using the full candidate set, while the average inference latency is only 1.10 ms/img. In contrast, un-der a similar latency level, the baseline only achieves 29.76% accuracy and must expand to much larger can-didate sets to approach its best performance. The visualization further shows that GL-HPN reaches its performance plateau at a much smaller can-didate size, whereas the baseline continues to rely on larger candidate sets for gradual improvement. This result suggests that the global branch in GL-HPN pro-Figure 5. Accuracy-efficiency trade-off under different can-didate sizes K. For better visualization, the low-latency region on the horizontal axis and the high-accuracy region on the vertical axis are locally expanded. GL-HPN reaches stable recognition accuracy with a relatively small candi-date set, while full-candidate local interaction leads to much higher inference latency with limited additional gain. 
+
+vides more reliable coarse candidate recall through holistic structural representations. On top of this, the local branch only needs to perform fine-grained discrimination over a small but high-quality candi-date set in order to achieve stable recognition perfor-mance. Therefore, global-local dual-branch represen-tation learning and coarse-to-fine hierarchical inference are well matched: the former improves recall quality, while the latter substantially reduces the cost of lo-cal interaction, together yielding a better trade-off be-tween accuracy and efficiency. 
+
+# 5. Conclusion 
+
+In this paper, we propose the Global-Local Hierarchi-cal Perception Network (GL-HPN) for zero-shot Chi-nese character recognition. GL-HPN decouples holistic structural modeling from fine-grained patch-token in-teraction to learn discriminative representations. By introducing a structure filtering mask (SFM), we suc-cessfully mitigate alignment noise caused by non-entity structural operators. Built upon this, our coarse-to-fine hierarchical inference strategy restricts expensive local matching to high-confidence candidates. Exper-iments demonstrate that GL-HPN achieves an excel-lent trade-off between accuracy and efficiency, signifi-cantly outperforming existing methods in challenging low-resource settings. 
+
+# References 
+
+[1] Mothilal Asokan, Kebin Wu, and Fatima Albreiki. Finelip: Extending clip’s reach via fine-grained align-ment with longer text inputs. In Proceedings of the Computer Vision and Pattern Recognition Conference, pages 14495–14504, 2025. 2 [2] Zhong Cao, Jiang Lu, Sen Cui, and Changshui Zhang. Zero-shot handwritten chinese character recognition with hierarchical decomposition embedding. Pattern Recognition, 107:107488, 2020. 7 [3] Jingye Chen, Haiyang Yu, Jianqi Ma, Mengnan Guan, Xixi Xu, Xiaocong Wang, Shaobo Qu, Bin Li, and Xi-angyang Xue. Benchmarking chinese text recognition: Datasets, baselines, and an empirical study. arXiv preprint arXiv:2112.15093, 3(4):5, 2021. 3 [4] Xiaolei Diao. Building a visual semantics aware ob-ject hierarchy. In Proceedings of the 31st International Joint Conference on Artificial Intelligence and the 25th European Conference on Artificial Intelligence‚ IJCAI-ECAI 2022, 2022. 3 [5] Xiaolei Diao, Daqian Shi, Jian Li, Lida Shi, Mingzhe Yue, Ruihua Qi, Chuntao Li, and Hao Xu. To-ward zero-shot character recognition: a gold standard dataset with radical-level annotations. In Proceedings of the 31st ACM International Conference on Multi-media, pages 6869–6877, 2023. 1 [6] Xiaolei Diao, Daqian Shi, Hao Tang, Qiang Shen, Yanzeng Li, Lei Wu, and Hao Xu. Rzcr: Zero-shot character recognition via radical-based reasoning. In Proceedings of the Thirty-Second International Joint Conference on Artificial Intelligence, IJCAI-23, pages 654–662. International Joint Conferences on Artificial Intelligence Organization, 2023. Main Track. 1, 2 [7] Yongsheng Dong, Bohui Wu, Jinwen Ma, and Xuelong Li. Graph-based radical structure tree representation for zero-shot chinese character recognition. Pattern Recognition, page 113314, 2026. 2, 7 [8] Fausto Giunchiglia, Mayukh Bagchi, and Xiaolei Diao. A semantics-driven methodology for high-quality im-age annotation. In European Conference on Artificial Intelligence (ECAI), 2023. 3 [9] Yang Hong, Xiaojun Qiao, Yinfei Li, Rui Li, and Junsong Zhang. Improving chinese character repre-sentation with formation tree. Neurocomputing, 638: 130098, 2025. 1, 2, 7 [10] Ziyan Li, Yuhao Huang, Dezhi Peng, Mengchao He, and Lianwen Jin. Sidenet: Learning representations from interactive side information for zero-shot chi-nese character recognition. Pattern Recognition, 148: 110208, 2024. 7 [11] Guo-Feng Luo, Da-Han Wang, Xu-Yao Zhang, Zi-Hao Lin, and Shunzhi Zhu. Joint radical embedding and detection for zero-shot chinese character recognition. Pattern Recognition, 161:111286, 2025. 7 [12] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sas-try, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from nat-ural language supervision. In International conference on machine learning, pages 8748–8763. PmLR, 2021. 3 [13] Daqian Shi, Xiaolei Diao, Xu Chen, and Cédric M John. Competitive distillation: A simple learning strategy for improving visual classification. In Pro-ceedings of the IEEE/CVF International Conference on Computer Vision, pages 2981–2990, 2025. 2 [14] Proposed Update Unicode and Standard Annex. Uni-code han database (unihan). 2023. 3 [15] Wenchao Wang, Jianshu Zhang, Jun Du, Zi-Rui Wang, and Yixing Zhu. Denseran for offline handwritten chi-nese character recognition. In 2018 16th International Conference on Frontiers in Handwriting Recognition (ICFHR), pages 104–109. IEEE, 2018. 2, 7 [16] Lewei Yao, Runhui Huang, Lu Hou, Guansong Lu, Minzhe Niu, Hang Xu, Xiaodan Liang, Zhenguo Li, Xin Jiang, and Chunjing Xu. Filip: Fine-grained in-teractive language-image pre-training. arXiv preprint arXiv:2111.07783, 2021. 3 [17] Haiyang Yu, Xiaocong Wang, Bin Li, and Xiangyang Xue. Chinese text recognition with a pre-trained clip-like model through image-ids aligning. In Proceedings of the IEEE/CVF international conference on com-puter vision, pages 11943–11952, 2023. 1, 2, 6, 7 [18] Haiyang Yu, Jingye Chen, Bin Li, and Xiangyang Xue. Chinese character recognition with radical-structured stroke trees. Machine Learning, 113(6):3807–3827, 2024. 2, 7 [19] Jinshan Zeng, Ruiying Xu, Yu Wu, Hongwei Li, and Jiaxing Lu. Star: Zero-shot chinese character recog-nition with stroke-and radical-level decompositions. arXiv preprint arXiv:2210.08490, 2022. 2, 7 [20] Yuyi Zhang, Yuanzhi Zhu, Dezhi Peng, Peirong Zhang, Zhenhua Yang, Zhibo Yang, Cong Yao, and Lianwen Jin. Hiercode: A lightweight hierarchical codebook for zero-shot chinese text recognition. Pattern Recogni-tion, 158:110963, 2025. 7 [21] Xinyan Zu, Haiyang Yu, Bin Li, and Xiangyang Xue. Chinese character recognition with augmented charac-ter profile matching. In Proceedings of the 30th ACM International Conference on Multimedia, pages 6094– 6102, 2022. 7

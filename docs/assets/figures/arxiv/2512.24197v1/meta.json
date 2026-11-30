@@ -1,0 +1,94 @@
+{
+  "version": 2,
+  "extractor": "pymupdf-images",
+  "figures": [
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-001.webp",
+      "caption": "",
+      "page": 5,
+      "index": 1,
+      "width": 1222,
+      "height": 453
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-002.webp",
+      "caption": "",
+      "page": 6,
+      "index": 2,
+      "width": 929,
+      "height": 595
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-003.webp",
+      "caption": "",
+      "page": 8,
+      "index": 3,
+      "width": 1265,
+      "height": 915
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-004.webp",
+      "caption": "",
+      "page": 9,
+      "index": 4,
+      "width": 1024,
+      "height": 1536
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-005.webp",
+      "caption": "",
+      "page": 21,
+      "index": 5,
+      "width": 1303,
+      "height": 660
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-006.webp",
+      "caption": "",
+      "page": 22,
+      "index": 6,
+      "width": 586,
+      "height": 601
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-007.webp",
+      "caption": "",
+      "page": 24,
+      "index": 7,
+      "width": 1096,
+      "height": 570
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-008.webp",
+      "caption": "",
+      "page": 24,
+      "index": 8,
+      "width": 1822,
+      "height": 866
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-009.webp",
+      "caption": "",
+      "page": 25,
+      "index": 9,
+      "width": 1584,
+      "height": 853
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-010.webp",
+      "caption": "",
+      "page": 25,
+      "index": 10,
+      "width": 1604,
+      "height": 564
+    },
+    {
+      "url": "assets/figures/arxiv/2512.24197v1/fig-011.webp",
+      "caption": "",
+      "page": 26,
+      "index": 11,
+      "width": 1712,
+      "height": 862
+    }
+  ]
+}

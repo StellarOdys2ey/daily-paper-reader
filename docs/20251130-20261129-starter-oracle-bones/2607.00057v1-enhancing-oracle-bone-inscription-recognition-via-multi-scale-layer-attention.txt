@@ -1,0 +1,1700 @@
+Enhancing Oracle Bone Inscription Recognition via Multi-Scale Layer
+Attention
+Chaowen Yana, Kaishen Wangb, Yong Wanga, Jianlong Xiongb and Tao Hec,∗
+aAcademy of Chinese Traditional Culture, Sichuan Normal University, Chengdu, China
+bCollege of Computer Science, Sichuan University, Chengdu, China
+cSchool of Artificial Intelligence, Sichuan University, Chengdu, China
+A R T I C L E I N F O
+Keywords:
+Oracle Bone Inscriptions
+Layer Attention Mechanism
+Multi-Scale Recognition
+A B S T R A C T
+Oracle Bone Inscriptions (OBIs) recognition plays a crucial role in understanding ancient Chinese
+culture. However, accurately recognizing OBIs remains highly challenging due to their complex,
+irregular, and often degraded shapes. Traditional methods rely on expert knowledge and manual
+analysis, which are time-consuming and error-prone. Although deep learning has greatly advanced
+general image recognition, existing methods struggle to capture the fine-grained details and subtle
+variations inherent in OBIs, resulting in limited performance. Even most recent and effective layer
+attention techniques are designed to capture fine-grained dependencies through enhanced inter-layer
+interactions, yet they still exhibit only marginal improvements in OBIs recognition. To address
+these limitations, we propose Multi-Scale Layer Attention (MSLA), a novel paradigm that explicitly
+models both multi-scale and cross-layer feature interactions. By enriching the representation with fine-
+grained details across multiple spatial scales, MSLA enables more accurate and robust OBIs recognition.
+Extensive experiments on large-scale OBIs datasets demonstrate that MSLA consistently outperforms
+existing attention mechanisms while maintaining computational efficiency.
+1. Introduction
+Oracle Bone Inscriptions (OBIs) [14, 28, 49], shown in
+Figure 1(a), represent the earliest known systematized form
+of Chinese writing and carry profound historical and cultural
+significance, forming the foundation of modern Chinese
+characters. Accurate recognition of OBIs is essential not
+only for deciphering ancient historical records but also for
+advancing our understanding of the origins and evolution of
+Chinese civilization [30, 3]. However, the complex, irregu-
+lar, and often fragmented structures of OBIs make automatic
+recognition particularly challenging.
+Traditionally, the recognition of OBIs relied on expert
+knowledge and manual analysis [30, 54, 52, 47], which is
+labor-intensive and prone to errors. With the advent of large-
+scale OBI datasets [25, 61, 58, 57], deep learning techniques
+have been leveraged to improve recognition efficiency and
+accuracy. Architectures such as AlexNet [31], ResNet [19],
+and ViT [12] have demonstrated remarkable performance in
+conventional image recognition tasks, offering potential for
+addressing the complex and diverse characteristics of OBIs
+through hierarchical feature learning.
+To further enhance the model’s representational capac-
+ity and task performance, attention mechanisms [55] have
+been incorporated into image recognition tasks. These ap-
+proaches—such as channel attention [23, 64, 62], spatial
+attention [63, 5], branch attention [51, 36], and tempo-
+ral attention [67, 6]—aim to make feature extraction more
+effective by selectively emphasizing the most informative
+channels, spatial regions, branches, or temporal components,
+thereby enhancing recognition performance.
+tao_he@scu.edu.cn (T. He)
+ORCID(s): 0000-0001-9405-3979 (T. He)
+Although effective in general-purpose domains such as
+ImageNet [11], Cityscapes [7], and COCO [37], these meth-
+ods exhibit limited performance when transferred to the
+specialized task of OBIs recognition. For instance, when
+applied to the large-scale OBIs dataset HUST-OBS [61] us-
+ing ResNet-50 as the backbone, the aforementioned methods
+achieved comparable performance but introduced additional
+parameters and increased training costs. We attribute this
+phenomenon to the complex and diverse nature of OBIs—for
+example, variations in character morphology and degra-
+dation patterns—which makes them challenging to model
+using conventional attention mechanisms. This observation
+also indicates that existing methods struggle to capture the
+fine-grained details and subtle variations inherent in OBIs,
+thereby limiting their recognition performance. Motivated
+by this, we raise a new research question for OBIs recogni-
+tion: Can we design a novel paradigm capable of capturing
+more fine-grained details to achieve accurate and robust
+OBIs recognition?
+While the most recent and effective attention paradigm
+in general visual recognition tasks is layer attention [13, 56],
+which dynamically incorporates preceding layers to capture
+global interactions by allowing each layer to attend to all its
+predecessors, thereby greatly enhancing inter-layer interac-
+tion effectiveness. This design naturally enables the model to
+capture richer and more fine-grained feature dependencies
+across layers, making it a promising direction for complex
+visual tasks. However, when applied to OBI recognition, we
+observe that despite its improvement over conventional at-
+tention mechanisms, layer attention still struggles to achieve
+excellent performance in OBIs recognition.
+Upon further examination, we find that the represen-
+tational capacity of existing layer attention mechanisms is
+: Preprint submitted to Elsevier
+Page 1 of 13
+arXiv:2607.00057v1  [cs.CV]  30 Jun 2026
+
+
+Deciphering Oracle Bone Inscription
+Isolating Oracle Bone Script Characters
+Traditional Recognition Method 
+Feature Extraction
+Model Training
+Class Prediction
+Hand-crafted Feature
+SVM and Random Forest
++
+=
+Features
+Weights
+Classes
+Prediction Results
+English
+Vocabulary
+Icon
+OBI Character
+Modern
+Character
+Rain
+雨
+King
+王
+Boat
+舟
+Water
+水
+ Real-world Oracle Bone Inscription
+Collection 
+(a)
+(b)
+Figure 1: (a) Samples of real-world OBIs. (b) Deciphering OBI characters into modern Chinese characters via traditional recognition
+method.
+Table 1
+Comparison of approximate token counts and representational
+scope across different attention mechanisms.
+Mechanism
+Tokens
+Representational Scope
+Vision Transformer
+∼196
+Global Patch Tokens
+Swin Transformer
+∼49
+Window-based Tokens
+Non-local Attention
+∼𝐻× 𝑊
+Full Spatial Positions
+Channel Attention
+𝐶
+Channel Dimension
+Spatial Attention
+∼𝐻× 𝑊
+Spatial Dimension
+Layer Attention
+∼5
+Multi-layer Features
+inherently constrained by the limited number of tokens in-
+volved in cross-layer interaction. As shown in Table 1,
+unlike traditional attention mechanisms in Transformer [55]
+that operate on hundreds of tokens, layer attention typically
+utilizes only a handful of tokens (e.g., fewer than 5 in
+ResNet backbones), resulting in insufficient diversity to fully
+encode cross-layer information. This token scarcity restricts
+the model’s ability to capture fine-grained dependencies,
+thereby weakening the potential advantages of layer atten-
+tion in complex recognition tasks such as OBIs.
+To address this, we propose Multi-Scale Layer Attention
+(MSLA), a novel layer attention mechanism that explicitly
+models both multi-scale and cross-layer feature interactions.
+Unlike conventional layer attention, which operates on a
+limited number of tokens and thus restricts the diversity
+of cross-layer information, MSLA enriches the token set by
+introducing multi-scale tokens derived from both global and
+local spatial representations. Specifically, multi-scale feature
+extraction enables the model to capture fine-grained local
+details and holistic global context simultaneously, while a
+progressive accumulation strategy aggregates key and value
+representations from all preceding layers. This design allows
+each layer to attend to a growing pool of multi-scale tokens,
+thereby achieving richer and more efficient cross-layer infor-
+mation exchange. Extensive experiments demonstrate that
+MSLA enhances the model’s ability to capture subtle variations
+and complex structural dependencies in OBIs, leading to
+more accurate and robust recognition performance.
+The contributions of this paper are summarized as fol-
+lows:
+1. We propose Multi-Scale Layer Attention (MSLA), a
+novel attention paradigm designed for oracle bone
+inscription (OBI) recognition. MSLA explicitly models
+both multi-scale and cross-layer feature interactions,
+addressing the inherent token scarcity in conventional
+layer attention mechanisms.
+2. We introduce a multi-scale token enrichment and pro-
+gressive accumulation strategy, which enables each
+layer to attend to a progressively expanding set of
+multi-scale tokens derived from both global and local
+representations. This design substantially enhances
+the model’s ability to capture fine-grained details and
+complex structural dependencies in OBIs.
+3. We conduct extensive experiments on large-scale
+OBIs datasets, where MSLA consistently outperforms
+: Preprint submitted to Elsevier
+Page 2 of 13
+
+
+state-of-the-art attention mechanisms while main-
+taining high computational efficiency. The results
+demonstrate the effectiveness, scalability, and gen-
+eral applicability of MSLA to challenging fine-grained
+recognition tasks.
+2. Related Work
+2.1. Traditional OBIs Recognition
+Oracle Bone Inscriptions (OBIs) play a crucial role in the
+study of ancient Chinese civilization, as they record valuable
+information about early history, culture, and social activities.
+In particular, OBIs contain rich content related to astron-
+omy [78], ritual practices [14], and symbolic systems [71],
+and have been recognized as an important medium for pre-
+serving and strengthening human collective memory [1].
+Traditional OBIs recognition methods primarily relied
+on conventional machine learning and image processing
+techniques. These approaches typically followed a two-stage
+pipeline, consisting of hand-crafted feature extraction fol-
+lowed by classical classifiers. Early studies often adopted
+template matching–based methods [43], where target in-
+scriptions were randomly selected from scanned rubbing im-
+ages of oracle bone collections. The recognition process in-
+volved comparing the rubbing inscriptions with normalized
+character templates selected from an inscription database.
+These normalized templates were generated using character
+font software, resulting in smooth and clear characters with
+uniformly thick strokes and regular structures.
+Subsequent works introduced more elaborate prepro-
+cessing and feature extraction strategies. For example, Meng
+et al. [42] applied Gaussian filtering and connected-component
+labeling to reduce noise, followed by affine transformation
+and thinning to extract character skeletons. Line feature
+points were then obtained using the Hough transform com-
+bined with clustering methods. Finally, recognition was
+performed by computing the minimum distance between the
+extracted line features of the input image and those of the
+template images.
+More advanced traditional approaches focused on ex-
+tracting robust hand-crafted features to improve recogni-
+tion performance. These included structural and topological
+features, such as stroke skeletons and component layouts,
+as well as statistical descriptors. Widely used feature rep-
+resentations, including Histogram of Oriented Gradients
+(HOG) [10], Scale-Invariant Feature Transform (SIFT) [40],
+and Local Binary Patterns (LBP) [47], were adapted to
+capture local texture and shape information from OBIs. Once
+feature vectors were extracted, classifiers such as Support
+Vector Machines (SVM) and K-Nearest Neighbors (KNN)
+were commonly employed to perform the final character
+classification.
+2.2. Deep Learning-based OBIs Recognition
+With the rapid development of deep learning, a wide
+range of deep learning–based methods have been applied
+to OBIs recognition. In particular, Convolutional Neural
+Networks (CNNs) have been extensively adopted due to their
+strong representation learning capability and outstanding
+performance in visual recognition tasks [39, 41, 15, 17,
+44]. Specifically, Liu et al. [39] conducted comprehensive
+experiments to evaluate the performance of various CNN
+architectures on OBIs recognition, including AlexNet [31],
+VGG19 [50], SqueezeNet [27], ResNet [19], and Inception-
+V3 [53]. Building upon this line of research, Mai et al. [41]
+further enhanced CNN-based models by employing parallel
+convolutional layers with different kernel sizes to better
+capture multi-scale features of OBIs.
+Additionally, YOLO-based methods have also been widely
+applied to OBIs detection due to their high efficiency and
+strong real-time performance [66, 65, 32, 45, 69, 16, 73].
+For example, Fujikawa et al. [16] integrated YOLO with
+MobileNet to achieve refined recognition of oracle bone
+characters. In their approach, YOLO is first employed to
+detect and recognize OBIs. However, since some characters
+may not be accurately detected in the initial detection stage,
+MobileNet is subsequently used to recognize the undetected
+OBIs after manually cropping them from the original im-
+ages. Moreover, lightweight models, such as the improved
+YOLOv8n proposed in [73], incorporate deformable con-
+volutions and attention mechanisms to enhance feature ex-
+traction while maintaining computational efficiency, making
+them particularly suitable for large-scale OBIs analysis and
+cultural heritage applications.
+Furthermore, recent efforts in OBIs recognition have fo-
+cused on deep learning techniques to address challenges re-
+lated to data scarcity and character complexity. The Structure-
+Texture Separation Network (STSN) [59] effectively sepa-
+rates structural and textural features, enabling knowledge
+transfer from handprinted to scanned characters and enhanc-
+ing recognition accuracy, even in the presence of noise.
+Additionally, unsupervised domain adaptation techniques
+such as pseudo-labeling and augmentation consistency [60]
+improve model robustness against distortions and facilitate
+recognition of unlabeled scanned data. The Oracle Radical
+Extract and Recognition Framework (ORERF) [38] treats
+OBI characters as compositions of radicals, allowing for
+efficient radical detection via attention mechanisms.
+2.3. Attention Mechanisms in CNNs
+Recently, CNN-based models have been largely devel-
+oped in many domains [68, 70, 20, 4, 21, 22]. Attention
+mechanisms [55] have become an essential component in
+CNN-based models for enhancing feature representation
+by enabling networks to selectively emphasize informative
+features. In CNNs, attention mechanisms are generally cat-
+egorized into channel attention, spatial attention, and layer
+attention, each focusing on different aspects of feature re-
+finement. Channel attention [23, 48, 2, 62] aims to recali-
+brate the importance of feature channels by modeling inter-
+channel dependencies, allowing the network to emphasize
+discriminative channels while suppressing less informative
+ones. For example, ECANet [62] introduces a lightweight
+: Preprint submitted to Elsevier
+Page 3 of 13
+
+
+Raw Oracle Bone Inscriptions
+Character
+Extraction
+CNN Base Backbone
+Channel Attention Module
+Spatial Attention Module
+Layer Attention Module
+Output
+Classification
+日
+Prediction: 日 (Sun)
+月
+Prediction: 月 (Moon)
+人
+Prediction: 人 (Person)
+Figure 2: Deciphering oracle bone script inscriptions via Convolutional Neural Networks (CNNs).
+local cross-channel interaction mechanism without dimen-
+sionality reduction, achieving improved performance with
+minimal computational overhead. Spatial attention [63, 79,
+75, 5] focuses on identifying salient spatial regions within
+feature maps, enabling the model to capture long-range
+dependencies and contextual information by highlighting
+important spatial locations. By emphasizing meaningful re-
+gions, spatial attention improves object localization and
+contextual understanding in complex visual scenes. Layer
+attention [56] assigns adaptive weights to features extracted
+from different network layers, facilitating effective fusion of
+multi-level semantic and spatial information. For instance,
+MRLA [13] employs cross-layer interactions to dynamically
+aggregate features from multiple depths, leading to more
+robust representations.
+Together, these attention mechanisms substantially en-
+hance the representational capacity of CNNs and have
+demonstrated effectiveness across a wide range of computer
+vision tasks.
+3. Method
+In this section, we first elaborate on existing layer in-
+teraction methods as preliminary concepts, followed by an
+architecture-level comparison. Building on the identified
+limitations, we then introduce the details of our proposed
+MSLA.
+3.1. Problem Formulation
+Given an image of an OBI character, our objective is
+to identify its corresponding modern Chinese character. As
+illustrated in Figure 1(b), we present the traditional recogni-
+tion methods and several examples of ancient OBIs along-
+side their modern counterparts. For instance, the first row of
+the prediction results corresponds to the ancient form of the
+Chinese character “rain”, while the second row represents
+the character “king”.
+Formally, let the input OBI image be denoted as 𝑥∈.
+The goal is to learn a mapping function 𝑓∶→, where
+denotes the set of modern Chinese character categories.
+Therefore, the task can be naturally formulated as a multi-
+class image classification problem, where the model predicts
+the correct modern character label 𝑦∈for a given input
+image 𝑥.
+Traditional Methods. Under traditional paradigms, the
+OBI recognition task is typically decomposed into two
+stages: feature extraction and classification.
+Given an input image 𝑥, a hand-crafted feature extractor
+𝜙(⋅) is first applied to obtain a feature representation:
+𝑧= 𝜙(𝑥),
+𝑧∈ℝ𝑑.
+(1)
+The extracted feature 𝑧is then fed into a classifier 𝑔(⋅),
+such as a Support Vector Machine (SVM), to predict the
+corresponding modern character label:
+𝑦= 𝑔(𝑧) = 𝑔(𝜙(𝑥)),
+𝑦∈.
+(2)
+In earlier pattern-matching approaches, the mapping can be
+formulated as:
+𝑦= arg min
+𝑦′∈𝐷(𝑥, 𝑇𝑦′
+),
+(3)
+where 𝑇𝑦′ denotes a template associated with class 𝑦′ and
+𝐷(⋅, ⋅) is a predefined similarity or distance metric.
+: Preprint submitted to Elsevier
+Page 4 of 13
+
+
+(d) Multi-Scale Layer Attention
+Layer t-1
+Layer t
+Layer t+1
+Layer t+2
+Layer Attention Module
+MS
+MS
+MS
+MS
+Layer t-1
+Layer t
+Layer t+1
+Layer t+2
+(a) Vanilla Architecture
+Layer t-1
+Layer t
+Layer t+1
+Layer t+2
+Multi-Head Attention
+Layer Attention Module
+(c) Layer Attention
+(b) Layer Aggregation
+Layer t
+Layer t+1
+Figure 3: Architecture-level comparison among vanilla, layer aggregation, and layer attention. Skip connections are omitted for
+clarity.
+3.2. Preliminary
+We formulate existing layer interaction methods into two
+patterns: layer aggregation and layer attention.
+Layer Aggregation Layer aggregation enhances inter-
+layer interaction through various novel modules applied
+along the network depth, which can be abstracted into a
+general paradigm. For brevity, we omit the skip connections
+in most neural network architectures. Given a feature 𝑥𝑡, de-
+noting the output of the 𝑡-th layer, layer aggregation typically
+introduces a hidden representation ℎ𝑡to accumulate infor-
+mation across the depth of the network. This hidden state is
+iteratively updated by a lightweight transformation module
+𝐷𝑡, parameterized by 𝜃𝑡, which integrates the current feature
+𝑥𝑡with the previous hidden state ℎ𝑡, while simultaneously
+producing a refined version of 𝑥𝑡. The updated feature 𝑥′
+𝑡is
+then passed into the (𝑡+1)-th network block 𝐹𝑡+1. Formally,
+the procedure is defined as:
+{𝑥′
+𝑡, ℎ𝑡+1 = 𝐷𝑡(𝑥𝑡, ℎ𝑡; 𝜃𝑡),
+𝑥𝑡+1 = 𝐹𝑡+1(𝑥′
+𝑡).
+(4)
+The architecture-level comparison between a vanilla
+neural network and layer aggregation is illustrated in Fig-
+ure 3 (a) and (b). Within this generalized formulation,
+representative methods such as DIANet [26], RLANet [76],
+and BA-Net [77] can be naturally mapped. For example,
+in DIANet, the transformation module 𝐷is instantiated
+as a modified LSTM block with parameters shared across
+the network depth. In contrast, RLANet implements 𝐷
+as a lightweight Recurrent Layer Attention (RLA) block
+constructed from convolutional layers.
+Although effective in certain scenarios, these methods
+are fundamentally constrained in two ways. First, their
+strictly forward-only design prevents each feature 𝑥𝑡from
+accessing information from earlier layers, limiting the reuse
+of historical representations. Second, their localized interac-
+tion restricts 𝑥𝑡to communicate only with its correspond-
+ing intermediate representation ℎ𝑡, thereby narrowing the
+scope of cross-layer information exchange. Together, these
+limitations hinder the model’s ability to capture fine-grained
+details and long-range dependencies across the network
+depth.
+Layer Attention To overcome the limitations of forward-
+only propagation and localized interaction, layer attention
+has been introduced. In this paradigm, each layer is treated
+as a token, and an attention mechanism is applied to enable
+global interactions across all layers, thereby facilitating com-
+prehensive cross-layer information exchange.
+The architecture is illustrated in Figure 3 (c). Given the
+features 𝑥𝑖for 𝑖= 1, … , 𝑡, which include all preceding layer
+features as well as the current layer feature 𝑥𝑡, the query 𝑞𝑡,
+key 𝐾𝑡, and value 𝑉𝑡are derived as follows:
+⎧
+⎪
+⎨
+⎪⎩
+𝑞𝑡= 𝑓𝑞
+𝑡(𝑥𝑡),
+𝐾𝑡= [𝑓𝑘
+1 (𝑥1), … , 𝑓𝑘
+𝑡(𝑥𝑡)],
+𝑉𝑡= [𝑓𝑣
+1 (𝑥1), … , 𝑓𝑣
+𝑡(𝑥𝑡)].
+(5)
+Here, 𝑓𝑘
+𝑖(⋅) and 𝑓𝑣
+𝑖(⋅) are functions used to compute the
+key vectors 𝑘𝑖and value vectors 𝑣𝑖for each feature 𝑥𝑖. The
+key and value vectors are then concatenated to form the
+aggregated key representation 𝐾𝑡and value representation
+𝑉𝑡, respectively.
+The attention output 𝑜𝑡is computed as:
+𝑜𝑡= softmax
+(
+𝑞𝑡𝐾⊤
+𝑡
+√
+𝑑
+)
+𝑉𝑡,
+(6)
+where 𝑑is the dimensionality of the key vectors. The re-
+sulting output 𝑜𝑡refines the feature 𝑥𝑡at the 𝑡-th layer by
+integrating information from all preceding layers. By itera-
+tively applying layer attention throughout the network depth,
+models can more broadly and effectively capture both fine-
+grained details and long-range dependencies across layers.
+Representative methods such as MRLA [13], DLA [56], and
+ELA [33] follow this formulation.
+: Preprint submitted to Elsevier
+Page 5 of 13
+
+
+3.3. Motivation
+Though layer attention alleviates the limitations of layer
+aggregation, such as the forward-only propagation and lo-
+calized interactions that restrict cross-layer information ex-
+change, it still suffers from drawbacks that undermine the
+efficiency of information interaction.
+In conventional attention mechanisms applied to do-
+mains like Natural Language Processing (NLP) or Com-
+puter Vision (CV), the number of tokens is typically large,
+enabling attention weights to encode rich and informative
+dependencies. As shown in Table 1, the standard Vision
+Transformer (ViT) employs 196 tokens. By contrast, layer
+attention modules operate with a much smaller token set. For
+instance, in a ResNet-20 backbone, a single stage provides
+at most 2 tokens for querying, while ResNet-56 increases
+this number only to 6. Such a limited token space constrains
+the diversity and richness of information that attention can
+capture, thereby reducing the effectiveness of cross-layer
+interactions.
+Motivated by this observation, we propose to enrich layer
+attention by expanding the number of tokens available for
+interaction. However, merely increasing token quantity is
+insufficient, while additional tokens must faithfully represent
+the information embedded in earlier layers. To this end,
+we generate supplementary tokens by capturing features at
+multiple scales, ensuring that each new token encodes a
+distinct yet complementary perspective of the original rep-
+resentations. This design not only alleviates the limitation of
+insufficient tokens in layer attention but also introduces fine-
+grained information, thereby enabling the model to more
+effectively leverage cross-layer dependencies.
+3.4. The Proposed MSLA
+To overcome the above limitations, we propose MSLA,
+a novel layer attention mechanism that enriches the token
+set with multi-scale features. Convolutional operations with
+different receptive fields are used to extract multi-scale in-
+formation, which expands the key and value representations.
+The current layer then attends to this enlarged feature space,
+and the resulting attention output refines its representation,
+enabling more effective cross-layer information exchange.
+The overall architectures are provided in Algorithm 1.
+Multi-Scale Token Extraction Unlike conventional atten-
+tion mechanisms that operate on single-scale tokens, our
+approach enriches the attention process by introducing to-
+kens at multiple scales from the input feature map 𝑥∈
+ℝ𝐶×𝐻×𝑊, where 𝐶, 𝐻, 𝑊represent channel, height, and
+width, respectively. This design ensures that both global con-
+textual information and localized fine-grained patterns are
+preserved, thereby providing a more comprehensive token
+set for subsequent layer attention.
+To obtain a global representation, we first apply global
+average pooling to the feature map:
+𝑥global =
+1
+𝐻× 𝑊
+𝐻
+∑
+𝑖=1
+𝑊
+∑
+𝑗=1
+𝑥(∶, 𝑖, 𝑗),
+(7)
+where 𝑥global ∈ℝ1×𝐶serves as a holistic descriptor of the
+entire spatial domain.
+In parallel, to capture fine-grained spatial structures,
+the feature map is partitioned into a grid of 𝑃× 𝑃non-
+overlapping patches, where 𝑃is a predefined patch division
+parameter. Each patch thus covers a region of size approxi-
+mately 𝐻
+𝑃× 𝑊
+𝑃. For each patch, we apply adaptive average
+pooling to reduce it into a compact representation, resulting
+in
+𝑥local = Pooladaptive(𝑥, 𝑃),
+𝑥local ∈ℝ𝑁𝑝×𝐶,
+(8)
+where 𝑁𝑝= 𝑃×𝑃denotes the number of local tokens. Each
+local token encodes the average information of a specific
+spatial region, thereby complementing the global token with
+fine-grained details.
+Algorithm 1 Multi-Scale Layer Attention (MSLA)
+Require: Feature maps {𝑥𝑡}𝑇
+𝑡=1, patch division 𝑃
+Ensure: Refined feature maps {𝑥𝑡+1}𝑇
+𝑡=1
+1: Initialize 𝐾0 ←∅, 𝑉0 ←∅
+2: for 𝑡= 1 to 𝑇do
+3:
+// Multi-Scale Token Extraction
+4:
+𝑥global ←GAP(𝑥𝑡)
+5:
+𝑥local ←AdaptivePool(𝑥𝑡, 𝑃)
+6:
+𝑋multi,𝑡←[𝑥global, 𝑥local]
+7:
+// QKV Projection
+8:
+𝑞𝑡←𝑊𝑞(𝑋multi,𝑡)
+9:
+𝑘𝑡←𝑊𝑘(𝑋multi,𝑡)
+10:
+𝑣𝑡←MultiScalePool(𝑊𝑣(𝑥𝑡))
+11:
+// Progressive Key-Value Accumulation
+12:
+𝐾𝑡←[𝐾𝑡−1, 𝑘𝑡]
+13:
+𝑉𝑡←[𝑉𝑡−1, 𝑣𝑡]
+14:
+// Multi-Head Attention
+15:
+𝑂𝑡←softmax
+(
+𝑞𝑡𝐾⊤
+𝑡
+√
+𝑑
+)
+𝑉𝑡
+16:
+// Feature Refinement
+17:
+𝑠𝑡←∑
+𝑖𝑂𝑡[𝑖, ∶]
+18:
+𝑥𝑡+1 ←𝑥𝑡⊙Sigmoid(𝑠𝑡)
+19: end for
+20: return {𝑥𝑡+1}𝑇
+𝑡=1
+Finally, the global token and local tokens are concate-
+nated to form the multi-scale token set:
+𝑋multi = [𝑥global, 𝑥local] ∈ℝ(1+𝑁𝑝)×𝐶.
+(9)
+By combining holistic and localized perspectives, 𝑋multi
+provides a richer and more diverse token space, which en-
+hances the effectiveness of layer attention in capturing cross-
+layer dependencies.
+Multi-Scale QKV Projection Given the multi-scale token
+set 𝑋multi,𝑡∈ℝ(1+𝑁𝑝)×𝐶at layer 𝑡, we project it into query,
+key, and value spaces through learnable transformations.
+The query is obtained by a linear mapping applied indepen-
+dently to each token:
+𝑞𝑡= 𝐖𝑞(𝑋multi,𝑡),
+𝑞𝑡∈ℝ(1+𝑁𝑝)×𝑑,
+(10)
+: Preprint submitted to Elsevier
+Page 6 of 13
+
+
+where 𝐖𝑞is a 1D convolution or fully connected layer
+projecting the channel dimension from 𝐶to 𝑑.
+For the key representation, we apply a similar transfor-
+mation:
+𝑘𝑡= 𝐖𝑘(𝑋multi,𝑡),
+𝑘𝑡∈ℝ(1+𝑁𝑝)×𝑑.
+(11)
+For the value representation, instead of directly mapping
+from 𝑋multi,𝑡, we first enhance the original feature map 𝑥𝑡∈
+ℝ𝐶×𝐻×𝑊using a depthwise convolution 𝐖𝑣. The enriched
+feature is then processed by the same multi-scale pooling
+strategy (global scale pooling and local scale pooling) to
+align its granularity with the query and key:
+𝑣𝑡= MultiScalePool(𝐖𝑣(𝑥𝑡)),
+𝑣𝑡∈ℝ(1+𝑁𝑝)×𝑑. (12)
+To enable efficient long-range information interaction,
+we progressively accumulate key and value representations
+across layers. Specifically, the aggregated keys and values at
+layer 𝑡are constructed as
+𝐾𝑡= [𝐾𝑡−1, 𝑘𝑡],
+𝑉𝑡= [𝑉𝑡−1, 𝑣𝑡],
+(13)
+where [⋅, ⋅] denotes concatenation along the token dimen-
+sion. For the first layer, we initialize 𝐾0 = 𝑘1 and 𝑉0 = 𝑣1.
+This progressive accumulation strategy provides each
+layer with access to a growing repository of multi-scale keys
+and values from all preceding layers, thereby facilitating
+richer cross-layer interactions while avoiding the quadratic
+complexity incurred by recomputing all tokens at every
+depth.
+Multi-Head Attention and Feature Refinement With the
+Query 𝑞𝑡∈ℝ(1+𝑁𝑝)×𝑑derived from the current layer’s
+multi-scale tokens, and the accumulated Key 𝐾𝑡∈ℝ𝐿𝑡×𝑑
+and Value 𝑉𝑡∈ℝ𝐿𝑡×𝑑from all preceding layers, we perform
+multi-head attention to integrate information across layers.
+Here, 𝐿𝑡denotes the total number of accumulated tokens
+up to layer 𝑡, including both global and local tokens from
+previous layers. The attention output is computed as:
+𝑂𝑡= softmax
+(
+𝑞𝑡𝐾⊤
+𝑡
+√
+𝑑
+)
+𝑉𝑡,
+𝑂𝑡∈ℝ(1+𝑁𝑝)×𝑑,
+(14)
+where 𝑑is the dimensionality of each token. This allows
+each token in the current layer to attend to all accumulated
+multi-scale tokens, capturing both long-range dependencies
+and fine-grained information across layers.
+To refine the original feature map 𝑥𝑡∈ℝ𝐶×𝐻×𝑊, the
+attention output is first aggregated along the token dimension
+to form a channel-wise descriptor:
+𝑠𝑡=
+1+𝑁𝑝
+∑
+𝑖=1
+𝑂𝑡[𝑖, ∶],
+𝑠𝑡∈ℝ𝑑.
+(15)
+The descriptor is then passed through a sigmoid function
+to obtain a channel-wise attention map, which is broadcast
+to match the spatial dimensions of 𝑥𝑡and applied element-
+wise:
+𝑥𝑡+1 = 𝑥𝑡⊙Sigmoid(𝑠𝑡),
+(16)
+Table 2
+Widely used datasets for Oracle Bone Inscriptions recognition.
+Dataset
+Year
+Samples
+Classes
+OBC306
+2019
+300,000
+306
+Oracle-MMNIST
+2022
+30,222
+10
+HUST-OBS
+2024
+140,053
+1,588
+EVOBC
+2024
+229,170
+13,714
+where ⊙denotes element-wise multiplication.
+This mechanism ensures that the refined feature 𝑥𝑡+1
+integrates information from both global and local scales
+across all preceding layers, producing a richer representation
+for subsequent processing.
+4. Experiments
+To evaluate the effectiveness of MSLA for Oracle Bone In-
+scription (OBI) recognition, we conduct experiments on four
+widely used OBI benchmarks: Oracle-MNIST [57], HUST-
+OBS [61], OBC306 [25], and EVOBC [18]. A comparison
+of these datasets is summarized in Table 2. The number
+of character classes ranges from 10 to 13,714, covering
+both small-scale balanced datasets and large-scale, highly
+imbalanced benchmarks. Such diversity enables comprehen-
+sive evaluation of our method under varying levels of task
+complexity and data distribution characteristics.
+4.1. Evaluation on Oracle-MNIST
+Dataset. Oracle-MNIST consists of 30,222 grayscale im-
+ages of ancient Chinese characters across 10 categories,
+each with a resolution of 28 × 28 pixels. While it follows
+the MNIST format, Oracle-MNIST poses greater challenges
+due to severe noise caused by aging and the variability in
+writing styles, making it a suitable benchmark for realistic
+classification tasks.
+Experimental Setting. The original grayscale images were
+converted to 3-channel color images and resized to 32 ×
+32 pixels to ensure compatibility with standard ResNet ar-
+chitectures. We evaluated three ResNet backbones, ResNet-
+20, ResNet-56, and ResNet-110, alongside several attention
+mechanism variants for comparison. Training was per-
+formed with a batch size of 128 over 50 epochs. Optimiza-
+tion employed the SGD optimizer with a momentum of
+0.9 and weight decay of 1 × 10−4. The initial learning rate
+was set to 0.1 and decayed by a factor of 0.1 at epochs 25
+and 35 following a MultiStepLR schedule. To account for
+hyperparameter variability, all experiments were repeated
+five times, and results are reported as 𝑚𝑒𝑎𝑛± 𝑠𝑡𝑑, where
+𝑚𝑒𝑎𝑛is the average performance across runs and 𝑠𝑡𝑑denotes
+the standard deviation. All experiments were conducted on
+a single NVIDIA RTX 4090 GPU.
+Experimental Results. As shown in Table 3, the pro-
+posed MSLA consistently outperforms all baseline methods
+across different backbone networks and depths. When using
+: Preprint submitted to Elsevier
+Page 7 of 13
+
+
+Table 3
+Evaluation on Oracle-MNIST and OBC306 dataset across various methods using ResNet-20 and ResNet-56 as backbones.
+Datasets
+O-MNIST
+OBC306
+Methods
+Parameter (M)
+Top-1 acc (%)
+Parameter (M)
+Top-1 acc (%)
+ResNet-20
+0.22
+95.09 ± 0.28
+0.30
+87.73 ± 0.21
+SENet
+0.24
+95.44 ± 0.25
+0.32
+89.42 ± 0.23
+CBAM
+0.24
+95.30 ± 0.57
+0.32
+90.80 ± 0.32
+ECANet
+0.22
+95.57 ± 0.16
+0.30
+90.71 ± 0.37
+DIANet
+0.44
+95.53 ± 0.22
+0.52
+91.01 ± 0.17
+MRLA-B
+0.23
+95.97 ± 0.09
+0.31
+90.08 ± 0.26
+MRLA-L
+0.23
+95.95 ± 0.15
+0.31
+90.50 ± 0.33
+DLA-B
+0.41
+95.81 ± 0.21
+0.48
+90.44 ± 0.25
+DLA-L
+0.41
+95.87 ± 0.25
+0.49
+90.40 ± 0.33
+MSLA (Ours)
+0.24
+96.05 ± 0.15
+0.31
+91.29 ± 0.25
+ResNet-56
+0.59
+95.63 ± 0.29
+0.67
+90.11 ± 0.16
+SENet
+0.66
+96.01 ± 0.07
+0.73
+90.61 ± 0.24
+CBAM
+0.66
+95.89 ± 0.16
+0.74
+90.73 ± 0.28
+ECANet
+0.59
+96.00 ± 0.08
+0.67
+90.78 ± 0.43
+DIANet
+0.81
+96.07 ± 0.04
+0.89
+90.72 ± 0.24
+MRLA-B
+0.62
+94.28 ± 0.48
+0.70
+90.56 ± 0.34
+MRLA-L
+0.62
+95.94 ± 0.18
+0.70
+91.00 ± 0.21
+DLA-B
+0.80
+94.92 ± 0.54
+0.88
+91.12 ± 0.23
+DLA-L
+0.80
+96.05 ± 0.08
+0.88
+91.11 ± 0.32
+MSLA (Ours)
+0.64
+96.30 ± 0.11
+0.71
+91.77 ± 0.23
+Table 4
+Evaluation on HUST-OBS dataset across various methods using ResNets as backbones.
+Datasets
+HUST-OBS
+EVOBC
+Methods
+Parameter (M)
+Top-1 acc (%)
+Parameter (M)
+Top-1 acc (%)
+ResNet-50
+26.78
+93.74
+119.29
+49.08
+SENet
+29.30
+93.84
+126.53
+48.46
+CBAM
+29.31
+93.99
+126.55
+47.79
+ECANet
+26.78
+93.95
+119.30
+49.19
+DIANet
+40.74
+93.83
+164.73
+48.47
+MRLA-B
+26.95
+92.94
+119.55
+46.52
+MRLA-L
+26.96
+93.97
+119.55
+47.30
+DLA-L
+29.81
+93.91
+128.71
+47.58
+MSLA (Ours)
+26.96
+94.12
+119.56
+49.45
+ResNet-101
+45.80
+93.83
+138.28
+48.68
+SENet
+50.54
+93.87
+147.75
+47.35
+CBAM
+50.58
+93.92
+147.79
+47.89
+ECANet
+45.80
+94.16
+138.28
+48.80
+DIANet
+59.76
+93.68
+183.72
+47.27
+MRLA-L
+46.19
+93.92
+138.75
+48.17
+DLA-L
+49.03
+93.81
+147.91
+48.71
+MSLA (Ours)
+46.19
+94.34
+138.76
+49.30
+ResNet-20 as the backbone, MSLA achieves an accuracy of
+96.05%, surpassing the vanilla ResNet-20 by 0.96%, while
+introducing only 0.02M additional parameters. Compared to
+other channel attention methods, such as SENet and CBAM,
+MSLA outperforms them by 0.61% and 0.75%, respectively.
+As the network depth increases, the performance of MSLA
+further improves, reaching accuracies of 96.30% and 96.45%
+on ResNet-56 and ResNet-110, respectively.
+4.2. Evaluation on HUST-OBS
+Dataset. HUST-OBS provides 140,053 images, including
+deciphered and undeciphered characters from 1,588 and
+9,411 classes, respectively. Here, we focus on the deciphered
+characters with 1588 classes.
+Experimental Setting. We followed the official HUST-
+OBS implementation, adopting the same data augmentation
+methods. The batch size is set to 128, with a weight decay
+of 5e-4. The initial learning rate is set to 0.015, and it is
+gradually decreased using a cosine annealing schedule over
+: Preprint submitted to Elsevier
+Page 8 of 13
+
+
+0
+10
+20
+30
+40
+50
+Epoch
+0.0
+0.5
+1.0
+1.5
+2.0
+2.5
+Training Loss
+ResNet
+MRLA-B
+DLA-B
+MSLA
+(a)
+0
+10
+20
+30
+40
+50
+Epoch
+0.25
+0.50
+0.75
+1.00
+1.25
+1.50
+1.75
+2.00
+Validation Loss
+ResNet
+MRLA-B
+DLA-B
+MSLA
+(b)
+Figure 4: Training and validation loss curves on the Oracle-MNIST dataset for various layer attention methods with ResNet-20
+as the backbone.
+400 epochs. We evaluated the performance using ResNet-
+50 and ResNet-101 backbones, and compared them against
+multiple other models. All experiments were conducted on
+a single NVIDIA RTX 4090 GPU.
+Experimental Results. As shown in Table 4, MSLA achieves
+strong performance on the HUST-OBS dataset. With ResNet-
+50 as the backbone, MSLA attains an accuracy of 94.12%,
+surpassing the vanilla ResNet-50 accuracy of 93.74% while
+introducing only 0.18M additional parameters. In compari-
+son, the layer attention method MRLA-B underperforms the
+vanilla ResNet, achieving 92.94%, indicating that relying
+solely on the global token to capture previous information
+is insufficient. By contrast, MSLA improves performance by
+1.18% over MRLA-B while adding only 0.01M parameters.
+Similar trends are observed when using the ResNet-101
+backbone, further demonstrating the effectiveness of MSLA.
+4.3. Evaluation on OBC306
+Dataset. OBC306 includes over 300,000 samples from 306
+glyph classes, cropped from rubbings or images of oracle
+bones. It highlights the complexities of ancient script recog-
+nition and serves as a benchmark for automatic recognition
+algorithms.
+Experimental Setting. Similar to the experimental setup
+on Oracle-MNIST, the original grayscale images were con-
+verted to 3-channel color images and resized to 32×32 pixels
+to ensure compatibility with standard ResNet architectures.
+We employed ResNet-20, ResNet-56, and ResNet-110 as
+backbone models and compared their performance with var-
+ious methods. Given the large size of the OBC306 dataset,
+the batch size was set to 512, and the training process
+spanned 180 epochs. Optimization was performed using
+the SGD optimizer with a momentum of 0.9 and a weight
+decay of 1e-4. The initial learning rate was set to 0.20 and
+adjusted according to a MultiStepLR schedule, decreasing
+by a factor of 0.1 at epochs 100 and 150. All experiments
+were conducted on a single NVIDIA RTX 4090 GPU.
+Experimental Results. As shown in Table 3, we compare
+our proposed MSLA with several well-known baselines. Using
+ResNet-20 as the backbone, MSLA achieves an accuracy of
+91.29%, outperforming the vanilla ResNet-20 by 3.56%,
+while introducing only 0.01M additional parameters. Sur-
+prisingly, MSLA on the ResNet-20 backbone also surpasses
+the vanilla ResNet-56 by 1.18%, with 0.36M fewer param-
+eters, demonstrating the efficiency and effectiveness of our
+approach. Compared to channel attention mechanisms, MSLA
+outperforms SENet, CBAM, and ECANet by 1.87%, 0.49%,
+and 0.58%, respectively. Moreover, when compared to layer
+interaction methods, MSLA surpasses DIANet by 0.28% while
+using 0.21M fewer parameters. In addition, MSLA achieves
+higher accuracy than MRLA-L and DLA-L, outperforming
+them by 0.79% and 0.89%, respectively.
+4.4. Evaluation on EVOBC
+Dataset. EVOBC serves as one of the most challeng-
+ing datasets for large-scale OBI recognition, comprising
+229,170 images spanning 13,714 character categories across
+six historical stages. The dataset’s large scale, fine-grained
+categorization, and inclusion of both deciphered and unde-
+ciphered forms make it a comprehensive and demanding
+benchmark for evaluating ancient script recognition and
+reconstruction methods.
+Experimental Setting. All experimental settings are the
+same as those used for HUST-OBS, except that the total
+number of training epochs is set to 200 and the initial
+learning rate is set to 0.1.
+: Preprint submitted to Elsevier
+Page 9 of 13
+
+
+Experimental Results. As shown in Table 4, MSLA also
+achieves strong performance on the EVOBC dataset. Over-
+all, all methods obtain only around 40–50% accuracy, high-
+lighting the difficulty and challenge of this dataset. Under
+these conditions, MSLA still demonstrates superior perfor-
+mance. Using ResNet-50 as the backbone, MSLA attains
+49.45% accuracy, whereas other layer interaction methods
+perform worse than the vanilla ResNet-50. Specifically,
+MRLA-B achieves only 46.52%, compared to 49.30% for
+MSLA. With ResNet-101 as the backbone, overall performance
+decreases compared to ResNet-50; for instance, vanilla
+ResNet-101 performs worse than ResNet-50. Nevertheless,
+MSLA consistently achieves the best performance among all
+methods under ResNet-101. These results indicate that,
+even on challenging datasets, MSLA effectively leverages both
+global and local information to maintain strong recognition
+performance.
+4.5. Comparison with State-of-the-Art Methods
+Beyond the controlled comparisons under different at-
+tention mechanisms with unified ResNet backbones, we
+further compare MSLA with previously published methods
+reported in the literature. Specifically, we collect publicly
+available results of both traditional machine learning ap-
+proaches (e.g., SVM-based methods) and representative
+deep learning models evaluated on the same benchmarks.
+We conduct comparisons on the Oracle-MNIST and
+OBC306 datasets. For fairness, we directly cite the reported
+Top-1 accuracy from the original papers without re-training
+their models. In particular, for Oracle-MNIST, all baseline
+results are cited from [57], where multiple classical and
+neural methods were evaluated under different settings. We
+report the best-performing configuration for each method
+along with its corresponding parameters, as shown in Ta-
+ble 5.
+As observed in Table 5, traditional machine learning
+models (e.g., SVC, Random Forest, Gradient Boosting)
+achieve moderate performance, while CNN-based methods
+significantly improve recognition accuracy. In comparison,
+MSLA-20 and MSLA-56 further outperform these methods,
+demonstrating the effectiveness of our attention-enhanced
+architecture.
+For OBC306, we compare MSLA with representative long-
+tailed learning methods and recent generative or enhancement-
+based approaches. All results are directly cited from [35, 34].
+As shown in Table 6, MSLA consistently achieves supe-
+rior Top-1 accuracy compared with prior methods, includ-
+ing long-tailed optimization techniques (e.g., LWS [29],
+Logit Adjustment [46], ResLT [8]) and generative-based
+approaches (e.g., AGTGAN [24], ControlNet [72]). This in-
+dicates that our method maintains strong performance even
+under the challenging distribution imbalance of OBC306.
+5. Ablation Study
+5.1. Evaluation on Different Patch Size 𝑃
+The parameter 𝑃is introduced to control the granularity
+of multi-scale token extraction. A larger 𝑃indicates that
+richer multi-scale information is extracted from a single
+feature, whereas a smaller 𝑃corresponds to a coarser repre-
+sentation. To further investigate the impact of 𝑃, we conduct
+experiments on the OBC306 dataset with different patch
+sizes, where 𝑃is varied from 1 to 5. Notably, when 𝑃= 1,
+the proposed MSLA degenerates to MRLA-B.
+As shown in Figure 5a, MSLA achieves the best perfor-
+mance when 𝑃
+= 3. As 𝑃increases from 1 to 3, the
+performance consistently improves, indicating that incorpo-
+rating richer multi-scale information effectively enhances
+the representation for OBI recognition. However, when 𝑃
+further increases from 3 to 5, the performance begins to
+degrade. This suggests that excessive scale information may
+introduce redundancy and noise, which in turn hampers
+effective feature aggregation and negatively affects recogni-
+tion performance.
+5.2. Evaluation on Different Input Sizes
+Due to limited computational resources, we resize the
+input images to 32 × 32 by default. To further verify the
+generalization capability of our proposed method, we con-
+duct experiments with different input resolutions, including
+28 × 28, 32 × 32, 64 × 64, 128 × 128, and 256 × 256. All
+experiments are performed on the Oracle-MNIST dataset.
+As shown in Table 7, the performance of both MSLA-20
+and MSLA-56 consistently improves as the input size increases.
+These results indicate that MSLA not only achieves strong
+performance under the default setting but also maintains
+excellent effectiveness across different input sizes, demon-
+strating its robustness and generalizability.
+5.3. Evaluation on Local Tokens
+As discussed earlier, when 𝑃= 1, MSLA degenerates to
+MRLA-B, where only the global token is used. To further
+investigate the contribution of local tokens, we conduct
+additional experiments on the OBC306 dataset by removing
+the global token and retaining only local tokens. Specifically,
+we evaluate different settings of 𝑃∈{2, 3, 4, 5} under this
+configuration.
+As shown in Figure 5b, even without the global token,
+the performance still varies with 𝑃, reaching the best result
+when 𝑃= 3. However, removing the global token leads to
+an overall performance drop, demonstrating the importance
+of the global token in capturing holistic context information
+that complements local tokens.
+6. Conclusion
+In this paper, we study the challenging problem of or-
+acle bone inscriptions (OBIs) recognition and analyze the
+limitations of existing attention mechanisms in capturing
+fine-grained details and complex structural variations. In
+particular, conventional attention and recent layer attention
+methods are constrained by limited token diversity in cross-
+layer interactions, which restricts their effectiveness in OBI
+recognition. To address this issue, we propose Multi-Scale
+Layer Attention (MSLA), a novel attention paradigm that
+explicitly models both multi-scale and cross-layer feature
+: Preprint submitted to Elsevier
+Page 10 of 13
+
+
+Table 5
+Comparison with traditional machine learning models and classical deep learning baselines on the Oracle-MNIST dataset. All
+baseline results are directly cited from [57], where the best-performing configuration of each method is reported together with its
+parameter settings.
+Methods
+Parameter
+Top-1 acc (%)
+CNN
+2 ×Conv-Pool-ReLu, 2×FC, Dropout
+93.80%
+SVC
+C=10, kernel=rbf
+75.50%
+MLPClassifier
+activation=relu, hidden_layer_sizes=[100]
+74.70%
+GradientBoostingClassifier
+n_estimators=100, loss=deviance, max_depth=10
+72.50%
+RandomForestClassifier
+n_estimators=100, criterion=gini, max_depth=100
+65.50%
+KNeighborsClassifier
+weights=distance, n_neighbors=9, p=2
+62.70%
+LogisticRegression
+C=10, multi_class=ovr, penalty=l2
+59.80%
+LinearSVC
+loss=hinge, C=1, multi_class=crammer_singer, penalty=l2
+58.10%
+SGDClassifier
+loss=log, penalty=l1
+56.70%
+MSLA-20
+-
+96.05%
+MSLA-56
+-
+96.30%
+1
+2
+3
+4
+5
+P
+89.5
+90.0
+90.5
+91.0
+91.5
+92.0
+92.5
+Accuracy (%)
+MSLA-20
+MSLA-50
+(a)
+2
+3
+4
+5
+P
+89.5
+90.0
+90.5
+91.0
+91.5
+92.0
+92.5
+Accuracy (%)
+MSLA-20 (wo)
+MSLA-50 (wo)
+MSLA-20 (w)
+MSLA-50 (w)
+(b)
+Figure 5: Ablation studies: (a) Evaluation on different patch size 𝑃and (b) Evaluation on local tokens.
+Table 6
+Comparison with state-of-the-art methods on the OBC306
+dataset.
+Methods
+Top-1 acc (%)
+LWS [29]
+84.52%
+Logit adjustment post-hoc [46]
+84.42%
+Logit adjustment loss [46]
+84.63%
+PaCO [9]
+82.28%
+ResLT [8]
+84.05%
+SADE [74]
+86.56%
+Li et al [34]
+86.54%
+STSN [59]
+85.07%
+AGTGAN [24]
+85.99%
+ControlNet [72]
+80.05%
+MSLA-20
+91.29%
+MSLA-56
+91.77%
+interactions. By enriching the token space with multi-scale
+representations and progressively aggregating information
+across layers, MSLA enhances the model’s ability to capture
+subtle variations and structural dependencies in OBIs. Ex-
+tensive experiments on large-scale OBI datasets demonstrate
+Table 7
+The comparison of different input sizes across MSLA on O-
+MNIST dataset.
+Models
+28
+32
+64
+128
+256
+MSLA-20
+96.00
+96.05
+96.23
+96.26
+96.31
+MSLA-56
+96.19
+96.30
+96.35
+96.66
+96.72
+that MSLA consistently outperforms existing attention mech-
+anisms while maintaining high computational efficiency.
+These results validate the effectiveness and robustness of
+the proposed method for fine-grained OBI recognition and
+highlight its potential applicability to other complex visual
+recognition tasks.
+Declaration of Competing Interest
+The authors declare that there is no competing or con-
+flicting interest.
+: Preprint submitted to Elsevier
+Page 11 of 13
+
+
+Declaration of Generative AI and AI-assisted
+Technologies
+During the preparation of this work, the authors used
+ChatGPT solely to improve language clarity and readability.
+All other aspects of this work, including research ideas,
+data collection, analysis, interpretation, and code, were con-
+ducted entirely by the authors without the use of AI tools.
+Acknowledgments
+This work was supported by the Natural Science Founda-
+tion of Sichuan Province under Grant No. 2026NSFSC1488,
+the Social Science Foundation of Sichuan Province under
+Grant No. SCJJ25ND235, and the Social Science Founda-
+tion of China under Grant No. 24FYYB049.
+References
+[1] Anzhu, L., et al., 2020. Oracle-bone inscriptions and cultural memory.
+Front. Art. Res 2, 63–73.
+[2] Bastidas, A.A., Tang, H., 2019.
+Channel attention networks, in:
+Proceedings of the IEEE/CVF conference on computer vision and
+pattern recognition workshops, pp. 0–0.
+[3] Boltz, W.G., 1986. Early chinese writing. World Archaeology 17,
+420–436.
+[4] Cao, Y., He, Q., Wang, K., Xiong, J., Yi, Z., He, T., 2026. Enhancing
+feature fusion of u-like networks with dynamic skip connections.
+Medical Image Analysis , 104010.
+[5] Carion, N., Massa, F., Synnaeve, G., Usunier, N., Kirillov, A.,
+Zagoruyko, S., 2020. End-to-end object detection with transformers,
+in: European conference on computer vision, Springer. pp. 213–229.
+[6] Chen, D., Li, H., Xiao, T., Yi, S., Wang, X., 2018. Video person
+re-identification with competitive snippet-similarity aggregation and
+co-attentive snippet embedding, in: CVPR, pp. 1169–1178.
+[7] Cordts, M., Omran, M., Ramos, S., Rehfeld, T., Enzweiler, M.,
+Benenson, R., Franke, U., Roth, S., Schiele, B., 2016. The cityscapes
+dataset for semantic urban scene understanding, in: Proceedings of
+the IEEE conference on computer vision and pattern recognition, pp.
+3213–3223.
+[8] Cui, J., Liu, S., Tian, Z., Zhong, Z., Jia, J., 2022. Reslt: Residual
+learning for long-tailed recognition.
+IEEE transactions on pattern
+analysis and machine intelligence 45, 3695–3706.
+[9] Cui, J., Zhong, Z., Liu, S., Yu, B., Jia, J., 2021. Parametric contrastive
+learning, in: Proceedings of the IEEE/CVF international conference
+on computer vision, pp. 715–724.
+[10] Dalal, N., Triggs, B., 2005.
+Histograms of oriented gradients for
+human detection, in: 2005 IEEE Computer Society Conference on
+Computer Vision and Pattern Recognition (CVPR’05), IEEE. pp.
+886–893.
+[11] Deng, J., Dong, W., Socher, R., Li, L.J., Li, K., Fei-Fei, L., 2009.
+Imagenet: A large-scale hierarchical image database, in: 2009 IEEE
+conference on computer vision and pattern recognition, Ieee. pp. 248–
+255.
+[12] Dosovitskiy, A., 2020. An image is worth 16x16 words: Transformers
+for image recognition at scale. arXiv preprint arXiv:2010.11929 .
+[13] Fang, Y., Cai, Y., Chen, J., Zhao, J., Tian, G., Li, G., 2023. Cross-
+layer retrospective retrieving via layer attention.
+arXiv preprint
+arXiv:2302.03985 .
+[14] Flad, R.K., 2008.
+Divination and power: a multiregional view of
+the development of oracle bone divination in early china. Current
+Anthropology 49, 403–437.
+[15] Fu, X., Yang, Z., Zeng, Z., Zhang, Y., Zhou, Q., 2022. Improvement
+of oracle bone inscription recognition accuracy: A deep learning
+perspective. ISPRS International Journal of Geo-Information 11, 45.
+[16] Fujikawa, Y., Li, H., Yue, X., Aravinda, C., Prabhu, G.A., Meng, L.,
+2023.
+Recognition of oracle bone inscriptions by using two deep
+learning models. International Journal of Digital Humanities 5, 65–
+79.
+[17] Gao, J., Liang, X., 2020. Distinguishing oracle variants based on the
+isomorphism and symmetry invariances of oracle-bone inscriptions.
+IEEE access 8, 152258–152275.
+[18] Guan, H., Wan, J., Liu, Y., Wang, P., Zhang, K., Kuang, Z., Wang,
+X., Bai, X., Jin, L., 2024. An open dataset for the evolution of oracle
+bone characters: Evobc. arXiv preprint arXiv:2401.12467 .
+[19] He, K., Zhang, X., Ren, S., Sun, J., 2016. Deep residual learning
+for image recognition, in: Proceedings of the IEEE conference on
+computer vision and pattern recognition, pp. 770–778.
+[20] He, Q., Yao, X., Wu, J., Yi, Z., He, T., 2024a. A lightweight u-like
+network utilizing neural memory ordinary differential equations for
+slimming the decoder, in: Proceedings of the Thirty-Third Interna-
+tional Joint Conference on Artificial Intelligence, pp. 821–829.
+[21] He, T., Guo, J., Tang, W., Zeng, W., He, P., Zeng, F., Yi, Z., 2023.
+Cascade-refine model for cephalometric landmark detection in high-
+resolution orthodontic images.
+Knowledge-Based Systems 265,
+110332.
+[22] He, T., Xu, G., Cui, L., Tang, W., Long, J., Guo, J., 2024b. Anchor
+ball regression model for large-scale 3d skull landmark detection.
+Neurocomputing 567, 127051.
+[23] Hu, J., Shen, L., Sun, G., 2018. Squeeze-and-excitation networks, in:
+Proceedings of the IEEE conference on computer vision and pattern
+recognition, pp. 7132–7141.
+[24] Huang, H., Yang, D., Dai, G., Han, Z., Wang, Y., Lam, K.M., Yang, F.,
+Huang, S., Liu, Y., He, M., 2022. Agtgan: Unpaired image translation
+for photographic ancient character generation, in: Proceedings of the
+30th ACM international conference on multimedia, pp. 5456–5467.
+[25] Huang, S., Wang, H., Liu, Y., Shi, X., Jin, L., 2019. Obc306: A large-
+scale oracle bone character recognition dataset, in: 2019 International
+Conference on Document Analysis and Recognition (ICDAR), IEEE.
+pp. 681–688.
+[26] Huang, Z., Liang, S., Liang, M., Yang, H., 2020. Dianet: Dense-and-
+implicit attention network, in: Proceedings of the AAAI Conference
+on Artificial Intelligence, pp. 4206–4214.
+[27] Iandola, F.N., Han, S., Moskewicz, M.W., Ashraf, K., Dally, W.J.,
+Keutzer, K., 2016. Squeezenet: Alexnet-level accuracy with 50x fewer
+parameters and< 0.5 mb model size. arXiv preprint arXiv:1602.07360
+.
+[28] Kalinowski, M., 2009.
+Diviners and astrologers under the eastern
+zhou: Transmitted texts and recent archaeological discoveries, in:
+Early Chinese Religion, Part One: Shang through Han (1250 BC-220
+AD)(2 vols.). Brill, pp. 341–396.
+[29] Kang, B., Xie, S., Rohrbach, M., Yan, Z., Gordo, A., Feng, J.,
+Kalantidis, Y., 2019.
+Decoupling representation and classifier for
+long-tailed recognition. arXiv preprint arXiv:1910.09217 .
+[30] Keightley, D.N., 1979. The shang state as seen in the oracle-bone
+inscriptions. Early China 5, 25–34.
+[31] Krizhevsky, A., Sutskever, I., Hinton, G.E., 2012. Imagenet classifi-
+cation with deep convolutional neural networks. Advances in neural
+information processing systems 25.
+[32] Li, B., Zhang, J., Yu, N., Zhang, Z., Liu, Y., Han, Y., 2024. Oracle
+character prototype-guided cyclic disentanglement for oracle bone
+inscriptions detection, in: International Conference on Pattern Recog-
+nition and Artificial Intelligence, Springer. pp. 212–226.
+[33] Li, H., Huang, X., 2025. Enhancing layer attention efficiency through
+pruning redundant retrievals. arXiv preprint arXiv:2503.06473 .
+[34] Li, J., Wang, Q.F., Huang, K., Yang, X., Zhang, R., Goulermas, J.Y.,
+2023a. Towards better long-tailed oracle character recognition with
+adversarial data augmentation. Pattern Recognition 140, 109534.
+[35] Li, J., Wang, Q.F., Wang, S., Zhang, R., Huang, K., Cambria, E.,
+2023b. Diff-oracle: Deciphering oracle bone scripts with controllable
+diffusion model. arXiv preprint arXiv:2312.13631 .
+[36] Li, X., Wang, W., Hu, X., Yang, J., 2019. Selective kernel networks,
+in: CVPR, pp. 510–519.
+: Preprint submitted to Elsevier
+Page 12 of 13
+
+
+[37] Lin, T.Y., Maire, M., Belongie, S., Hays, J., Perona, P., Ramanan, D.,
+Dollár, P., Zitnick, C.L., 2014. Microsoft coco: Common objects in
+context, in: European conference on computer vision, Springer. pp.
+740–755.
+[38] Lin, X., Chen, S., Zhao, F., Qiu, X., 2022. Radical-based extract and
+recognition networks for oracle character recognition. International
+Journal on Document Analysis and Recognition (IJDAR) 25, 219–
+235.
+[39] Liu, M., Liu, G., Liu, Y., Jiao, Q., 2020. Oracle bone inscriptions
+recognition based on deep convolutional neural network. Journal of
+image and graphics 8, 114–119.
+[40] Lowe, D.G., 2004. Distinctive image features from scale-invariant
+keypoints. International journal of computer vision 60, 91–110.
+[41] Mai, C., Penava, P., Buettner, R., 2024.
+Oracle bone inscription
+character recognition based on a novel convolutional neural network
+architecture. IEEE Access .
+[42] Meng, L., 2017. Recognition of oracle bone inscriptions by extracting
+line features on image processing., in: ICPRAM, pp. 606–611.
+[43] Meng, L., Han, S., Song, X., Li, Y., 2016. Recognition of oracular
+bone inscriptions using template matching, in: 2016 International
+Journal of Computer Theory and Engineering (IJCTE), IJCTE. pp.
+6–10.
+[44] Meng, L., Kamitoku, N., Yamazaki, K., 2018. Recognition of oracle
+bone inscriptions using deep learning based on data augmentation,
+in: 2018 metrology for archaeology and cultural heritage (MetroAr-
+chaeo), IEEE. pp. 33–38.
+[45] Meng, X., Pu, H., Meng, F., 2024. Automatic segmentation of oracle
+bone inscriptions using yolov8.
+Procedia Computer Science 242,
+1074–1081.
+[46] Menon, A.K., Jayasumana, S., Rawat, A.S., Jain, H., Veit, A., Kumar,
+S., 2020.
+Long-tail learning via logit adjustment.
+arXiv preprint
+arXiv:2007.07314 .
+[47] Ojala, T., Pietikäinen, M., Mäenpää, T., 2002. Multiresolution gray-
+scale and rotation invariant texture classification with local binary
+patterns. IEEE Transactions on Pattern Analysis and Machine Intel-
+ligence 24, 971–987.
+[48] Qin, Z., Zhang, P., Wu, F., Li, X., 2021. Fcanet: Frequency channel
+attention networks, in: Proceedings of the IEEE/CVF international
+conference on computer vision, pp. 783–792.
+[49] Raphals, L., 2013.
+Divination and prediction in early China and
+ancient Greece. Cambridge University Press.
+[50] Simonyan, K., Zisserman, A., 2014.
+Very deep convolutional
+networks for large-scale image recognition.
+arXiv preprint
+arXiv:1409.1556 .
+[51] Srivastava, R.K., Greff, K., Schmidhuber, J., 2015. Training very deep
+networks. NeurIPS .
+[52] Stough II, M., 2011. Chinese oracle bone inscriptions, holy moun-
+tains, and the garden of god .
+[53] Szegedy, C., Vanhoucke, V., Ioffe, S., Shlens, J., Wojna, Z., 2016.
+Rethinking the inception architecture for computer vision, in: Pro-
+ceedings of the IEEE conference on computer vision and pattern
+recognition, pp. 2818–2826.
+[54] Takashima, K., 2000.
+Towards a more rigorous methodology of
+deciphering oracle-bone inscriptions. T’oung Pao 86, 363–399.
+[55] Vaswani, A., 2017. Attention is all you need. Advances in Neural
+Information Processing Systems .
+[56] Wang, K., Xia, X., Liu, J., Yi, Z., He, T., 2024a.
+Strengthen-
+ing layer interaction via dynamic layer attention.
+arXiv preprint
+arXiv:2406.13392 .
+[57] Wang, M., Deng, W., 2022. Oracle-mnist: a realistic image dataset
+for benchmarking machine learning algorithms.
+arXiv preprint
+arXiv:2205.09442 2.
+[58] Wang, M., Deng, W., 2024.
+A dataset of oracle characters for
+benchmarking machine learning algorithms. Scientific Data 11, 87.
+[59] Wang, M., Deng, W., Liu, C.L., 2022.
+Unsupervised structure-
+texture separation network for oracle character recognition.
+IEEE
+Transactions on Image Processing 31, 3137–3150.
+[60] Wang, M., Deng, W., Su, S., 2024b.
+Oracle character recognition
+using unsupervised discriminative consistency network.
+Pattern
+Recognition 148, 110180.
+[61] Wang, P., Zhang, K., Wang, X., Han, S., Liu, Y., Wan, J., Guan, H.,
+Kuang, Z., Jin, L., Bai, X., et al., 2024c. An open dataset for oracle
+bone character recognition and decipherment. Scientific Data 11, 976.
+[62] Wang, Q., Wu, B., Zhu, P., Li, P., Zuo, W., Hu, Q., 2020. Eca-net:
+Efficient channel attention for deep convolutional neural networks,
+in: Proceedings of the IEEE/CVF conference on computer vision and
+pattern recognition, pp. 11534–11542.
+[63] Wang, X., Girshick, R., Gupta, A., He, K., 2018. Non-local neural
+networks, in: Proceedings of the IEEE conference on computer vision
+and pattern recognition, pp. 7794–7803.
+[64] Woo, S., Park, J., Lee, J.Y., Kweon, I.S., 2018. Cbam: Convolutional
+block attention module, in: Proceedings of the European conference
+on computer vision (ECCV), pp. 3–19.
+[65] Xiao, L., Liu, J., Li, Y., Li, X., Yin, Z., 2025. Faa-yolo: frequency-
+augmented attention mechanism for oracle bone inscription detection,
+in: Fourth International Conference on Machine Vision, Automatic
+Identification, and Detection (MVAID 2025), SPIE. pp. 255–260.
+[66] Xing, J., Liu, G., Xiong, J., 2019. Oracle bone inscription detection:
+a survey of oracle bone inscription detection based on deep learning
+algorithm, in: Proceedings of the international conference on artificial
+intelligence, information processing and cloud computing, pp. 1–8.
+[67] Xu, S., Cheng, Y., Gu, K., Yang, Y., Chang, S., Zhou, P., 2017. Jointly
+attentive spatial-temporal pooling networks for video-based person
+re-identification, in: ICCV, pp. 4733–4742.
+[68] Xu, T., Zhu, Y., He, Q., Cao, Y., Wang, K., Yi, Z., He, T., 2026. Cnm-
+unet: Continuous ordinary differential equations for medical image
+segmentation, in: Proceedings of the AAAI Conference on Artificial
+Intelligence, pp. 11406–11414.
+[69] Yan, C., Wang, Y., Chang, L., Zhang, Q., He, T., 2024. A novel mask-
+ing model for buddhist literature understanding by using generative
+adversarial networks. Expert Systems with Applications 258, 125241.
+[70] Yu, L., Wu, J., Gou, B., Min, X., Zhang, L., Yi, Z., He, T., 2026.
+Mobileode: An extra lightweight network.
+Advances in Neural
+Information Processing Systems 38, 120931–120956.
+[71] Zhang, G., Liu, D., Smyth, B., Dong, R., 2021. Deciphering ancient
+chinese oracle bone inscriptions using case-based reasoning, in: In-
+ternational Conference on Case-Based Reasoning, Springer. pp. 309–
+324.
+[72] Zhang, L., Rao, A., Agrawala, M., 2023. Adding conditional control
+to text-to-image diffusion models, in: Proceedings of the IEEE/CVF
+international conference on computer vision, pp. 3836–3847.
+[73] Zhang, W., Han, F., Wang, B., Zhao, Y., 2024. Rubbing oracle bone
+character recognition based on improved yolov8 network, in: 2024
+IEEE International Conference on Mechatronics and Automation
+(ICMA), IEEE. pp. 531–536.
+[74] Zhang, Y., Hooi, B., Hong, L., Feng, J., 2022. Self-supervised ag-
+gregation of diverse experts for test-agnostic long-tailed recognition.
+Advances in neural information processing systems 35, 34077–34090.
+[75] Zhao, H., Zhang, Y., Liu, S., Shi, J., Loy, C.C., Lin, D., Jia, J., 2018.
+Psanet: Point-wise spatial attention network for scene parsing, in:
+Proceedings of the European conference on computer vision (ECCV),
+pp. 267–283.
+[76] Zhao, J., Fang, Y., Li, G., 2021. Recurrence along depth: Deep convo-
+lutional neural networks with recurrent layer aggregation. Advances
+in Neural Information Processing Systems 34, 10627–10640.
+[77] Zhao, Y., Chen, J., Zhang, Z., Zhang, R., 2022. Ba-net: Bridge atten-
+tion for deep convolutional neural networks, in: European Conference
+on Computer Vision, Springer. pp. 297–312.
+[78] Zhen-Tao, X., Stephenson, F., Yao-Tiao, J., 1995.
+Astronomy on
+oracle bone inscriptions. Quarterly Journal of the Royal Astronomical
+Society, Vol. 36, p. 397 36, 397.
+[79] Zhu, X., Cheng, D., Zhang, Z., Lin, S., Dai, J., 2019. An empirical
+study of spatial attention mechanisms in deep networks, in: Proceed-
+ings of the IEEE/CVF international conference on computer vision,
+pp. 6688–6697.
+: Preprint submitted to Elsevier
+Page 13 of 13

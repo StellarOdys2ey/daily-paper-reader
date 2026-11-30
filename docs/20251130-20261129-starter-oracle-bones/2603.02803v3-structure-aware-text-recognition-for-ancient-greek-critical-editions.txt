@@ -1,0 +1,283 @@
+Title: Structure-Aware Text Recognition for Ancient Greek Critical Editions
+
+URL Source: https://arxiv.org/pdf/2603.02803v3
+
+Published Time: Wed, 17 Jun 2026 00:42:45 GMT
+
+Number of Pages: 17
+
+Markdown Content:
+# Structure-Aware Text Recognition for Ancient Greek Critical Editions 
+
+Nicolas Angleraud 1[0009 −0008 −9076 −7630] , Antonia Karamolegkou 1[0000 −0002 −6458 −0986] , Benoît Sagot 1[0000 −0002 −0107 −8526] , and Thibault Clérice 1[0000 −0003 −1852 −9204] 
+
+Inria, Paris, France {firstname.familyname}@inria.fr 
+
+Abstract Recent advances in visual language models (VLMs) have trans-formed end-to-end document understanding. However, their ability to interpret the complex layout semantics of historical scholarly texts re-mains limited. This paper investigates structure-aware text recognition for Ancient Greek critical editions, which have dense reference hierar-chies and extensive marginal annotations. We introduce two novel re-sources: (i) a large-scale synthetic corpus of 185,000 page images gen-erated from TEI/XML sources with controlled typographic and layout variation, and (ii) a curated benchmark of real scanned editions spanning more than a century of editorial and typographic practices. Using these datasets, we evaluate three state-of-the-art VLMs under both zero-shot and fine-tuning regimes. Our experiments reveal substantial limitations in current VLM architectures when confronted with highly structured historical documents. In zero-shot settings, most models underperform compared to established off-the-shelf traditional software. Nevertheless, the Qwen3VL-8B model achieves state-of-the-art performance, reaching a median Character Error Rate of 1.0% on real scans. These results high-light both the current shortcomings and the future potential of VLMs for structure-aware recognition of complex scholarly documents. 
+
+## 1 Introduction 
+
+Traditional OCR pipelines decompose the task into sequential stages (layout analysis, segmentation, recognition), which are brittle under heterogeneous or complex layouts and noisy scans, and early errors propagate to downstream pro-cessing and retrieval. Recent visionlanguage models (VLMs)—Qwen2.5-VL [1], DeepSeek-OCR-2 [33], and LightOnOCR [31]—address this limitation by per-forming end-to-end recognition, jointly modeling visual input and text genera-tion. While these models achieve strong results on modern benchmarks [19,16], existing evaluations primarily measure plain-text accuracy and do not isolate failures in document structure. This limitation becomes critical for historical scholarly documents, where layout encodes essential semantic information. In particular, Ancient Greek critical editions combine hierarchical organization, marginalia, and dense reference systems that are central to scholarly use. Despite prior OCR work on Ancient Greek [29,14], large-scale computational access remains constrained by two bottlenecks. First, open, machine-actionable  
+
+> arXiv:2603.02803v3 [cs.CV] 16 Jun 2026 2Authors Suppressed Due to Excessive Length
+
+Figure 1: Example of the richness of the layout in three different pages. corpora remain scarce. Much of the textual heritage is accessible only through licensed resources such as the Thesaurus Linguae Graecae (TLG), which con-tains over 12,000 works but restricts redistribution, bulk analysis, and derivative use [23]. Open corpora derived from printed critical editions remain smaller and uneven in coverage: major alternatives such as the Perseus Digital Library [12] and the Thousand Years of Ancient Greek [20] focus mainly on the first mil-lennium of Greek, while Late Antique and Medieval Greek are only sparsely represented, despite targeted extensions [30]. Second, Ancient Greek critical editions pose intrinsic OCR challenges because of their dense and explicit doc-ument structure (Figure 1). Beyond polytonic script recognition, they combine section hierarchies, milestone numbering, marginal notes, and critical apparatus entries recording variant readings in the textual tradition. These elements are not peripheral: they form an organizational layer used for citation and naviga-tion and interact directly with OCR performance. Digitization, therefore, requires not only transcription but also structure re-covery, separation of layout artefacts from textual organization, and reconstruc-tion of content fragmented across pages. In practice, this conversion of OCR output into structured TEI/XML representations is often more time-consuming than raw transcription and remains largely manual due to the lack of openly shared ground truth [32]. In this work, we study structure-aware OCR for An-cient Greek critical editions using a lightweight markup scheme for reference and organizational elements. We construct image–transcription benchmarks span-ning more than 5,000 works and supporting both training and evaluation. Al-though our focus is Ancient Greek, the challenges we target—dense layout, inter-twined structure, and multi-layer annotations—are representative of a broader class of complex document understanding problems. Our contributions are: Structure-Aware Text Recognition for Ancient Greek Critical Editions 3
+
+– an open large-scale synthetic corpus with controlled typographic and layout variation (185,000 images); 
+
+– a reproducible pipeline for generating structure-aware OCR datasets; 
+
+– an open curated benchmark of real printed editions (450 images); 
+
+– a benchmark analysis of state-of-the-art VLMs in zero-shot and fine-tuned settings, with resulting models below 2% CER (https://huggingface.co/CLLG). 
+
+## 2 Related Work 
+
+The reference corpus for Ancient Greek literary texts remains the Thesaurus Linguae Graecae (TLG)[23], which offers unmatched coverage from the Archaic period to Byzantium but is distributed under a restrictive license that prohibits redistribution, bulk processing, and derivative datasets. Despite its central role in Greek philology, the TLG therefore cannot support open OCR training, evalu-ation, or reproducible experimentation. Open alternatives have emerged over the past decades, most notably the Greek collections of the Perseus Digital Library, which established the open dissemination of TEI-encoded Ancient Greek texts. These resources were later consolidated and extended by the First 1K Years of Greek (F1KG) project[20], which provides openly licensed literary texts with linguistic annotation and stable citability, and by the Patristic Text Archive 
+
+(PTA)[30], which addresses the under-representation of Late Antique texts in other major open corpora. Beyond continuous literary texts, other Ancient Greek corpora differ sub-stantially in structure and purpose. Fragmentary corpora focusing on lost works transmitted through quotations do not reflect the layout or continuity of book-length texts[2]. Epigraphical[22] and papyrological[6] corpora provide large quan-tities of Greek text, but their fragmentary supports, non-linear layouts, and strong editorial intervention make them methodologically distinct from printed critical editions. Overall, although several open Ancient Greek corpora exist [24], their coverage remains partial compared to the TLG, and none provide OCR-oriented ground truth aligned with the structural complexity of critical editions. Research on automatic processing of Ancient Greek has likewise treated OCR, layout analysis, and post-correction mostly as separate problems. Early OCR work used adaptable frameworks such as Gamera [27] to recognize poly-tonic Greek in historical prints, while user-facing environments such as Lace [26] emphasized interactive post-correction. More recent work has addressed layout analysis for text-heavy historical commentaries [21], Ancient Greek text recog-nition [28], and LLM-based post-correction [3,25]. These studies highlight chal-lenges specific to Ancient Greek, including rich morphology, a long diachronic span from approximately 900 BCE to 1500 CE, and strong geographical and dialectal variation. Taken together, prior work either separates layout from text or relies on post-hoc correction, leaving the joint problem of structurally aware OCR for Ancient Greek critical editions largely unexplored. 4 Authors Suppressed Due to Excessive Length 
+
+## 3 Layout Semantics in Editions of Ancient Texts 
+
+What Is Structure in a Critical Edition. Classical texts in Latin and Greek have been for centuries organized into hierarchical units comparable to modern chap-ters and books [15], and in some cases since their original publication [4, p. 13]. Over time, these divisions have been standardized through a process of canon-icalization. As a result, systems of reference have become central to scholarly practice, enabling stable citation and comparison across editions. Their use has persisted and extends to digital academic platforms, making their recognition and encoding in digital versions of critical editions essential. Some structural systems correspond closely to contemporary notions of tex-tual organization: chapters and sections often align with paragraph boundaries and coherent thematic units. Others, however, are rooted in historical print-ing practices and reflect the material constraints of early modern editions (such as the Stephanus pagination, a citation system based on an edition of Plato’s work in 1578). Despite their arbitrariness from a modern perspective, these sys-tems continue to function as authoritative reference frameworks. We distinguish between two types of structural levels: milestone and non-milestone units. Amilestone structural level is defined by its capacity to appear within a paragraph rather than only at its beginning, enabling fine-grained internal referencing. Be-cause different systems respond to different scholarly needs, hybrid structures combining multiple non-milestone levels with a final milestone level are common. 
+
+Competing Structures and Marginal Information. The long-standing tradition of canonical referencing has produced a wide diversity of layout practices for encoding structural information. These often coexist with alternative organiza-tional schemes based on content rather than inherited pagination. For example, although the Patrologia Graeca citation system remains the scholarly standard, the philological quality of its editions is often considered insufficient, leading modern editors to propose new hierarchical structures based on chapters, sec-tions, or thematic units. Nevertheless, due to the authority of traditional ref-erences, these systems are typically preserved in parallel, often in the margins. Such dual referencing extends to texts transmitted through a single manuscript or authoritative witness, where references to original folios are also provided (e.g., fol. 123r , 123v ). Margins also contain additional types of information. In Christian texts, they frequently include references to biblical passages or other theological authorities. More generally, even when no canonical reference is present, line numbering is often provided (e.g., at intervals of 5, 10, 15, or more rarely 4, 8, 12). This layering of marginal, heading, and in-text annotations pro-duces a visually dense and semantically complex layout, in which only a subset of elements has canonical use. For non-specialists, interpreting these intertwined systems can require extensive contextual reading to reconstruct relationships be-tween structural units, marginal references, and editorial interventions. From a document analysis perspective, this richness is both a source of information and a major source of complexity. From a corpus-building perspective, identifying Structure-Aware Text Recognition for Ancient Greek Critical Editions 5
+
+Table 1: Comparison of structural characteristics across synthetic and real data. The total count of pages, the median number of words per page, and the propor-tion of pages containing at least one instance of the respective structural element (<ref> , <note> , or markdown header for titles and subtitles.                
+
+> Corpus Pages Words med %Ref %Note %Head.
+> Synthetic 185k 242 78.6% 6.1% 55.2% Real 460 215 83.0% 32.3% 30.7%
+
+structuring reference identifiers among this noise is the most time-consuming step, as it directly impacts resource encoding [10]. 
+
+## 4 Constructing Structure-Aware Resources 
+
+We construct two complementary resources: (i) a large dataset of synthetically rendered page images derived from existing critical editions, designed to in-troduce controlled typographic and layout variation, and (ii) a small real-data benchmark of scanned editions for measuring generalization under authentic con-ditions. Both resources share the same annotation target: structured Markdown with block-level headings and inline tags (Appendix 8). 
+
+4.1 Rendering Structured Editions 
+
+To enable controlled, large-scale training and evaluation for Ancient Greek OCR under complex scholarly layouts, we generate synthetic page images by rendering openly licensed TEI/XML texts into typographically diverse document pages. This preserves the original content while introducing realistic variation in layout and typographical conventions found in printed critical editions. We collect prose texts from TEI/XML corpora of Ancient Greek [11,7,13], including one Latin corpus [8]. 1 Where the same work appears in multiple corpora with different encodings, we retain all versions to increase diversity. The pipeline is summarized in Figure 2. For each TEI document, we extract a citation-oriented structural description from the TEI tree. This citeStructure [5] specifies the hierarchical units used for citation and navigation (e.g., book, chapter, section) and their nesting. We then use a lightweight pseudo-XML annotation scheme to mark the text and its structure. According to this scheme, the hierarchical units are marked in between <ref>...</ref> tags, the editorial notes are marked in 
+
+<note>...</note> tags, and all titles are marked with a # following markdown practices. As this paper aims to facilitate the rapid re-encoding of multi-page documents, we also address the issue of paragraphs that are broken across pages.  
+
+> 1The Latin corpus is included to maintain performance for Latin-script material, which frequently appears in Greek editions (e.g., references, abbreviations, editorial conventions).
+
+6 Authors Suppressed Due to Excessive Length page 
+
+> segmentation
+> +
+> alignment TEI/XML
+> corpora structured
+> Markdown ΙΣΤΟΡΙΑΙ document level page level image PERSEUS
+> TLG
+> First1KGreek LaTeX to
+> PDFs Ἡροδότου Ἁλικαρνησσέος
+> ἱστορίης ἀπόδεξις ἥδε ... ΚΕΦΑΛΑΙΟ 1
+> 1transcription # <ref> 1 </ref>
+> Ἡροδότου Ἁλικαρνησσέος
+> ἱστορίης ἀπόδεξις ἥδε... # <ref> ΚΕΦΑΛΑΙΟ 1 </ref>
+
+Figure 2: Overview of the synthetic data generation pipeline. TEI/XML corpora are converted into structured Markdown annotations and rendered into PDF page images via LaTeX, producing aligned text–image pairs. To support their reconstruction, we add a <tab/> tag to paragraphs that are indented in the printed layout. This marker enables reliable post-processing and merging of cross-page fragments, ensuring that the synthetic dataset supports both OCR transcription and document-level, structure-aware evaluation. To introduce controlled visual variation, we surveyed critical editions and, guided by editorial and typographical conventions, constructed a curated set of L ATEX layout configurations and background templates. These modulate page-level and typographic properties, including background color[9], page size, column count, font families, numeral styles, and the positioning of titles and structural markers, as well as higher-level parameters such as paper format and content representation, while preserving the underlying text and annotations. For each document, multiple configurations are randomly sampled and applied during rendering, allowing the same source to be realized under diverse typo-graphic conditions without altering its semantic content. The goal is not to reproduce specific documents, but to cover a representative range of plausible configurations grounded in real practices. Prior to rendering, TEI/XML sources are lightly normalized and then transformed via XSLT into a L ATEX source file with layout placeholders and a parallel pseudo-XML target used for supervision and evaluation. This pipeline ensures consistency between visual output and structural annotation while enabling systematic variation in document appear-ance. We generate two PDF versions: one in black text and one with color-coded components. The color-coded component allows for identifying information, such as the footer, which is subsequently masked to prevent the introduction of artificial supervision signals. 2Page text is extracted from the color-coded PDF via color filtering to retain only the main-text channel. The full target text  
+
+> 2
+
+Footnotes, specifically variants from other manuscripts, are under a different copy-right system in multiple countries, including France and Germany. Structure-Aware Text Recognition for Ancient Greek Critical Editions 7
+
+is segmented into page-sized chunks using tail matching with a length-based fallback. A page pair is retained only if extracted text and segmented target achieve a Levenshtein similarity of 0.99 , ensuring high-fidelity alignment. 
+
+4.2 Annotating Printed Editions 
+
+We also construct a compact benchmark of real scanned editions to evaluate zero-shot behavior and transfer after fine-tuning on synthetic data. The dataset comprises 30 authorwork pairs spanning approximately 1,800 years of Greek lit-erary production, from Hippocrates (5th c. BCE) to Nicolas Cabasilas (14th c. CE). To assess both in-domain and out-of-distribution generalization, half of the authors overlap with the synthetic corpus pool, while the rest are disjoint and increase coverage of post-classical (AD) material. Editions are drawn from di-verse editorial traditions: approximately half belong to the Sources Chrétiennes 
+
+series, with additional representation from Oxford/Clarendon, Les Belles Let-tres, the Patrologia Graeca , the Griechische Christliche Schriftsteller , Zeitschrift für Papyrologie und Epigraphik , Revue des études byzantines , Princeton Univer-sity Press, and 19th-century scholarly editions (Weidmann, Baillière, Laupp). Publication dates range from 1844 to 2017, covering nearly two centuries of typographic variation. For each work, we sample 15 pages uniformly at random and manually anno-tate them following Appendix 8. The annotation scheme mirrors the synthetic data and encodes heading patterns and inline reference tags ( <ref>...</ref> ,
+
+<note>...</note> ). Table 1 summarizes key statistics: 83% of pages con-tain reference markers and 32.3% marginal notes (vs. 6.1% in synthetic data), confirming the high structural density of critical editions, while titles/subtitles occur on 30.7% of pages. We further classify works into three structural sys-tems based on reference encoding: section systems (21 works), where markers align with block boundaries; milestone systems (7 works), where markers appear within running text; and mixed systems (2 works), combining both. Annotation quality was ensured using a four-eye principle, with each page independently reviewed by two authors; disagreements on <ref> and <note> were resolved by consulting the full edition. All data sources and code will be released on GitHub upon publication, together with extended metadata and error analyses. 
+
+## 5 Experimental Design 
+
+5.1 Data 
+
+We work with two complementary data sources: synthetically rendered page images and real scanned pages. Synthetic images are rendered at high resolution and downsampled to a maximum side length of 1024 pixels; real scans are resized to the same maximum side at inference time. For the synthetic corpus, splits are defined at the level of canonical document groups (i.e., TEI source documents), such that all styled renderings of the same source are assigned to the same split to 8 Authors Suppressed Due to Excessive Length 
+
+ensure strict separation of textual content. We allocate 90% of document groups to training and 10% to an evaluation pool. The synthetic corpus comprises approximately 185K pages for training, 518 for validation, and 139 for test. The real-data corpus consists of 300 training pages, 60 validation pages, and 90 test pages spanning 30 author-work pairs. Both test splits were constructed to reflect the range of document-level statistics in the evaluation pool, including variation in page length, reference density, marginal note frequency, and heading density. 
+
+5.2 Models and Training Configuration 
+
+We evaluate models spanning general-purpose vision-language models (VLMs) and OCR-specialized architectures selected for their performance in leaderboards: Qwen3-VL [1] (2B and 8B), DeepSeek-OCR-2 [33] (3B), and LightOnOCR-2 [31] (1B). Each model is evaluated under four training regimes: (i) zero-shot ;(ii) synthetic , fine-tuned on the synthetic train set; (iii) real , fine-tuned di-rectly on the real-data train set; and (iv) synth →real , fine-tuned first on syn-thetic data and subsequently continued on real data, initialized from the best checkpoint. For fine-tuning, we use parameter-efficient LoRA adapters optimized with AdamW. Hyperparameters were selected via grid search over learning rate, LoRA rank, and gradient accumulation steps, with checkpoint selection based on val-idation CER. The final configurations are reported in Table 2. All models use greedy decoding with a maximum of 4096 generated tokens, but since we use dif-ferent model families, there is a difference in how task instructions are provided. LightOnOCR-2 is image-only, without textual prompts, while DeepSeek-OCR-2 uses its built-in Free OCR instruction. Qwen3-VL, as a general-purpose VLM, requires an explicit task prompt, which we provide in the form of a structured instruction describing the expected pseudo-Markdown output format. The full prompt is given in Appendix 3. For baseline OCR performance, we report results under two different set-tings based on Convolutional Recurrent Neural Networks (CRNN). First, we use Tesseract [17], which requires no additional training and serves as an off-the-shelf baseline. We then use the Kraken software [18], first trained on the synthetic dataset and subsequently fine-tuned using the development set only (60 pages). For evaluation, we report results using automatic segmentation with Kraken base segmentation models, reflecting a fully automated pipeline. All Tesseract and Kraken baselines are evaluated exclusively on textual recognition accuracy and do not take document structure into account. 
+
+5.3 Evaluation Metrics 
+
+We evaluate transcription quality at two levels: plain-text accuracy and docu-ment structure recognition. For the former, we report macro-averaged and me-dian word error rates (WER) and character error rates (CER) computed on raw character sequences after stripping structural markup (markdown and pseudo-XML), applying NFKC normalization, and collapsing whitespace. These metrics Structure-Aware Text Recognition for Ancient Greek Critical Editions 9Model Phase LR Rank α Eff. batch Epochs DeepSeek-OCR-2 Synthetic 2e-4 16 16 32 1Real 2e-4 32 32 16 20 Synth →Real 2e-4 32 32 16 20 LightOnOCR-2 Synthetic 2e-4 16 32 32 1Real 6e-5 16 32 16 20 Synth →Real 6e-5 16 32 16 20 Qwen3-VL Synthetic 2e-4 16 16 64 1Real 2e-4 32 32 8 3Synth →Real 2e-4 32 32 8 3
+
+Table 2: LoRA fine-tuning hyperparameters. Synth →Real warm-starts from the best synthetic checkpoint. are normalized by reference length, allowing values above 100% if predictions exceed the reference. For structure recognition, we evaluate reference markers (<ref> ) and marginal notes ( <note> ) using longest common subsequence (LCS) F1 in reading order, and header count ( #) using count-based F1. For paragraph indentation markers ( <tab/> ), we report two accuracy scores: recall (accuracy on paragraphs that should be indented) and specificity (accuracy on paragraphs that should not be indented), measuring whether the model correctly identi-fies the presence or absence of indentation at the opening paragraph if it could be a continuation from a previous page (i.e., there is no header line before the paragraph). To analyze error patterns, we decompose edit operations at both character and word level into substitutions, insertions, and deletions (reported per 100 reference units). Insertions approximate hallucinations, while deletions capture omitted reference content. Character substitutions are further classified when base Greek letters match, but combining marks differ. We distinguish breathing confusions between U+0313 and U+0314 , accent confusions ( U+0300, U+0301, U+0342 ), and iota subscript confusions ( U+0345 ). 
+
+## 6 Results 
+
+Table 3 reports plain-text OCR performance across training regimes and test domains. We observe four main patterns: (i) baseline models have competi-tive results OCR-wise, (ii) fine-tuning substantially improves transcription ac-curacy over zero-shot inference, (iii) synthetic supervision transfers effectively to real scanned material, and (iv) sequential synthetic-to-real training yields the strongest overall performance. 
+
+Impact of fine-tuning. Fine-tuning consistently improves performance over zero-shot across all models. For instance, Qwen3-VL-8B reduces median CER on real data from 5.2% (zero-shot) to 2.1% with real-only training and to 1.0% under the 10 Authors Suppressed Due to Excessive Length 
+
+Table 3: Pure OCR results with markup stripped before scoring. Scores are percentages (%). Train set indicates fine-tuning data (— for zero-shot).                                                                                                                                           
+
+> Model Train set Test set CER med CER mean WER med WER mean
+> Tesseract —real 7.29.924 .328 .9
+> Kraken (End to end) real real 5.36.816 .99.3
+> DeepSeek-OCR-2 —synth 3.84.618 .620 .5
+> —real 10 .213 .831 .635 .0
+> synth synth 1.698 .37.9111 .4
+> synth real 5.552 .715 .571 .1
+> real real 4.710 .416 .721 .7
+> synth →real real 4.726 .717 .040 .7
+> LightOnOCR-1B —synth 4.810 .614 .519 .8
+> —real 5.910 .319 .223 .7
+> synth synth 4.612 .211 .919 .4
+> synth real 5.414 .618 .625 .4
+> real real 1.72.19.49.8
+> synth →real real 4.28.515 .120 .3
+> Qwen3-VL-2B —synth 12 .423 .243 .155 .8
+> —real 10 .013 .135 .440 .5
+> synth synth 0.91.34.25.4
+> synth real 2.12.710 .311 .3
+> real real 4.04.718 .118 .2
+> synth →real real 1.52.28.28.8
+> Qwen3-VL-8B —synth 6.211 .822 .827 .3
+> —real 5.28.721 .624 .7
+> synth synth 0.40.72.03.0
+> synth real 1.71.98.49.2
+> real real 2.12.310 .810 .9
+> synth →real real 1.0 1.2 5.6 6.6
+
+synth →real regime. Similar gains hold for Qwen3-VL-2B and LightOnOCR-1B, confirming the importance of domain-adapted supervision. Synthetic-only training already transfers strongly to real scans: Qwen3-VL-2B drops from 10.0% to 2.1% CER without exposure to real images, and for Qwen3-VL-8B, synthetic-only (1.7%) even surpasses real-only (2.1%). Sequential synth →real yields the best results for Qwen models, suggesting complementary effects of broad synthetic coverage and real-domain refinement. This pattern is not universal, however: LightOnOCR-1B performs best with real-only training (1.7%), while 
+
+synth →real slightly degrades performance. 
+
+Model stability and error dispersion. Several settings exhibit substantial gaps between median and mean error rates, particularly for DeepSeek-OCR-2. For instance, under synthetic training evaluated on synthetic data, the model attains a low median CER (1.6%) but an extremely high mean CER (98.3%), indicat-ing catastrophic page-level failures. This divergence suggests that while many pages are transcribed accurately, a subset produces very long or unstable outputs that inflate mean error rates. In contrast, LightOnOCR-1B shows much smaller median-mean discrepancies, indicating more stable behavior. Among all models, Structure-Aware Text Recognition for Ancient Greek Critical Editions 11 
+
+Table 4: Structure recognition (%) on the real test set. Headers: count-based F1; references and notes: longest common subsequence F1. Tab 1st : specificity (Spec) and recall (Rec) for the first paragraph with indentation.                                                                               
+
+> Model Train Hdr F1 Ref F1 Note F1 Tab 1st Spec Tab 1st Rec
+> DeepSeek-OCR-2
+> synth 18 .947 .60.0100 .00.0
+> real 27 .146 .013 .9100 .00.0
+> synth →real 39 .656 .727 .2100 .00.0
+> LightOnOCR-1B
+> synth 39 .043 .97.4100 .00.0
+> real 27 .172 .847 .392 .338 .5
+> synth →real 21 .951 .519 .9100 .00.0
+> Qwen3-VL-2B
+> —0.03.30.042 .053 .3
+> synth 41 .159 .20.078 .233 .3
+> real 55 .965 .411 .881 .178 .6
+> synth →real 75 .876 .239 .192 .880 .0
+> Qwen3-VL-8B
+> —15 .315 .70.062 .340 .0
+> synth 70 .363 .26.388 .453 .3
+> real 62 .071 .914 .588 .466 .7
+> synth →real 80 .179 .563 .588 .493 .3
+
+Qwen3-VL-8B achieves the strongest performance, reaching a median CER of 1.0% and median WER of 5.6% under the synth →real regime on real scanned pages. These results demonstrate that large vision-language models, when com-bined with structure-aware synthetic supervision and real-domain adaptation, can achieve near-perfect plain-text OCR on complex critical editions. 
+
+CRNNs remain competitive. An examination of the results, particularly under zero-shot conditions on the real dataset, shows that Tesseract outperforms two out of four models in terms of median CER and three out of four in terms of mean CER. 3 In both cases, Qwen3-VL-8B is the only model that consistently maintains superior performance. Under similar conditions using only real train-ing examples, Kraken achieves better mean CER than DeepSeek, although it is otherwise outperformed within relatively modest margins, especially when considering the respective computational footprints of these models, except for LightOnOCR and Qwen3 models in a synth →real fine-tuning scenarios. 
+
+Structural element recognition. Table 4 reports structure recognition perfor-mance on the real test set. Reference markers achieve the highest F1 scores across all models and training regimes, with Qwen3-VL-8B (synth →real) reaching 79.5. Marginal note detection is the most training-sensitive element: synth-only fine-tuning yields near-zero Note F1 for Qwen models (0.0-6.3), consistent with their underrepresentation in the synthetic corpus, while real-domain exposure   
+
+> 3It should also be noted that the WER and CER scores of both CRNN-based systems are inherently affected by the overprediction of headers and line numbers. These elements are ignored in ground truth transcriptions for the end-to-end pipelines and therefore introduce systematic noise into the evaluation metrics.
+
+12 Authors Suppressed Due to Excessive Length 
+
+recovers performance substantially (up to 63.5 for Qwen3-VL-8B synth →real). Header generation remains weak across all models, with only the two Qwen models achieving a count-based F1 score above 75.0 (best: 80.1 for Qwen3-VL-8B synth →real), likely due to the high variability in heading styles across edi-tions. Tab indentation separates instruction-tuned from OCR-specialized mod-els: Qwen models show calibrated specificity/recall trade-offs, while DeepSeek and LightOnOCR almost never predict indentation, yielding trivially perfect specificity at zero recall. Overall, Qwen3-VL-8B under the synth →real regime achieves the strongest structure recognition performance across all element types. Table 5: Edit rates and diacritic breakdown on real data. cSub/cIns/cDel : per 100 chars; wSub/wIns/wDel : per 100 words. Br./Ac./Is. : breathing, accent, iota subscript confusions (% of cSub).                                                                                                                        
+
+> Character edits Word edits Diacritics
+> Model cSub cIns cDel wSub wIns wDel Br Ac Is
+> DeepSeek-OCR-2 8.93.21.144 .23.92.04.818 .21.5
+> LightOnOCR-1B 6.15.71.135 .26.92.97.26.61.5
+> Qwen3-VL-2B 10 .13.21.952 .24.73.711 .324 .41.6
+> Qwen3-VL-8B 7.03.62.139 .62.82.97.315 .71.3
+> DeepSeek-OCR-2 real 3.22 4.62.118.47 5.23.29.917 .12.4
+> LightOnOCR-1B real 5.60.40.633 .11.11.55.23.31.2
+> Qwen3-VL-2B real 6.80.70.837 .01.62.06.312 .81.0
+> Qwen3-VL-8B real 5.80.30.533 .40.91.20 4.07.21.0
+> DeepSeek-OCR-2 synth →real 5.711 .66.632 .315 .67.73.97.21.1
+> LightOnOCR-1B synth →real 7.71.11.835 .12.45.62.13.00.3
+> Qwen3-VL-8B synth →real 5.30.20.33 31 .30.72.11.73.30.4
+> Qwen3-VL-8B synth →real 5.10.22 0.430 .40.68 1.41.1 2.1 0.3
+
+Error pattern analysis. Zero-shot models exhibit high substitution rates at both character (6.10–10.12 per 100 chars) and word level (35–52 per 100 words), indi-cating substantial lexical instability. Fine-tuning consistently reduces substitu-tions: DeepSeek-OCR-2 real achieves the lowest cSub (3.22) and wSub (18.47), roughly halving its zero-shot error. Real fine-tuning also nearly eliminates inser-tions for Qwen and LightOnOCR models (down to 0.22–0.71), suggesting im-proved alignment with page content, although DeepSeek-OCR-2 real remains insertion-prone. Sequential synth →real training further reduces insertion and deletion rates for Qwen3-VL-8B (cIns = 0.22, cDel = 0.35), while also yielding the lowest diacritic confusion rates overall. Manual inspection shows that errors in the best-performing models are primarily orthographic and normalization-related. Typical issues include hyphenation inconsistencies, omitted macrons or breathings, folio insertion artifacts (e.g., embedded page numbers), and occa-sional Latin look-alike substitutions. Overall, textual grounding remains stable, with errors concentrated at the character level. In contrast, the worst-performing models display elevated substitution and insertion rates driven largely by for-matting intrusions and decoding artifacts. These include spurious HTML tags, Structure-Aware Text Recognition for Ancient Greek Critical Editions 13 
+
+stray L ATEX fragments, unintended Latin characters, and hallucinated Ancient Greek text. Such artifacts introduce non-source tokens and fragment otherwise correct spans, and often result in length overgeneration, suggesting generative drift during decoding rather than simple orthographic noise. 
+
+## 7 Discussion 
+
+Script mixing, orthographic instability and symbolic ambiguity. Across mod-els, we observe systematic confusion between visually similar characters across scripts, including Greek and Latin capitals (e.g., Greek Alpha vs. Latin A). In zero-shot conditions, biases from scientific pretraining corpora occasionally bleed into the output, with L ATEX formatting used to transcribe Greek script. Such substitutions are particularly problematic in critical editions, where case and script distinctions may encode structural or semantic information. More broadly, these errors reflect a deeper symbolic ambiguity: the same glyph may function as a lexical unit, a numeral, or part of a reference marker depending on context. In Greek critical editions, alphabetic numerals reuse letterforms as numeric symbols, and similar ambiguities arise in marginal line numbers and hi-erarchical markers. When contextual language priors dominate visual evidence, models fail to reliably disambiguate these multifunctional symbols, and errors often propagate to structure recognition. This suggests that structure-aware OCR for historical material requires more explicit modeling of document-level symbolic systems rather than relying solely on token-level language modeling. 
+
+Instability and catastrophic failures. The divergence between median and mean error rates, especially for DeepSeek-OCR-2, reveals that some models produce catastrophic page-level failures despite strong median performance. These cases are often characterized by long, fluent outputs that deviate from the visual input, suggesting over-reliance on internal language priors. While large VLMs can achieve near-perfect performance on many pages, their behavior remains brittle in structurally dense or symbol-heavy contexts. 
+
+Implications for document understanding. Beyond Ancient Greek critical edi-tions, our findings carry broader implications for document understanding re-search. High plain-text accuracy does not guarantee structural competence: models with near-perfect character error rates may still fail to recover hierarchi-cal markers, marginal annotations, or reference systems. Classical OCR baselines remain competitive in transcription while avoiding the catastrophic generative failures observed in some visionlanguage models, highlighting that accuracy and structural reliability are distinct dimensions. Moreover, the divergence between median and mean error rates shows that generative visionlanguage models can exhibit unstable behavior, producing fluent but visually ungrounded outputs. Overall, our results suggest that document understanding in historical material requires modeling not only glyph recognition but also the hierarchical and sym-bolic systems encoded in layout. Structure-aware OCR is therefore a problem of interpretation, not merely transcription. 14 Authors Suppressed Due to Excessive Length 
+
+## 8 Conclusion 
+
+In this paper, we introduced a new document type for joint text and layout recognition, focusing on critical editions of polytonic Greek texts, together with a reusable open-source pipeline and two complementary datasets (synthetic and manually annotated scans). Our results show that most models struggle out-of-the-box on this domain, and that while some vision–language models can adapt to both script and structure, they remain prone to hallucinations that we were not able to fully mitigate. A key takeaway of our study is that classical OCR pipelines remain competitive in terms of efficiency and stability for text recog-nition. While vision–language models provide clear advantages in adaptability and structure awareness, particularly when trained sequentially on synthetic and real data, these gains come at a substantially higher computational cost. VLM inference requires GPU execution (e.g., 0.09–0.16 kWh per run on A100-class hardware), whereas classical OCR systems operate on CPU with signifi-cantly lower energy and runtime requirements. Overall, our findings suggest that vision–language models are powerful but not universally superior solutions for structure-aware OCR. Rather than replacing classical pipelines, they offer com-plementary strengths. Future work should therefore explore hybrid approaches that combine the structural sensitivity of VLMs with the efficiency and robust-ness of traditional OCR systems. 
+
+## Acknowledgments 
+
+The project “Corpus Liberatum Linguae Graecae” was supported by the French National Research Agency (ANR) under the France 2030 grant reference number “ANR-24-RRII-0002” operated by the Inria Quadrant Program and is endorsed by the BPI Scribe project. 
+
+## Appendix 
+
+Annotation Guidelines                  
+
+> Scope. Annotations capture only the main textual content, the structural elements and marginal notes. Running headers, running footers, page numbers, and other layout artifacts are explicitly excluded.
+> Structure. We annotate three types of Markdown-style headings: -# TITLE — section title without an explicit reference marker. -# <ref>REF</ref> — section title consisting solely of a reference marker. -# <ref>REF</ref> TITLE — section title with both a reference and a title.
+> Inline annotation elements. Inline annotations are restricted to the follow-ing two elements: -<ref>...</ref> — reference or milestone markers embedded in running text. -<note>...</note> — marginal notes, glosses, or editorial comments. - We add <tab/> to paragraphs that start on a page with indetation.
+
+Structure-Aware Text Recognition for Ancient Greek Critical Editions 15 
+
+Prompt used for Qwen3-VL. 
+
+You are an OCR system for Ancient Greek and Latin printed scholarly texts. Tran-scribe the page exactly in pseudo-Markdown. 
+
+Rules: Copy text exactly (retain all characters, accents, ligatures, punctuation, spacing). Do not normalize, correct, or translate. Follow visual reading order. Each paragraph must be output as one line. Add <tab/> at the start of paragraphs that clearly begin on this page; do not add it if the paragraph continues from a previous page. Join words split by line-break hyphens. Wrap section markers as 
+
+<ref>X</ref> . Major headers use: # <ref>X</ref> or # <ref>X</ref> TITLE .Standalone titles use # TITLE . Inline and marginal section markers are encoded inline. Margin notes are encoded as <note>TEXT</note> . Ignore running heads, footers, page numbers, line numbers, printer marks, and footnote markers. Output only the transcription. 
+
+Figure 3: Instruction prompt provided to Qwen3-VL for structure-aware OCR transcription. 
+
+> αὐτὸν ἡγούμεθα τρόπον διὰ τὸ ἑλέσθαι τοὺς αἱρουμένους τὰ αὐτῷ ἀρεστὰ καὶ ἀφθαρσίας καὶ συνουσίας καταξιωθῆναι. <ref>4</ref> Τὸ μὲν γὰρ τὴν ἀρχὴν γενέσθαι οὐχ ἡμέτερον ἦν· τὸ δ'’ ἐξακολουθῆσαι οἷς φίλον αὐτῷ αἱρουμένους δι' ’ ὧν αὐτὸς ἐδωρήσατοἐδω‐ ρήσατο λογικῶν δυνάμεων πείθει τε καὶ εἰς πίστιν ἄγει ἡμᾶς. <ref>5</ref> Καὶ ὑπὲρ πάντων ἀνθρώπων ἡγούμεθα εἶναι τὸ μὴ εἴργεσθαιεἴργε‐ σθαι ταῦτα μανθάνειν, ἀλλὰ καὶ προτρέπεσθαι ἐπὶ ταῦτα. <ref>6</ref> Ὅπερ γὰρ οὐκ ἠδυνήθησαν οἱ ἀνθρώπειοι νόμοι πρᾶξαι, ταῦτα ὁ Λόγος θεῖος ἂν εἰργάσατο, εἰ μὴ οἱ φαῦλοι δαίμονες <note>f. 205v</note> κατεσκέδασαν πολλὰ | ψευδῆ καὶ ἄθεα κατηγορήματα, σύμμαχονσύμ‐ μαχον λαβόντες τὴν ἐν ἑκάστῳ κακὴν πρὸς πάντα καὶ ποικίληνποικί‐ λην φύσει ἐπιθυμίαν, ὧν οὐδὲν πρόσεστιν ἡμῖν.
+
+Figure 4: Example of output of Qwen3.5-VL.8b on the test set. 
+
+## References 
+
+1. Bai, S., Cai, Y., Chen, R., Chen, K., Chen, X., et al.: Qwen3-vl technical report (2025), https://arxiv.org/abs/2511.21631 
+
+2. Berti, M.: Historical fragmentary texts in the digital age. Digital Classical Philol-ogy. Ancient Greek and Latin in the Digital Revolution pp. 257–276 (2019) 3. Boros, E., Ehrmann, M., Romanello, M., Najem-Meyer, S., Kaplan, F.: Post-correction of historical text transcripts with large language models: An exploratory study. In: Bizzoni, Y., Degaetano-Ortlieb, S., Kazantseva, A., Szpakowicz, S. (eds.) Proceedings of the 8th Joint SIGHUM Workshop on Computational Linguistics for Cultural Heritage, Social Sciences, Humanities and Literature (LaTeCH-CLfL 2024). pp. 133–159. Association for Computational Linguistics, St. Julians, Malta (Mar 2024), https://aclanthology.org/2024.latechclfl-1.14/ 
+
+4. Canfora, L.: Conservazione e perdita dei classici (2016) 5. Cayless, H., Clérice, T., Robie, J.: Introducing Citation Structures. In: Proceed-ings of Balisage: The Markup Conference 2021. vol. 26. Washington, United States (Aug 2021). https://doi.org/10.4242/BalisageVol26.Cayless01 
+
+6. Cayless, H., Roueché, C., Elliott, T., Bodard, G.: EPIGRAPHY IN 2017, pp. 203– 222. Gorgias Press, Piscataway, NJ, USA (2010). https://doi.org/10.31826/ 9781463219222-012 16 Authors Suppressed Due to Excessive Length 7. Cerrato, L., Babeu, A., Almas, B., TDBuck, ahanhardt, Stella, Dik, H., Clérice, T., Crane, G., Fleischman, S., McCallum, N., Munson, M., Berra, A., Pletcher, C., Wegner, J., KATEBHN, Palladino, C., Mittmann, A., Sowell, E., Bennett-Smith, I., Kalvesmaki, J., Scott, S., Driscoll, D.F., Smith, D., Hellingman, J., Krahn, K., Andrei, Drymon, C., Beine, J.J.: Perseusdl/canonical-greeklit: 0.0.22368351567 (Feb 2026). https://doi.org/10.5281/zenodo.18763313 
+
+8. Cerrato, L., Clérice, T., Babeu, A., Almas, B., Jovanovi, N., annettegessner, nkprasad12, Burns, P.J., Stella, mkonieczny9805, Munson, M., Jøhndal, M., Celano, G.G.A., maryam foradi, zachhimes, Matt, MMernitz, Seydi, M., Bol-ner, T., bellaquill, Wegner, J., Scott, S., Dik, H., Bennett-Smith, I., Huskey, S.J., TDBuck: Perseusdl/canonical-latinlit: 0.0.21268363513 (Jan 2026). https: //doi.org/10.5281/zenodo.18343976 
+
+9. Chagué, A., Scheithauer, H.: Gallicalbum (Aug 2023), https://github.com/ HugoSchtr/Gallicalbum/ 
+
+10. Clérice, T.: Les outils CapiTainS, lédition numérique et lexploitation des textes. Médiévales. Langues, Textes, Histoire 73 , 115–131 (2017) 11. Clérice, T., Angleraud, N., Karamolegkou, A., Sagot, B.: Corpus liberatum linguae graecae (2026), https://gitlab.inria.fr/almanach/cllg/freed-corpus 
+
+12. Crane, G., Mylonas, E.: The perseus project: An interactive curriculum on classi-cal greek civilization. Educational Technology 28 (11), 25–32 (1988) 13. Crane, G.R., Muellner, L., Robertson, B., Babeu, A., Cerrato, L., Koentges, T., Lesage, R., Stylianopoulos, L., Tauber, J.: First1kgreek (Aug 2022). https://doi. org/10.5281/zenodo.7015940 
+
+14. Evaggelatos, A., Palaiologos, K., Gatos, B., Kaddas, P., Christopoulou, A., Kat-souros, V.: Old greek ocr result correction using llms. In: Proceedings of the 2025 ACM Symposium on Document Engineering. DocEng ’25, Association for Comput-ing Machinery, New York, NY, USA (2025). https://doi.org/10.1145/3704268. 3748676 
+
+15. Fotheringham, L.S.: The numbers in the margins and the structure of cicero’s pro murena. Greece & Rome 54 (1), 40–60 (2007) 16. Kargaran, A.H., Nikeghbal, N., Diesner, J., Yvon, F., Schütze, H.: Glotocr bench: Ocr models still struggle beyond a handful of unicode scripts (2026), https:// arxiv.org/abs/2604.12978 
+
+17. Kay, A.: Tesseract: an open-source optical character recognition engine. Linux Journal (159), 2 (2007) 18. Kiessling, B.: Version 5 of the Kraken ATR Engine for the Humanities. In: Inter-national Conference on Document Analysis and Recognition. pp. 443–458. Springer (2025) 19. Li, Y., Ma, Y., et al., G.Z.: Omnibench: Towards the future of universal omni-language models (2025), https://arxiv.org/abs/2409.15272 
+
+20. Muellner, L.: The free first thousand years of greek. Digital classical philology pp. 7–18 (2019) 21. Najem-Meyer, S., Romanello, M.: Page Layout Analysis of Text-heavy Historical Documents: A Comparison of Textual and Visual Approaches. In: Proceedings of the Conference on Computational Humanities Research 2022. CEUR-WS, Antwerp (2022) 22. Orlandi, S., Giberti, L.M.C., Santucci, R.: Eagle: Europeana network of an-cient greek and latin epigraphy. making the ancient inscriptions accessible. Lexicon Philosophicum: International Journal for the History of Texts and Ideas (2) (2014) 23. Pantelia, M.: Thesaurus Linguae Graecae (2024), https://stephanus.tlg.uci. edu Structure-Aware Text Recognition for Ancient Greek Critical Editions 17 24. Papadopoulos, C., et al.: Greekocr: A dataset for historical greek ocr. In: Proceed-ings of the Language Resources and Evaluation Conference (LREC). pp. 4567–4573 (2022) 25. Pavlopoulos, J., Kougia, V., Garces Arias, E., Platanou, P., Shabalin, S., Liagkou, K., Papadatos, E., Essler, H., Camps, J.B., Fischer, F.: Challenging error cor-rection in recognised byzantine Greek. In: Pavlopoulos, J., Sommerschield, T., Assael, Y., Gordin, S., Cho, K., Passarotti, M., Sprugnoli, R., Liu, Y., Li, B., Anderson, A. (eds.) Proceedings of the 1st Workshop on Machine Learn-ing for Ancient Languages (ML4AL 2024). pp. 1–12. Association for Computa-tional Linguistics, Hybrid in Bangkok, Thailand and online (Aug 2024). https: //doi.org/10.18653/v1/2024.ml4al-1.1 
+
+26. Robertson, B.: Optical character recognition for classical philology. Digital Clas-sical Philology pp. 117–36 (2019) 27. Robertson, B., Boschetti, F.: Large-scale optical character recognition of ancient greek. Mouseion 14 (3), 341–359 (2017). https://doi.org/10.3138/mous.14.3-3 
+
+28. Romanello, M., Najem-Meyer, S., Robertson, B.: Optical character recognition of 19th century classical commentaries: the current state of affairs. In: Proceed-ings of the 6th International Workshop on Historical Document Imaging and Pro-cessing. p. 16. HIP ’21, Association for Computing Machinery, New York, NY, USA (2021). https://doi.org/10.1145/3476887.3476911 , https://doi.org/10. 1145/3476887.3476911 
+
+29. Sommerschield, T., Assael, Y., Pavlopoulos, J., Stefanak, V., Senior, A., Dyer, C., Bodel, J., Prag, J., Androutsopoulos, I., de Freitas, N.: Machine learning for ancient languages: A survey. Computational Linguistics 49 (3), 703–747 (Sep 2023). https://doi.org/10.1162/coli_a_00481 
+
+30. von Stockhausen, A.: The Patristic Text Archive (PTA): How to build a platform for critical digital editions of ancient Christian texts (Aug 2024), xIX. International Conference on Patristic Studies, Oxford 31. Taghadouini, S., Cavaillès, A., Aubertin, B.: Lightonocr: A 1b end-to-end multi-lingual vision-language model for state-of-the-art ocr (2026), https://arxiv.org/ abs/2601.14251 
+
+32. TEI Consortium: Guidelines for Electronic Text Encoding and Interchange, p5 edn. (2024), https://tei-c.org/P5/ , last modified 2024 33. Wei, H., Sun, Y., Li, Y.: Deepseek-ocr 2: Visual causal flow (2026), https:// arxiv.org/abs/2601.20552

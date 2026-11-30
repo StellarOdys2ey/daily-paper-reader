@@ -1,0 +1,1776 @@
+AlphaOracle: Oracle bone script decipherment via
+human-workflow-inspired deep learning
+Yuliang Liu,1,†,* Haisu Guan,1,† Pengjie Wang,1,† Xinyu Wang,1,† Jinpeng Wan,1 Kaile Zhang,1
+Handong Zheng,1 Xingchen Liu,1 Zhebin Kuang,1 Huanxin Yang,1 Bang Li,3 Yongge Liu,3,*
+Lianwen Jin,2,* and Xiang Bai1,*
+1School of Software Engineering, Huazhong University of Science and Technology, Wuhan 430074, China
+2School of Electronic Information Engineering, South China University of Technology, Guangzhou 510641, China
+3Key Laboratory of Oracle Bone Inscriptions Information Processing, Anyang Normal University, Anyang 455002, China
+†These authors contributed equally
+*Correspondence: ylliu@hust.edu.cn (Y.L.); liuyongge@aynu.edu.cn (Y.L.);
+eelwjin@scut.edu.cn (L.J.); xbai@hust.edu.cn (X.B.)
+Accepted by The Innovation. DOI: 10.1016/j.xinn.2026.101462
+GRAPHICAL ABSTRACT
+PUBLIC SUMMARY
+• First AI system to emulate expert human workflow for oracle bone decipherment.
+• Evidence-backed readings via morphology, context, and philology.
+• Largest digitized corpus: 73,883 rubbings, 45,364 scans, 23,755 studies.
+• Transparent, interpretable reports ready for expert review.
+1
+arXiv:2607.17849v1  [cs.HC]  20 Jul 2026
+
+
+Abstract
+Approximately 3,000 of the 4,500 oracle bone script (OBS) characters remain undeciphered due
+to fragmentary inscriptions and sparse evidence. Current AI approaches fail to replicate expert
+workflows that integrate form analysis, contextual semantics, and philological reasoning. We
+introduce AlphaOracle, a human-workflow-inspired framework that systematizes OBS decipherment
+using the largest digitized corpus to date. Its multi-stage pipeline comprises: (i) rubbing parsing;
+(ii) radical-based morphological analysis with diachronic modeling; (iii) contextual retrieval with
+semantic alignment; and (iv) philological validation against classical sources. Each stage generates
+explicit, confidence-weighted evidence chains, culminating in interpretable reports for scholarly
+verification. Across multiple test characters, AlphaOracle’s readings strongly agreed with expert
+interpretations. In a study of 86 domain specialists, it reduced analysis time by 64% and 79% of
+participants rated it highly useful. Notably, AlphaOracle resolves the character “勞” as a toponymic
+or clan designation, offering concrete revisions to Shang administrative and social interpretations.
+These results suggest that computational methods aligned with philological practice can facilitate
+OBS research and provide a conceptual reference for studies of other undeciphered scripts.
+1. Introduction
+Oracle bone script (OBS), discovered in the late 19th century, represents the earliest known form of Chinese
+writing and a foundational component of East Asian epigraphy.1 Carved into ox scapulae and turtle
+plastrons during the Shang dynasty (circa 1250–1046 BCE),2 these inscriptions document royal divination
+concerning hunting, health, agriculture, natural disasters, and ritual practice (see Figure 1). To date, over
+150,000 oracle bone fragments have been unearthed, bearing at least 4,500 distinct logographic symbols.3
+Despite their historical and linguistic value, only about one-third of these scripts have been reliably
+deciphered, leaving much of this early writing system locked behind obscure characters, fragmentary
+texts, and lost contextual anchors.
+In contrast to phonetic writing systems that rely on small, well-defined symbol inventories and
+transparent sound-script correspondences,4 OBS employs a logographic structure marked by extreme
+textual sparsity, orthographic variation, and the absence of phonetic annotations. These features hinder
+character recognition and also obscure higher-order semantic patterns, which complicates efforts to relate
+OBS to modern Chinese scripts. Further challenges arise from the physical state of the inscriptions, which
+are frequently fragmented, displaced from their original archaeological contexts, and stripped of syntactic
+regularity. These conditions make it difficult not only to identify known characters but also to interpret
+previously undeciphered ones, and pose further challenges when translating full oracle bone rubbings. To
+tackle these complexities, traditional epigraphic workflows rely on domain experts, whose interpretation
+of undeciphered characters typically involves analyzing historical variants, retrieving contextual and
+textual parallels from large reference corpora, and validating hypotheses across multiple inscriptions
+and transmitted sources. While research based on human efforts has produced significant insights,5 it
+remains labor-intensive and difficult to scale due to its dependence on rare expert knowledge in character
+morphology, historical linguistics, and classical sources. Its inherent subjective, researcher-dependent
+variation and resistance to formal codification further limit reproducibility. These challenges emphasize
+the need for computational frameworks capable of systematically emulating expert reasoning across
+multiple stages of decipherment, while also scaling to analyze the vast bodies of existing data.
+Deep learning has transformed fields as varied as virtual manuscript restoration or meteorological
+forecasting by extracting structure from vast,4,6 noisy data.
+In the study of OBS, however, most
+computational efforts remain narrowly scoped: they primarily recognize and index characters already
+deciphered by Optical Character Recognition (OCR).7 While such systems accelerate preservation and
+retrieval, they leave the core problem largely untouched: deciphering the ∼3, 000 characters whose forms
+2
+
+
+Figure 1. Representative themes in oracle bone script Oracle bone script documents a wide range of royal
+concerns during the Shang Dynasty, including health, therapeutic measures, warfare, ritual practice, agriculture,
+hunting, and natural disasters. The figure shows selected rubbings and corresponding characters across these
+domains, with inscription IDs (e.g., H13663, H10168) referring to cataloged oracle bone fragments.
+and meanings remain unknown.
+Beyond transcription, the central challenge is to recover meanings for those undeciphered graphs
+through multi-stage reasoning. Traditional approaches have been effective for roughly 1,500 frequently
+attested characters, but they confront three persistent bottlenecks. First, extreme textual sparsity and
+fragmentation: Many undeciphered forms occur infrequently, often in damaged contexts. Second,
+consensus evidence chains: robust proposals must synthesize paleographic morphology, inscriptional
+context, and transmitted literature, the integration and assessment of such heterogeneous evidence often
+hinge on subjective expert judgments, making consensus difficult. Third, the difficulty of obtaining
+comprehensive validation: evaluation is typically case-based and subjective, depending heavily on
+individual expertise rather than shared, comprehensive resources.
+Recent studies have begun to push beyond simple transcription by applying computer vision models
+to propose modern equivalents from OBS inputs or by extending OCR-style pipelines to automate the
+recognition of known forms.7–10 These methods, however, are largely purely visual: they infer readings
+from shape alone and rarely marshal corroboration from contextual usage or transmitted historical texts.
+As a result, the outputs, although sometimes visually plausible, lack explanatory grounding, offer limited
+linguistic or historical justification, and provide only marginal assistance to domain experts. These
+challenges highlight the need for computational frameworks that not only emulate expert reasoning across
+multiple stages of decipherment but also scale to the analysis of large existing corpora, ensuring that
+proposals are anchored in comprehensive, auditable evidence.
+To bridge these gaps, we introduce AlphaOracle, a system designed to address the core challenges of
+OBS decipherment. AlphaOracle’s aim is to recover the meanings of previously uninterpreted characters
+3
+
+
+Figure 2. Overview of character evolution and decipherment workflow (A) Evolution of the Chinese character
+‘雨’ (Rain). (B) Structure of the Decipherment Report generated by AlphaOracle, comprising morphological
+analysis, contextual alignment, and philological grounding.
+and to reconstruct inscriptions as coherent historical records grounded in rigorous, evidence-based
+analysis. Unlike prior approaches that treat characters in isolation or focus narrowly on visual similarity,
+AlphaOracle emulates the multifaceted reasoning of human experts. It integrates established knowledge
+(secure readings, linguistic principles, accumulated scholarship, and transmitted historical literature) with
+inferences about unknown elements drawn from incomplete or unclassified inscriptions. As shown in
+Figure 2B, AlphaOracle assembles an evidence-backed argument for each proposed decipherment along
+three analytic dimensions: (i) Morphological Analysis, which traces transformations across historical
+periods to infer function and predict modern equivalents for unknown glyphs; (ii) Contextual Alignment,
+which retrieves occurrences from comprehensive digitized rubbings, models co-occurrence and usage
+patterns, and links ambiguous or rare symbols to context-specific meanings; and (iii) Philological
+Grounding, which tests hypotheses against both ancient transmitted texts and modern scholarly research,
+situating them within the broader historical and linguistic record to ensure coherence beyond isolated
+4
+
+
+readings.
+Empirical validation demonstrates that this integrated approach addresses longstanding
+challenges in OBS scholarship. For example, AlphaOracle has clarified contested readings such as
+‘勞’, resolved 22 disputed variant forms, and revealed new insights into Shang-period practices and
+interpretations. These achievements have been validated by domain experts who have judged the evidence
+chains to be credible and useful for scholarly adjudication, with several analyses incorporated into
+authoritative scholarly databases and receiving preliminary expert endorsement. By advancing AI-
+driven epigraphy from transcription toward integrated interpretation, AlphaOracle provides a conceptual
+framework that may inform studies of other undeciphered scripts and offers insights for digital humanities
+research and cultural heritage analysis.
+2. Materials and methods
+AlphaOracle addresses the fundamental challenges of oracle-bone decipherment through a systematic
+computational framework that emulates expert scholarly workflows while scaling to comprehensive
+corpus analysis. To bridge visual materials with the analytical workflow, an initial Rubbing Parsing
+Module automatically processes oracle-bone rubbings, supplying inputs for the subsequent core analysis
+system. As illustrated in Figure 2B, the system integrates three complementary analytical dimensions to
+generate evidence-based decipherment reports for both individual characters and complete inscriptions.
+The framework operates through morphological analysis, which decomposes unknown characters into
+constituent elements and traces their evolution across historical periods using a confidence-weighted
+ensemble of expert models.
+Iterative candidate interpretations from this stage are then evaluated
+through contextual alignment, which combines corpus retrieval with sentence-level semantic modeling to
+assess interpretive plausibility within inscriptional contexts. Finally, philological grounding tests these
+hypotheses against transmitted literature and modern scholarship through structured evidence retrieval,
+ensuring coherence with the broader historical and linguistic record.
+Importantly, these components are not treated as three parallel decision-makers whose outputs
+are reconciled by a separate voting or meta-learning layer. Instead, AlphaOracle integrates evidence
+sequentially: morphological analysis first produces a ranked set of candidate readings with calibrated
+confidence scores; contextual alignment then re-scores these candidates for semantic plausibility while
+also providing complementary context-driven predictions; and philological grounding subsequently
+evaluates the resulting candidate interpretations against external textual and glyphic evidence. For each
+input rubbing, AlphaOracle produces a final decipherment report that performs no additional adjudication
+but rather synthesizes pre-computed evidence across all three dimensions to present multiple candidate
+readings. This approach reflects the exploratory nature of scholarly interpretation while providing
+systematic, reproducible analysis at an unprecedented scale. Detailed architectures, training procedures,
+scoring functions, and implementation details are provided in the Supplemental Methods and Figure S1.
+2.1 Morphological analysis
+The structure of oracle-bone characters provides a crucial key to their interpretation. Unlike alphabetic
+scripts, whose forms are largely arbitrary with respect to meaning, Chinese characters preserve a continuous
+visual lineage in which graphic form often encodes semantic content. As shown in Figure 2A, the character
+for “rain” retains recognizable features across three millennia: cloud-like strokes above and falling
+droplets below, gradually stylized through bronze and seal scripts into its modern form. This continuity
+reflects two principles of Chinese morphology: meanings may persist through diachronic transformations,
+and complex characters are often built from meaningful subcomponents. AlphaOracle addresses these
+challenges through a confidence-weighted ensemble of three expert models trained on historical corpora
+spanning oracle bones, bronze inscriptions, transmitted texts, and modern lexicographical resources. The
+glyph evolution network learns stylistic transformations, including simplification and standardization,
+to predict plausible modern equivalents for ancient forms; the radical evolution network decomposes
+characters into radicals and models their combinatorial and evolutionary patterns, enabling inference
+5
+
+
+even when complete characters are unattested; and the historical period evolution network captures
+temporal variants and cross-period correspondences across dynasties and regions. Together, these
+models distinguish deciphered from unresolved instances and generate multiple candidate readings
+with calibrated confidence scores, providing uncertainty-aware inputs for downstream contextual and
+philological validation.
+2.2 Contextual alignment
+While morphological analysis proposes initial readings based on visual and structural evidence, these
+interpretations must be validated against inscriptional usage patterns. A glyph hypothesized to mean
+“rain”, for instance, should appear in contexts related to weather, agriculture, or seasonal rites rather
+than only in military or administrative records. The contextual alignment module formalizes this
+principle by retrieving candidate-glyph occurrences across the full corpus and analyzing their surrounding
+contexts with a BERT-based masked-language model trained on oracle-bone sentences. Users may
+also provide a hypothesized reading directly, prompting the system to retrieve all relevant instances and
+contextual references that would otherwise require extensive manual collation. Drawing on large-scale
+digitized oracle-bone collections, including 73,883 hand-traced rubbings and 45,364 archaeological
+scans, the module builds detailed usage profiles for each target glyph; the complete dataset sources,
+processing methods, and scales are summarized in Table S3. By modeling co-occurrence patterns,
+distributional regularities, and formulaic structures characteristic of Shang divination texts, it evaluates
+how well each morphological candidate fits its textual environment. At inference, the module produces
+two complementary outputs: contextual re-ranking of candidates from morphological analysis and
+independent semantic predictions over the full modern-character vocabulary. Beyond validating proposed
+readings, the same contextual evidence can support concise modern-language interpretations of complete
+inscriptions, offering crucial corroboration when visual or structural clues remain ambiguous.
+2.3 Philological grounding
+Morphological and contextual analyses provide crucial evidence for character interpretation, but stronger
+validation comes from tracing proposed readings through transmitted textual traditions and accumulated
+scholarship. Although oracle bone script represents the earliest stage of Chinese writing, much of its
+core vocabulary, including terms for natural phenomena, implements, and ritual concepts, reappears
+in Western Zhou bronze inscriptions, Warring States manuscripts, Han lexica, and later classics. This
+continuity offers a third axis of validation: a plausible reading should leave semantic traces in later
+texts even as graphic forms evolve. The philological grounding module systematizes this cross-textual
+analysis, which normally requires extensive expertise in classical Chinese and historical linguistics. It
+draws on a curated multi-tier corpus of 25 ancient transmitted texts and 23,755 authoritative modern
+scholarly studies, including the Shuowen Jiezi, pre-Qin and Han classics such as the Yijing, Shangshu,
+Shijing, Chunqiu, and Zhuangzi, as well as specialist references such as Guwenzi Gulin, Jiaguwen Gulin,
+and Jiaguwen Zilin. Operationally, the module expands candidate queries with variant forms, graphic
+components, and near-synonyms, retrieves evidence through semantic text retrieval and glyph-image
+retrieval, and normalizes and deduplicates passages across editions. Retrieved evidence is weighted by
+relevance, source authority, genre, and historical period, allowing earlier and more reliable witnesses to
+contribute more strongly than later commentary. By linking graphic parallels, semantic correspondences,
+and diachronic continuity rather than relying on simple character matching, the module provides scholars
+with citable evidence bundles that support or challenge each proposed reading.
+3. Results
+Evaluating AlphaOracle requires protocols that capture both technical performance and practical scholarly
+utility.
+Due to the absence of established benchmarks for oracle bone decipherment, we design
+comprehensive evaluation protocols spanning computational metrics and expert assessment to validate
+6
+
+
+the system’s effectiveness across multiple dimensions.
+3.1 Evaluation setting
+We adopt a two-tier evaluation strategy addressing distinct aspects of the decipherment challenge:
+quantitative evaluation employs controlled datasets and computational metrics to assess individual
+component performance and end-to-end system capabilities, following standard practices in computational
+linguistics and computer vision, while epigrapher evaluation engages domain specialists in oracle bone
+studies to assess the scholarly utility, interpretive coherence, and practical value of system outputs through
+structured human studies.
+For quantitative evaluation, we construct evaluation datasets by partitioning available oracle bone
+materials into training, validation, and test sets, ensuring no character overlap between splits. Each
+component of AlphaOracle is assessed on tasks that directly reflect its intended function within the
+decipherment workflow. Morphological analysis is evaluated through character identification accuracy
+using a simulated decipherment scenario: we withhold known characters from the training data and
+test whether the system can correctly identify them based solely on visual and structural evidence,
+mimicking the challenge of interpreting truly unknown glyphs. contextual alignment is assessed using two
+complementary approaches that measure the system’s ability to leverage surrounding text for interpretation.
+The first approach systematically removes individual characters from the complete oracle bone script
+and evaluates whether the system can predict the missing character from context alone, analogous to
+how scholars often infer damaged or unclear characters by analyzing the surrounding text and formulaic
+patterns in divination records. The second approach presents the system with multiple candidate readings
+for a character (generated by morphological analysis) and tests whether it can select the most contextually
+appropriate interpretation based on co-occurrence patterns and semantic coherence within the inscription.
+Interpretation quality is measured by comparing the system’s modern-language translations of oracle bone
+texts against expert-curated references using established metrics that assess lexical accuracy, structural
+similarity, and semantic fidelity. Due to the specialized nature of oracle bone decipherment, we establish
+baselines using strong general language models (GPT-5, DeepSeek, Gemini 2.5 Pro) and domain-adapted
+systems where available, acknowledging that no existing systems are specifically designed for this task.
+3.2 Quantitative evaluation
+Table 1 presents quantitative results across three core evaluation dimensions, comparing AlphaOracle
+against available baselines on standardized tasks. We evaluate the morphological analysis ensemble on a
+simulated decipherment task using 88 withheld characters from our annotated corpus. Under identical
+training conditions, AlphaOracle achieved a top-1 accuracy of 23.1%, markedly outperforming existing
+image generation approaches, including our reimplementation of Google’s SR3 model. This performance
+demonstrates the effectiveness of integrating structural, evolutionary, and compositional evidence rather
+than relying on single analytical approaches. Two complementary tasks assess the contribution of
+distributional semantics to character interpretation through contextual alignment. In the recovery task,
+which systematically restores characters from incomplete inscriptions, AlphaOracle achieves 56.1%
+accuracy compared to 22.2% for the best LLM baseline. The reranking task, which selects optimal
+readings from morphological candidates based on contextual fit, demonstrates even stronger performance
+at 95.2% accuracy versus 65.4% for the best language model baseline. These results validate the critical
+role of context in resolving interpretive ambiguities that remain intractable from morphological evidence
+alone.
+To evaluate the interpretation component, we assess the system’s ability to generate coherent modern-
+language explanations of oracle bone texts, using this translation-like task as a proxy for measuring
+how well the system integrates morphological and contextual evidence into meaningful interpretations.
+We compare AlphaOracle’s outputs against expert-curated references using established metrics that
+measure lexical accuracy (BLEU, how many words match), structural similarity (ROUGE, how well the
+overall meaning is captured), and semantic fidelity (METEOR, how closely the interpretation aligns with
+7
+
+
+Table 1. Core performance metrics of AlphaOracle
+Component
+Glyph Analysis
+Contextual Restoration
+Interpretation
+Method
+ACC
+Method
+Recovery Reranking
+Method
+BLEU ROUGE METEOR
+Pix2Pix
+NAN
+GuwenBERT
+0.074
+0.472
+GPT-5
+0.133
+0.195
+0.285
+CycleGAN
+NAN
+GPT-5
+0.106
+0.571
+Gemini 2.5 Pro
+0.163
+0.225
+0.337
+SR3
+0.131
+Gemini 2.5 Pro
+0.222
+0.654
+DeepSeek
+0.171
+0.229
+0.346
+AlphaOracle
+0.231
+AlphaOracle
+0.561
+0.952
+AlphaOracle
+0.491
+0.586
+0.659
+Human
+Overall Metrics
+Component Metrics
+Retrieval Metrics
+No. of
+experts
+High
+approval
+Efficiency
+gain
+Rubbing
+parsing
+Morphological
+analysis
+Contextual
+alignment
+Philological
+grounding
+Hit Rate
+ACC
+86
+78.7%
+64.0%
+4.20
+4.44
+4.38
+4.01
+90.2%
+74.8%
+The upper part reports objective evaluations across glyph analysis, contextual restoration, and interpretation tasks.
+The lower part presents expert evaluation on overall metrics, component metrics (including rubbing parsing,
+morphological analysis, contextual alignment, and philological grounding), and retrieval metrics.
+expert understanding). AlphaOracle demonstrates substantially higher performance across all measures:
+achieving scores of 0.491 versus 0.171 for lexical accuracy, 0.586 versus 0.229 for structural similarity,
+and 0.659 versus 0.346 for semantic fidelity compared to the best general language model baselines. It
+should be noted that these general models were evaluated in a zero-shot setting without domain-specific
+fine-tuning. The stark performance gap demonstrates that even state-of-the-art general reasoning models
+struggle with this highly specialized task out of the box, thereby validating our newly constructed OBS
+dataset as an essential and irreplaceable foundation for paleographic decipherment. These results indicate
+that effective oracle bone interpretation requires domain-specific expertise and systematic integration of
+paleographic, contextual, and philological evidence that even state-of-the-art language models cannot
+achieve without specialized and comprehensive historical knowledge integration. To further examine
+whether the interpretation component depends on a specific pre-trained language model, we additionally
+replaced the default Qwen2.5-7B backbone with two English-centric instruction-tuned models, Llama3.1-
+8B-Instruct and Ministral-8B-Instruct, while keeping the remaining training and evaluation protocol
+unchanged. As shown in Table S2, both alternative backbones achieved competitive performance on the
+same interpretation task, although Qwen2.5-7B remained the strongest overall. These results suggest that
+the proposed framework is not tied to a single Chinese-centric language model, while also confirming that
+a Chinese-centric backbone is advantageous for generating modern Chinese explanations of oracle bone
+inscriptions.
+3.3 Expert assessment
+As no prior system provides end-to-end human-workflow decipherment for direct comparison, we adopted
+expert assessment as the primary evaluation method. A total of 86 specialists and doctoral researchers
+across multiple domains participated anonymously. To ensure transparency and reproducibility while
+maintaining participant anonymity, the detailed demographic distribution of the participating experts and
+the comprehensive breakdown of their questionnaire responses are provided in Table S1. Each evaluation
+included the original rubbing, AlphaOracle’s candidate interpretations, and complete evidence chains
+spanning morphological analysis, contextual alignment, and philological grounding. A separate blind
+Human Arena evaluation further compared anonymized interpretations from AlphaOracle and baseline
+models, with the interface and results shown in Figure S3 and Figure S4.
+Experts unanimously agree that AlphaOracle is helpful for decipherment tasks, with 78.7% rating
+its usefulness as 4 or 5 (where 5 means extremely helpful, 4 means helpful, 3 means possibly helpful, 2
+means slightly helpful, and 1 means not helpful at all). This indicates a high overall level of credibility
+8
+
+
+and suggests that AlphaOracle reduces the required time by 64.0%. In addition to these overall metrics,
+experts also provided direct usefulness ratings for each of the four major components. Expert assessments
+showed uniformly high endorsement across modules, with average usefulness scores of 4.20 for rubbing
+parsing, 4.44 for morphological analysis, 4.38 for contextual alignment, and 4.01 for philological
+grounding (Table 1). Manual assembly of cross-textual parallels across extensive philological sources
+is time-consuming. In our philological grounding evaluation, we randomly sampled 42 oracle bone
+characters and retrieved relevant materials from the corpora listed in Table S3, leveraging both glyphic
+and semantic evidence. Because gold-standard retrieval annotations are unavailable for such a large
+corpus, we used sampled human evaluation to estimate performance, yielding a 90.2% hit rate and 74.8%
+precision. These results indicate that AlphaOracle attains high retrieval accuracy in substantially less
+time than traditional workflows, thereby reducing the manual burden in philological research.
+Part of our analytical findings have been recognized by paleographers, as evidenced by their
+incorporation into an authoritative database. Notable examples include the long-debated character “勞”,
+for which scholarly opinion has been divided between two readings: one identifying it as a clan or place
+name, and another interpreting it as an adverb marking the completion of an event. AlphaOracle’s integrated
+evidence chain, built through morphological analysis, distributional contexts within divinations, and
+philological validation from transmitted texts, corroborates the former view and supports its interpretation
+as a toponym or clan designation rather than an adverbial marker. This case illustrates how the system
+augments expert judgment by consolidating dispersed forms of evidence and making reasoning transparent,
+thereby enabling more efficient evaluation of contested readings and contributing to a cumulative scholarly
+consensus.
+4. Discussion
+Oracle bone decipherment remains one of archaeology’s enduring challenges, with roughly two-thirds of
+characters still without secure readings. AlphaOracle addresses this gap with a systematic framework that
+emulates expert practice by integrating morphological analysis, contextual alignment, and philological
+grounding. The pipeline improves accuracy and efficiency while preserving explicit evidence chains and
+uncertainty, helping convert fragmentary inscriptions into interpretable historical narratives.
+More broadly, this study provides a practical reference for ancient-script research scenarios in which
+the available evidence is fragmented or unorganized, but still accompanied by a meaningful body of related
+scholarly materials. It suggests that morphological analysis, contextual alignment, and philological
+grounding can be combined within a computational framework informed by expert workflows, thereby
+helping structure evidence and support interpretation. At the same time, the approach remains limited for
+scripts or symbols that lack sufficient historical context, transmitted traditions, or supporting literature.
+We therefore view this work not as a general solution for all undeciphered writing systems, but as a modest
+step that may inform AI-assisted research on partially documented ancient inscriptions.
+Resource availability
+Materials availability
+This study did not generate new unique materials/reagents.
+Data and code availability
+Data availability.
+To train the model described in this study, we compiled and integrated a diverse
+corpus encompassing oracle bone rubbings and transcriptions, open-source repositories, ancient classical
+texts, scholarly journal articles, and authoritative monographs related to oracle bones. The specific
+utilization and allocation of these datasets are detailed within the “Training details” section, accessible
+via http://vlrlabmonkey.xyz:7685/wenxian?lan=en, with a live demo showing the end-to-
+end pipeline (rubbing parsing →morphological analysis →contextual alignment →philological
+9
+
+
+grounding →interpretation). Comprehensive descriptions of the data content are presented in Table S3.
+The oracle bone rubbing images used in this study were collected from publicly available academic
+resources, including published books, journal articles, open databases, and institutionally accessible
+digital collections. Our use of these materials is strictly for non-commercial scientific research and follows
+applicable copyright regulations.
+Code availability.
+All source code, pretrained checkpoints, and data-preprocessing scripts for AlphaOra-
+cle are openly available at https://github.com/Yuliang-Liu/AlphaOracle.
+Funding and acknowledgments
+This work was supported by the National Natural Science Foundation of China (62225603, 6257614).
+The funders had no role in study design, data collection and analysis, decision to publish, or preparation
+of the manuscript. We thank thirty-one oracle-bone script scholars, epigraphers, digital-humanities
+researchers, museum professionals, independent scholars, and cultural-heritage practitioners for reviewing
+the system and for offering valuable feedback, suggestions, and expert support. Their expertise spans
+major universities, museums, research institutes, and oracle-bone research laboratories, including the
+Palace Museum, Henan University, Jilin University, Nanjing University, Tsinghua University, Capital
+Normal University, Fudan University, Shanghai Museum, Zhengzhou University, the Chinese Academy
+of Social Sciences, Henan Normal University, Ocean University of China, Southwest University, and the
+Oracle Bone Inscriptions Information Processing Laboratory, together with related scholarly communities
+in Korea, Japan, and the United States.
+Author contributions
+Yuliang Liu, Haisu Guan, Pengjie Wang, and Xinyu Wang conceived the study. Haisu Guan and Jinpeng
+Wan developed the rubbing parsing module. Huanxin Yang developed a transformation model from
+rubbings to transcriptions. Pengjie Wang, Haisu Guan, and Jinpeng Wan developed the morphological
+analysis module. Haisu Guan, Handong Zheng, and Zhebin Kuang developed the contextual alignment
+module. Pengjie Wang and Xingchen Liu performed text digitization, and together with Handong Zheng
+developed the philological grounding module. Kaile Zhang and Jinpeng Wan developed the front end,
+and all authors contributed to the back end. Zhebin Kuang curated literature and processed data. Yuliang
+Liu and Xinyu Wang contributed to methodology discussions and manuscript structure. Yuliang Liu and
+Yongge Liu coordinated communications with experts. Bang Li and Yongge Liu provided oracle bone
+data and domain expertise. Lianwen Jin and Xiang Bai supervised the study. Xiang Bai provided funding
+support. All authors contributed to the manuscript and approved the final version.
+Declaration of interests
+The authors declare no conflicts of interest.
+References
+1. Chou H.h. (1979). Chinese oracle bones. Sci. Am. 240:134–149. DOI:10.1038/scientificamerican04
+79-134
+2. Brunson K., Zhao X., He N. et al. (2016). New insights into the origins of oracle bone divination:
+ancient DNA from late Neolithic Chinese bovines. J. Archaeol. Sci. 74:35–44. DOI:10.1016/j.jas.20
+16.08.008
+3. Li C. and Li C. (2021). Exploratory period: collection, deciphering, and paleographic studies of the
+inscribed oracle bones. In Anyang: A Chronicle of the Discovery, Excavation, and Reconstruction
+of the Ancient Capital of the Shang Dynasty, pp. 9–22. DOI:10.1007/978-981-16-0111-8_2
+10
+
+
+4. Assael Y., Sommerschield T., Shillingford B. et al. (2022). Restoring and attributing ancient texts
+using deep neural networks. Nature 603:280–283. DOI:10.1038/s41586-022-04448-z
+5. Jiang Y. (2018). On the character “chun” in oracle bone and bronze inscriptions, with related issues.
+Fudan J. Soc. Sci. Ed. 60:118–130. DOI:10.3969/j.issn.0257-0289.2018.05.012
+6. Zhang Y., Long M., Chen K. et al. (2023). Skilful nowcasting of extreme precipitation with
+nowcastnet. Nature 619:526–532. DOI:10.1038/s41586-023-06184-4
+7. Liu M., Liu G., Liu Y. et al. (2020). Oracle bone inscriptions recognition based on deep convolutional
+neural network. J. Image Graph. 8:114–119. DOI:10.18178/joig.8.4.114-119
+8. Guan H., Yang H., Wang X. et al. (2024). Deciphering oracle bone language with diffusion models. In
+Proc. Annu. Meet. Assoc. Comput. Linguist., pp. 15554–15567. DOI:10.18653/v1/2024.acl-long.831
+9. Wang P., Zhang K., Wang X. et al. (2024). Puzzle pieces picker: deciphering ancient Chinese
+characters with radical reconstruction. In Int. Conf. Doc. Anal. Recognit., pp. 169–187. DOI:10.1
+007/978-3-031-70533-5_11
+10. Lin X., Chen S., Zhao F. et al. (2022). Radical-based extract and recognition networks for oracle
+character recognition. Int. J. Doc. Anal. Recognit. 25:219–235. DOI:10.1007/s10032-021-00392-2
+11
+
+
+Supplemental Information
+AlphaOracle: Oracle bone script decipherment via human-workflow-inspired deep learning
+DOI:
+https://doi.org/10.1016/j.xinn.2026.101462
+Authors List:
+Yuliang Liu, Haisu Guan, Pengjie Wang, Xinyu Wang, Jinpeng Wan, Kaile Zhang,
+Handong Zheng, Xingchen Liu, Zhebin Kuang, Huanxin Yang, Bang Li, Yongge Liu, Lianwen Jin, and
+Xiang Bai
+Table of Contents
+Figure S1 Detailed network architecture of AlphaOracle framework . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+Figure S2 Case study on oracle bone rubbing . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .18
+Figure S3 Interface of the Turing-test-inspired human arena for blind evaluation . . . . . . . . . . . . . . . . . 21
+Figure S4 Results of the human arena blind evaluation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 21
+Figure S5 Visualization of the reading-order parsing result for “屯南307” . . . . . . . . . . . . . . . . . . . . . . 25
+Figure S6 Interface demonstration of four major functions in AlphaOracle . . . . . . . . . . . . . . . . . . . . . . 26
+Figure S7 Case study on OBS . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 28
+Figure S8 Case study on more OBS cases . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 29
+Table S1 Detailed Evaluation Metrics and Questionnaire Results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+Table S2 Performance of different language-model backbones on the interpretation task . . . . . . . . . . 24
+Table S3 AlphaOracle datasets: processing method, sources and sizes . . . . . . . . . . . . . . . . . . . . . . . . . . 30
+Appendix A. Supplemental methods . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+Appendix B. Data preparation and processing . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .17
+Appendix C. Visualization of AlphaOracle . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+Appendix D. Assessment methods . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+Appendix E. Detailed expert profile and evaluation metrics . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+Appendix F. Training details . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+Appendix G. Reading-order parsing for “Duizhen” . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+Appendix H. User interface . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+Appendix I. Limitation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .26
+Appendix A. Supplemental methods
+Rubbing parsing model.
+The Rubbing parsing model (Figure S1A) transforms raw oracle bone rubbings
+into structured character sequences through three coordinated stages: character detection, classification,
+12
+
+
+Digital processing network
+Backbone of glyph evolution network
+Embedding
+Positional
+encoding
+E Block
+E Block
+E Block
+D Block
+D Block
+D Block
+6 × E Blocks
+6 × D Blocks
+Embedding
+Positional
+encoding
+(B, S, 512)
+(B, S, 512)
+(B, S, 512)
+Linear
+OBI rubbings
+Visual 
+Backbone
+SoftMax
+(B, T, 512)
+(B, T, 512)
+(B, T, 512)
+Encoder
+(B, T, 512)
+Probabilities
+Decoder 
+input
+Decoder
+(B, S)
+(B, T)
+3×3 Conv
+3×3 Conv
+3×3 Conv
+3×3 Conv
+1x1 Conv
+3×3 Conv
+3×3 Conv
+3×3 Conv
+E Block
+Input
+(N, 64, H, W)
+(N, 128, H/2, W/2)
+(N, 256, H/4, W/4)
+( N, 512, H/8, W/8)
+(N, 512, H/4, W/4)
+(N, 128, H/2, W/2)
+(N, 64, H, W)
+(N, 6, H, W)
+Sigmoid
+Output
+Historic period evolution network
+Backbone of radical evolution network 
+Conv layers
+Embedding
+Positional 
+encoding
+E Blocks
+Reconstruction
+parser
+SoftMax
+Linear
+D Blocks
+Input
+(N, 1024, 8, 8)
+(N, 3, H, W)
+⿴囗韋
+(N, 64, 1024)
+× 6
+× 6
+Contextual alignment network
+Retrieval network
+Basic blocks
+Conv layers
+Input
+C Block
+Down
+(N, 3, H, W)
+(N, 128, H/4, W/4)
+× 3
+C Block
+Down
+C Block
+Global average 
+pooling
+LayerNorm
+Linear
+× 3
+× 3
+C Block
+Down
+× 27
+(N, 256, H/8, W/8)
+(N, 512, H/16, W/16)
+(N, 1024, H/32, W/32)
+(N, 1024, H/32, W/32)
+(N, 1024)
+(N, 1024)
+Output
+(N, NUM_CLASSES)
+Embedding
+Input
+Flatten
+(N, 3, H, W)
+(N, T, D)
+Positional 
+encoding
+E Blocks
+(N, T, D)
+(N, T, D)
+× 6
+Global average 
+pooling
+(N, D)
+LayerNorm
+Linear
+SoftMax
+(N, D)
+(N, D)
+(N, C)
+Output
+Encoder
+OBI Database
+Projection
+Index building
+Prompt
+Encoder
+Retrieval
+Index
+Re-rank
+Retrieval
+Document
+Query
+ANN
+search
+Top-k
+Query
+Top-k
+Similarity
+ranker
+Ranked
+top-k
+Down
+Down
+Down
+Up sample
+Up sample
+Up sample
+7×7 dConv
+LayerNorm
+1×1 Conv
+GELU
+1×1 Conv
+Layer scale
+C Block
+Multi-head
+attention
+E Block
+D Block
+Add & Norm
+Feed
+forward
+Add & Norm
+Masked
+multi-head
+attention
+Add & Norm
+E Block
+(N, 3, H, W)
+(N, L)
+D Block
+D Block
+A
+B
+D
+C
+E
+F
+G
+Figure S1. Detailed network architecture of AlphaOracle framework (A) Rubbing parsing model for oracle
+bone rubbing digitization and character detection, featuring visual backbone, embedding layers, and positional
+encoding. (B) Glyph evolution expert model employing diffusion-based generation with a U-Net architecture
+for character form evolution modeling. (C) Radical evolution expert model incorporating radical decomposition
+and reconstruction networks for component-based analysis. (D) Historical period evolution expert Model with
+convolutional layers and global pooling for cross-period character variant recognition. (E) Contextual alignment
+metwork employing transformer blocks for distributional semantic analysis of oracle bone script. (F) Retrieval
+network for philological grounding, integrating document indexing, query processing, and similarity ranking for
+evidence retrieval from comprehensive scholarly databases. (G) Basic building blocks (C Block, E Block, D
+Block) showing the fundamental computational units including convolutional layers, attention mechanisms, and
+normalization components used throughout the framework.
+13
+
+
+and sentence reconstruction. This preprocessing is essential because oracle bone inscriptions present
+unique challenges including irregular spatial layouts, varying character sizes, and the coexistence of
+deciphered and undeciphered glyphs within the same inscription.
+To prioritize system stability, reproducibility, and reliable generalization, we deliberately selected
+mainstream, battle-tested frameworks for our visual processing pipeline. Character detection employs
+a DETR-based architecture,1 renowned for effectively capturing global context, to accurately localize
+individual character instances within the irregular and highly complex spatial layouts of the rubbings,
+producing bounding boxes 𝑏𝑖∈R4 for 𝑖= 1, . . . , 𝑛detected characters. A ConvNeXt-based classifier,2
+extensively validated for its exceptional robustness in complex visual recognition, then processes cropped
+character regions to reliably assign preliminary categories 𝑠𝑖, distinguishing between known characters
+(which receive specific class labels) and undeciphered instances (which are assigned to a unified placeholder
+class for downstream analysis by the Morphological analysis model).
+The critical challenge of sentence reconstruction requires recovering the original reading order from
+spatially distributed characters. Oracle bone inscriptions follow conventional formulaic patterns but
+exhibit considerable spatial variation due to the irregular shapes of turtle shells and ox scapulae. We
+model this as a graph-based ordering problem, where character instances form nodes 𝑉= {𝑣1, · · · , 𝑣𝑛} in
+a complete graph 𝐺(𝑉, 𝐸), and potential adjacency relationships are represented as edges 𝐸. Because
+the graph is fully connected, adjacency is not restricted by a predefined linear writing direction; instead,
+the model learns reading transitions for irregular and partially symmetric layouts, including typical
+“Duizhen” cases, directly from annotated spatial patterns. See Supplemental Information for a discussion
+of “Duizhen” cases and a representative example.
+A graph neural network processes node features combining category embeddings and positional
+encodings to predict both character roles (sentence start, middle, or end) and pairwise adjacency
+relationships. Node features integrate semantic information 𝑐𝑖= ClassEmbedding(𝑠𝑖) with spatial
+information 𝑝𝑖= PE(𝑏𝑖), where positional encodings use sine-cosine functions of bounding box
+coordinates. The network optimizes a combined loss function:
+𝐿sort = 𝐿ce(e𝑉,𝑉) + 2 𝐿ce( e𝐸, 𝐸),
+(1)
+where 𝐿ce denotes the standard cross-entropy loss, ˜𝑉and ˜𝐸represent the predicted node-role distributions
+and predicted adjacency edges, respectively, and 𝑉and 𝐸denote their corresponding ground-truth labels.
+The edge loss receives a higher weight to emphasize correct adjacency prediction. At inference, the
+system identifies the highest-confidence sentence start and iteratively follows the most probable adjacency
+edges to reconstruct complete reading sequences.
+Morphological analysis model.
+Paleographers have long emphasized that analyzing the form of oracle
+bone characters is central to their decipherment. This analysis typically proceeds along two complementary
+axes: (i) diachronic, tracing the evolution of graphic elements across historical stages to reveal structural
+transformations, and (ii) synchronic, decomposing characters into constituent radicals whose combinations
+suggest semantic or phonetic functions.
+The computational challenge is to map oracle bone character instances C to candidate modern
+equivalents in M, the space of modern Chinese characters. This mapping must account for both evolutionary
+trajectories across temporal periods and structural decomposition into meaningful components. Oracle
+bone characters present unique difficulties: extreme graphic variation due to different carvers and media,
+incomplete or damaged forms, and the absence of phonetic annotations that might guide interpretation.
+To address these challenges, the morphological analysis model employs an ensemble of three
+specialized networks, each capturing distinct aspects of character analysis. The glyph evolution network
+(Figure S1B) uses diffusion-based generation, which has been widely proven for its exceptional capability
+in high-fidelity and highly constrained image generation,3 to simulate the historical transformation
+process from ancient to modern forms, learning patterns of stylistic change across script periods. Due
+14
+
+
+to the inherent randomness of images generated by diffusion models, we set multiple random seeds
+to generate several Chinese character images. We then use a Chinese character recognition engine to
+classify these generated images and average the resulting probabilities. The radical evolution network
+(Figure S1C) decomposes characters into constituent elements and reconstructs modern equivalents
+from these components, enabling inference even when complete characters are unattested. The historic
+period evolution network (Figure S1D) incorporates character variants from multiple historical stages,
+including oracle bone script, Bronze inscriptions, Warring States scripts, Seal script, and Clerical script,
+into the learning process, and predicts their corresponding modern forms. Each Expert Model generates
+probability distributions over candidate modern characters, reflecting different analytical perspectives on
+the same input glyph. The ensemble integration follows a confidence-weighted combination:
+𝑝ensemble(𝑚|C) = softmax
+ 3
+∑︁
+𝑘=1
+𝑤𝑘log 𝑝𝑘(𝑚|C)
+!
+,
+(2)
+where 𝑝𝑘(𝑚|C) represents the probability assigned to modern character 𝑚∈M by the 𝑘-th Expert Model,
+and 𝑤𝑘denotes learned model weights. This multi-expert approach emulates the diverse reasoning
+strategies employed in human paleography, where scholars routinely combine structural, historical, and
+compositional evidence to build interpretive arguments.
+The system operates in two stages: first determining whether detected character instances are already
+deciphered (by checking consensus across expert models), then generating ranked candidate interpretations
+for undeciphered instances. Rather than forcing single predictions, the ensemble outputs multiple plausible
+readings with confidence scores, explicitly acknowledging the inherent uncertainty in morphological
+analysis and providing robust inputs for downstream contextual validation.
+Contextual alignment model.
+The contextual alignment model exploits these contexts through large-
+scale retrieval of related inscriptions, followed by neural contextual modeling (Figure S1E). Before
+analysis, the system retrieves all available occurrences of target characters from comprehensive digitized
+corpora, including Jiaguwen Heji, Jiaguwen Moben Daxi, and Jiaguwen Jiaoshi Zongji, ensuring that
+interpretations are evaluated against the fullest possible inscriptional evidence.
+The contextual modeling component employs a BERT-based architecture with transformer blocks,4,5
+chosen for its proven ability to capture deep bidirectional representations. The masked language modeling
+training strategy naturally parallels oracle character restoration scenarios. Given oracle sentences with
+unknown characters marked as <MASK> tokens, the model predicts probability distributions over the
+modern Chinese vocabulary V containing 23,292 characters, given the input sequence X representing the
+entire oracle-bone sentence:
+𝑃( ˆ𝑦= 𝑣| X),
+𝑣∈V,
+(3)
+Training follows a masked language modeling paradigm where a fraction of tokens in deciphered
+oracle sentences are masked, and the model learns to predict them from surrounding context. The training
+loss optimizes:
+𝐿= −
+𝑛
+∑︁
+𝑖=1
+𝑤𝑖log 𝑃( ˆ𝑦𝑖= 𝑐𝑖| X),
+(4)
+where 𝑤𝑖indicates whether token 𝑐𝑖is masked for prediction.
+At inference, the model produces two complementary outputs for undeciphered characters: contextual
+rescoring of morphological candidates based on semantic plausibility, and independent semantic predictions
+from the full vocabulary:
+(
+𝑟score = TopK P(𝑚1, . . . , 𝑚𝑁), 𝑛score
+
+𝑟semantic = TopK P(V), 𝑛semantic
+,
+(5)
+where {𝑚1, . . . , 𝑚𝑁} morphological candidates and P denotes the model’s probability distribution.
+15
+
+
+The system integrates an interpretation component that generates modern-language explanations
+through a two-stage training strategy. Supervised fine-tuning (SFT) teaches structured reasoning with
+explicit separation between analytical steps (<think>–</think>) and final interpretations (<answer>–
+</answer>). Training data includes multiple reasoning paths for each inscription, enabling articulation
+of alternative analytical chains. Reinforcement learning with feedback-derived rewards further improves
+generalization by optimizing a KL-regularized PPO-style objective that balances lexical accuracy,
+measured by BLEU-4 and ROUGE-L, with format consistency.6
+This dual training approach enables the system to aggregate interpretations across inscriptions
+containing identical characters, identifying recurring semantic patterns and variations across contexts.
+The transparent reasoning chains facilitate expert evaluation while significantly reducing manual corpus
+search effort. Through this integrated approach, the contextual alignment model ensures that character
+interpretations are grounded not only in visual similarity but also in actual usage patterns observed across
+the oracle bone corpus. This contextual validation significantly reduces the interpretive space and provides
+essential evidence for downstream philological analysis.
+Philological grounding model.
+Given a candidate interpretation for a target glyph (from morphological
+analysis and contextual alignment), the module (i) expands the query using known variant forms, graphic
+components, and near-synonyms; (ii) retrieves passages from the indexed corpus via our semantic vector
+retrieval model and glyph image retrieval model (iii) normalizes and deduplicates hits across editions,
+aligning to canonical references; and (iv) filters by period and genre to privilege sources with higher
+evidential value (e.g., pre-Qin prose over much later commentaries for core semantics). Each passage
+is stored together with bibliographic metadata, time period, a genre tag, a brief rationale indicating its
+relevance, as well as the structured text produced by PDF parsing.
+Semantic vector retrieval is instantiated with Qwen3-Embedding,7 with passage vectors stored in
+a Qdrant collection configured with an HNSW index and cosine similarity. Glyph image retrieval
+employs DINO v2,8 extracting multi-scale visual descriptors from binarized glyph crops and conducting
+nearest-neighbor search with the L2 metric under per-script normalization.
+Retrieved passages 𝑇are aggregated into a literature-support score:
+𝑆phil(𝑇| 𝑞) =
+∑︁
+𝑐∈𝑇
+𝛼𝑐,𝑞sim(𝑐, 𝑞) auth(𝑇),
+(6)
+where 𝑐is the candidate under evaluation, 𝑞denotes the user query (textual 𝑞text for the semantic model
+or visual 𝑞img for the glyph model), 𝛼𝑐,𝑞utilizes Qwen3-Reranker for a more fine-grained calculation of
+relevance and reliability (in image retrieval, 𝛼𝑐,𝑞is always set to 1), auth(𝑇) denotes the authority of the
+passage 𝑇, and sim(𝑐, 𝑞) uses stored passage vectors to rapidly calculate the similarity between 𝑐and 𝑞.
+To ensure precise and consistent semantics, we define sim by model family:
+sim(𝑐, 𝑞) =
+
+
+simsemantic
+ 𝑐, 𝑞text,
+(semantic retrieval)
+simglyph
+ 𝑐, 𝑞img,
+(glyph retrieval),
+(7)
+where semantic vector retrieval model measures the similarity between the selected span of passage 𝑇and
+the textual query 𝑞text, using context-aware embeddings with synonym and variant-form expansion. The
+glyph image retrieval model measures the graphical similarity between the selected glyph image within
+passage 𝑇and the query image 𝑞img, based on visual features of the character glyph.
+Comprehensive report.
+The comprehensive report represents the final stage of the pipeline. It compiles
+the pre-computed outputs of all preceding modules into a structured decipherment report for each
+undeciphered oracle-bone character. This component performs no additional scoring or adjudication;
+rather, it functions as an integrative reporting interface that organizes and elucidates the collective findings.
+16
+
+
+For each character, the comprehensive report receives the complete set of upstream outputs: the
+initial character sequence and positional information from the rubbing parsing model; candidate modern
+readings, confidence scores, and glyph-evolution evidence from the morphological analysis model; the
+contextually restored sequence, modern-language interpretation, and inferred semantic meaning from the
+contextual alignment model; and the retrieved parallel inscriptions and corroborating historical texts from
+the philological grounding model.
+Using these inputs, the comprehensive report presents three layers of synthesis. First, it summarizes
+glyphic evidence by integrating candidate readings, confidence scores, structural comparisons, and
+evolutionary patterns. Second, it explains the contextual evidence by describing how the candidate
+readings align with the restored inscriptional sequence and its inferred semantic meaning. Third, it
+consolidates broader semantic patterns and external philological validation by incorporating supporting
+inscriptions and relevant historical sources.
+The report concludes with an overall assessment that identifies the most strongly supported interpre-
+tation and its associated confidence level, while explicitly acknowledging any remaining uncertainties.
+Through this process, the structured decipherment report provides epigraphers and historians with a
+transparent, coherent, and rigorously organized synthesis.
+Appendix B. Data preparation and processing
+To support large-scale computational analysis, we constructed the most comprehensive unified corpus of
+oracle bone inscriptions.
+Since the majority of oracle bone–related materials are preserved in forms that are difficult to use
+directly (such as PDFs or image documents), we designed a complete digitization pipeline following a
+paradigm similar to MonkeyOCR.9 First, we perform coarse-grained layout detection and reading-order
+analysis based on PP-StructureV3.10 Second, we carry out fine-grained character detection, classifying
+text lines into three categories: OBS, modern Chinese characters, and other symbols. Finally, we apply
+separate recognition strategies: OBS characters are stored as images for subsequent training and retrieval;
+modern Chinese characters are processed with a radical-based recognition model to enhance generalization
+across nearly 90,000 character classes; and other symbols are handled with a dedicated classifier. Through
+this pipeline, we converted the annotations of oracle bone rubbings, their modern Chinese translations,
+as well as Gulin and other authoritative modern scholarly studies, from PDF and image formats into
+machine-readable structured data.
+Specifically, for the annotations of rubbings and transcriptions, we collected recognition texts from
+the digitized Jiaguwen Moben Daxi and Jiaguwen Jiaoshi Zongji. In addition, we obtained image–ID
+pairs for transcriptions from Jiaguwen Moben Daxi using OpenCV, and collected image–ID pairs for
+rubbings from Jiaguwen Heji through web crawling, and further incorporated publicly available data
+from the OBIMD dataset.11 For the modern language translation component, we assembled a curated
+corpus of inscription–translation pairs drawn from authoritative sources, including scholarly translation
+volumes, expert-annotated corpora, and classical Chinese interpretive texts. These pairs were further
+expanded by incorporating reasoning steps, enabling the development of models that do not merely
+produce translations but also reconstruct the interpretive process. For modern scholarly research, we
+digitized Guwenzi Gulin and Jiaguwenzi Gulin, which contain expert interpretations of ancient scripts,
+along with contemporary research papers. For ancient transmitted texts, we additionally incorporated
+and processed the open-source datasets Classical-Modern and Shuowen Jiezi Dataset. For OBS glyphs,
+we used our previously released datasets HUST-OBC and EVOBC,12,13 as well as the publicly available
+dataset OBIMD. All dataset names, data volumes, and processing methods are provided in Table S3.
+Appendix C. Visualization of AlphaOracle
+To illustrate the complete decipherment workflow of AlphaOracle, we present a detailed case study of
+oracle bone rubbing “屯307” from the Xiaotun Nandi OBS. As shown in Figure S2A, this rubbing
+17
+
+
+Original rubbing
+Sentence segmentation
+Divination record
+Detection
+Digital processing and character detection
+Ordered sentence with recognition
+1
+2
+3
+4
+5
+6
+7
+8
+Undeciphered
+Deciphered
+Morphological analysis networks
+1
+2
+3
+4
+5
+6
+7
+8
+9
+癸亥貞王令秋人宓?
+Contextual alignment networks
+Local 
+structures
+Down
+sampling
+Up
+sampling
+Decipherment block
+Refinement block
+Radical decomposition
+Encoder
+Decoder
+Radical 1
+Radical 2
+⿱
+十
+𠅃
+Proposal A
+Reference
+Down
+sampling
+Up
+sampling
+𝐸𝑐
+𝐸𝑠
+卒
+Proposal B
+Conv Layers
+Encoder
+Decoder
+Glyph evolution network
+Radical reconstruction
+Radical evolution network
+Historical period evolution network
+7 × 7 Conv
+LayerNorm
+1 × 1 Conv
+GELU
+GRN
+Concat
+3 × 3 Conv
+LayerNorm
+Block A
+Block B
+LayerNorm
+2 × 2 Conv
+Block C
+Block B
+Block C
+…
+Classifier
+勞
+Proposal C
+Temporal variants
+Encoder
+Contextual alignment network
+Attention
+Norm
+Forward
+…
+Blocks  × 6
+Inscription
+Mask
+Classification
+head
+…
+…
+Semantics aligned
+Grounding
+Large language model
+Prompt
+Oracle bone research dataset
+Retrieval
+Grounding
+report
+…
+Rretrieved oracle bones
+9
+Input
+勞
+Voting
+A
+B
+C
+D
+Figure S2. Case study on oracle bone rubbing “屯307” (A) Digital processing and character detection. (B)
+Morphological analysis with expert models. (C) Contextual alignment. (D) Decipherment report generation for the
+contested character.
+preserves three divination records: two are relatively brief, whereas the third presents a more complex
+sentence and is well suited to illustrating our analysis workflow. The same example further illustrates
+reading-order recovery under a partially symmetric “Duizhen” layout, as shown in Figure S5.
+The rubbing parsing model systematically segments the original rubbing into three divination records
+and already parsing nine characters in the first complex sentence. Eight are recognized as known forms,
+while position 7 (“ ” in Figure S2B) remains disputed. Subsequently, AlphaOracle will undergo a detailed
+analysis using three modules: morphological analysis, contextual alignment, and philological grounding.
+The morphological analysis stage reveals remarkable convergence across all three expert models (see
+Figure S2B). The glyph evolution network detects structures consistent with the semantics of labour,
+suggesting work by lamplight. The radical evolution network decomposes the graph into recognisable
+parts and assigns it to “卒”. The historical period evolution network traces cognate forms in bronze
+inscriptions and later scripts, linking them closely to “勞”. Despite the radical network’s discordant call,
+the three-model ensemble favours “勞” as the most parsimonious reading, providing a strong preliminary
+consensus for contextual verification. Early scholarship typically read the graph as “卒”, but recent
+revisions favour “勞”.
+18
+
+
+As shown in Figure S2C, contextual alignment transforms this morphological hypothesis into a
+corpus-wide investigation. The system retrieves ten oracle bone fragments from the comprehensive
+digitized collections (specimens 33473, 33535, 34656, 34732, 34781, 34800, 35554, 35560, 35561,
+and 35562) containing visually identical or highly similar character forms. By extracting the relevant
+sentences and applying masked semantic alignment, the module tests whether “勞” produces coherent
+interpretations across diverse contexts. These examples almost all point to the same usage “在
+勞卜"
+(divination was performed in the tall ancestral temple at [Lao]). The target inscription “屯307” itself
+reconstructs as “令秋人宓勞" (Instruct the Qiu clan to subdue the area of Lao). The term is consistently
+used as a toponym or ethnonym across all retrieved contexts. In conjunction with the morphological
+analysis, this suggests a social reality in which the local tribe required pacification or relief due to popular
+hardship.
+The philological grounding module (see Figure S2D) extends this analysis by consulting authoritative
+scholarly resources, retrieving the top sixteen relevant studies from the comprehensive literature database.
+These include Guwenzi Gulin, Volume 10, Page 429 Qiu Xigui’s Explanation of Bi, and Pan Yunzhong’s
+The Formation and Development of Basic Chinese Vocabulary. The retrieved literature suggests that “勞”
+in oracle bone inscriptions primarily functioned as a toponym. Over the course of historical evolution, its
+meaning gradually developed into that of diligence and labor. Furthermore, Qiu Xigui argues that “ ” in
+oracle bone inscriptions cannot be simply identified as “卒”.
+This systematic evidence integration demonstrates how AlphaOracle transforms interpretive challenges
+into structured analytical workflows. Rather than relying on isolated visual similarity or expert intuition, the
+framework assembles converging evidence from morphological plausibility, distributional consistency, and
+philological continuity. The resulting interpretation of 屯307 is that it records a divination concerning the
+Shang king’s order for the Qiu people to pacify a place called Lao, illustrating how computational analysis
+can illuminate both linguistic structure and historical content. By maintaining explicit documentation
+of analytical steps and uncertainty levels, the system provides a transparent foundation for scholarly
+evaluation while advancing understanding of Shang-period strategic concerns and religious practices.
+Representative user-interface views for rubbing processing, morphological analysis, contextual alignment,
+and philological grounding are provided in Figure S6.
+Furthermore, AlphaOracle disambiguates 22 additional contested oracle bone variants, offering fresh
+insights into the writing practices and interpretative traditions of the Shang dynasty (see Figure S7 and
+Figure S8).
+Appendix D. Assessment methods
+This study aims to simulate an authentic oracle bone script decipherment workflow. The assessment
+process consists of three complementary setups.
+Morphological analysis.
+To evaluate the model’s ability to recognize and generalize to previously
+unseen characters, we partitioned the dataset into a training set, a validation set, and a test set based
+on OBS character categories (with a ratio of 9:0.5:0.5). First, the model was trained on the training
+set to capture morphological features of known characters. Second, ensemble selection was guided
+by performance on the validation set, which contained character classes not present during training.
+Finally, the model’s core decipherment capability was verified on the test set, also consisting of unseen
+characters. Specifically, the dataset was split as follows: TRAIN: 1577 categories, 148,730 samples; VAL:
+87 categories, 6,748 samples; TEST: 88 categories, 8,032 samples.
+Contextual alignment.
+Constrained by the vocabulary size of the language model, we divided the
+dataset into a training set and a test set according to sample counts. The model was trained to perform
+contextual alignment on the training set, and its accuracy was then measured on the test set. This allowed
+systematic assessment of the system’s ability to leverage inscriptional context in supporting character
+19
+
+
+interpretation. To evaluate the capability of the interpretation model, the Jiaguwen Jingcui Shiyi Dataset
+was split into a training set and a test set, with 200 samples for testing and 1,300 samples for training.
+First, the model was fine-tuned on 1,200 samples using SFT, enabling it to initially acquire the ability to
+perform interpretation based on a chain-of-thought. Next, 100 samples were used with reverse GRPO
+to enhance the model’s stability on unseen data. Finally, the model’s performance on the test set was
+measured using BLEU, ROUGE, and METEOR metrics.
+Expert evaluation.
+Beyond automated benchmarks, we conducted an expert study to assess the system’s
+practical value under real scholarly review. A panel of specialists (86) in oracle bone studies participated
+anonymously to protect privacy. Experts engaged with the system across multiple tasks, including
+analyzing rubbings containing undeciphered characters, evaluating candidate glyph interpretations, and
+examining retrieval results from the contextual and philological modules. Feedback was collected both on
+the plausibility of proposed readings and on the usability of evidence bundles generated by the system.
+Experts were also asked to assess the extent to which the system could reduce the time required for
+comparable analyses, in order to evaluate its potential to improve efficiency in scholarly workflows. This
+evaluation complements quantitative metrics by aligning assessment with the expectations and practices
+of professional paleographers.
+Human evaluation for interpretation quality.
+To further strengthen the objectivity of interpretation
+evaluation, we introduce an additional blind human assessment protocol, termed the human arena.
+This evaluation specifically targets the accuracy of generated interpretations while implicitly penalizing
+over-interpretation.
+The evaluation follows a Turing-test-inspired design. As shown in Figure S3, each expert is presented
+with the original oracle bone rubbing image and its corresponding reference transcription. Four candidate
+interpretations, generated respectively by GPT-5, Gemini 2.5 Pro, DeepSeek, and our method, are
+displayed in a randomly shuffled order with anonymous attribution. Experts are required to select
+the interpretation that best matches the reference semantics. No external materials or digital tools are
+permitted during evaluation, ensuring a strictly blind setting free from source bias.
+To ensure the rigor and authority of the human evaluation, we invited 21 senior scholars specializing
+in oracle bone script research to participate. Each expert independently evaluated 10 randomly sampled
+interpretation instances, yielding a total of 210 judgments.
+The results are presented in Figure S4. Our method achieved the highest preference rate of 45.2%,
+followed by GPT-5 (7.1%), Gemini 2.5 Pro (12.9%), and DeepSeek (34.8%). This demonstrates that our
+system’s interpretations are most consistently aligned with expert-judged quality standards among all
+compared methods.
+It is also worth reporting the qualitative feedback provided by the participating scholars, which offers
+valuable insights into the current limitations of all systems:
+• Several experts noted that for a small number of inscriptions, none of the four model outputs were
+satisfactory. One expert specifically recommended consulting pp. 160–166 of Collected Works
+of Qiu Xigui: Oracle Bone Inscriptions Volume for more nuanced readings of certain contested
+characters.
+• Some experts observed that certain candidate interpretations exhibited no substantive differences
+from one another.
+• Multiple scholars pointed out that a considerable number of oracle bone inscriptions still lack
+scholarly consensus on their readings, reflecting the inherent ambiguity of the source material rather
+than a deficiency of any particular model.
+20
+
+
+Figure S3. Interface of the Turing-test-inspired human arena for blind evaluation Experts are presented
+with the original oracle bone rubbing, a reference transcription, and four anonymized candidate interpretations in
+randomized order. An optional free-text field allows experts to provide their own readings.
+Figure S4. Results of the human arena blind evaluation Evaluation by 21 senior oracle bone script scholars (210
+total judgments). Our method achieves the highest expert preference rate of 45.2%.
+• Experts suggested adding an option for evaluators to input their own interpretation when none of
+the candidates is deemed adequate. We have incorporated this as an optional free-text field in the
+revised evaluation interface.
+• Notably, some experts observed that certain reference texts from Erta Essence Interpretations
+21
+
+
+themselves contain errors. When the reference transcription is incorrect, the “translation” inevitably
+follows suit (regardless of the model used). This reveals the compounding effect of upstream
+annotation quality on downstream evaluation.
+These observations collectively affirm that our system is not intended to replace domain experts,
+but rather to serve as a powerful assistive tool. From a technical standpoint, the Human Arena results
+provide strong evidence that our method achieves meaningful progress in oracle bone script interpretation,
+producing outputs that domain specialists recognize as the highest quality among current automated
+approaches.
+Appendix E. Detailed expert profile and evaluation metrics
+During the testing phase of AlphaOracle, 86 domain experts and doctoral researchers participated in
+evaluating the system. To encourage candid and unbiased feedback, the survey was conducted under strict
+anonymity and data privacy commitments. Given the highly specialized and concentrated nature of the
+oracle bone research community, disclosing granular demographic data (such as specific institutional
+affiliations or exact years of experience) could inadvertently compromise participant anonymity. However,
+to ensure a balanced evaluation, we recorded the broad research domains of the 86 evaluators. Furthermore,
+the evaluation metrics assessed the system’s overall helpfulness, efficiency improvement, and performance
+across four core functionalities using a 5-point Likert scale, where 1 is the lowest and 5 is the highest.
+The detailed professional domain distribution of the experts and the aggregated questionnaire results
+are comprehensively presented in Table S1.
+Table S1. Detailed evaluation metrics and questionnaire results
+Evaluation Metric /
+Questionnaire Item
+Evaluation Results & Distribution
+(N=86)
+Q1: Field of Work
+Oracle Bone/Ancient Texts: 36.17% (31)
+Computer Science/AI: 38.30% (33)
+Other Humanities/Social Sciences: 17.02% (15)
+Other STEM: 8.51% (7)
+Q2: Helpfulness for
+deciphering Oracle Bones
+Very helpful: 40.43% (35)
+Quite helpful: 38.30% (33)
+Somewhat helpful: 19.15% (16)
+Unclear/Cannot evaluate: 2.13% (2)
+Little to no help / No help: 0% (0)
+Q3: Efficiency improvement
+/ Time saved
+80%-100% efficiency gain: 23.40% (20)
+70% efficiency gain: 44.68% (38)
+50% efficiency gain: 17.02% (15)
+30% efficiency gain: 10.64% (9)
+10% efficiency gain: 2.13% (2)
+0% efficiency gain: 2.13% (2)
+Q4: Rating for “Rubbing
+Copy Analysis” (1-5)
+Avg: 4.20 – 5: 46.81% (40), 4: 38.30% (33),
+3: 8.51% (7), 2: 2.13% (2), 1: 4.26% (4)
+Q5: Rating for “Single
+Character Analysis” (1-5)
+Avg: 4.44 – 5: 57.45% (49), 4: 31.91% (28),
+3: 8.51% (7), 2: 2.13% (2), 1: 0% (0)
+Q6: Rating for “Single
+Character Retrieval” (1-5)
+Avg: 4.37 – 5: 57.45% (49), 4: 25.53% (22),
+3: 14.89% (13), 2: 2.13% (2), 1: 0% (0)
+Q7: Rating for “Related
+Literature Query” (1-5)
+Avg: 4.01 – 5: 42.55% (37), 4: 31.91% (27),
+3: 14.89% (13), 2: 4.26% (4), 1: 6.38% (5)
+22
+
+
+Appendix F. Training details
+To ensure the reproducibility of AlphaOracle, we provide the implementation details of each component
+as follows.
+Rubbing parsing model consists of rubbing parsing model and glyph analysis model. In rubbing
+parsing model, the detection and recognition model was trained on OBIMD dataset and Oracle Character
+Detection Dataset to enhance recognition robustness across different rubbing styles. It used ResNet-50 as
+the backbone, with a decoder consisting of 6 layers and 900 query tokens. The optimizer was AdamW,
+with an initial learning rate of 2 × 10−4, a weight decay of 1 × 10−4, and a learning rate factor of 0.1.
+Gradient clipping was applied with 𝐿2 ≤0.1. The learning rate decayed by a factor of 0.1 at the 30th epoch
+following a Multi-Step schedule, and remained unchanged during other stages. Training was conducted
+for a total of 100 epochs. Input images of size 1024 × 1024 were processed using Large-Scale Jitter (LSJ)
+augmentation with random scaling, cropping, flipping, and fixed white padding. Moreover,the sorting
+model was trained on OBIMD dataset and used a fixed learning rate of 1 × 10−4 during the optimization
+stage, with a per-GPU batch size of 4, resulting in a total effective batch size of 32. The hidden feature
+dimension of the main network was set to 128, and the output dimension was also 128. The graph learning
+module applied regularization terms with 𝛾= 1 × 10−4 and 𝜂= 1.0, and introduced a 128-dimensional
+graph representation projection space. The message-passing component adopted a 2-layer GCN structure
+to fully capture the graph topology information. The model was trained for a total of 100 epochs.
+Morphological analysis models is trained on HUST-OBC, EVOBC and OBIMD datasets to ensure
+comprehensive coverage of diverse glyph styles and variations. Among them, OBSD was trained using
+the Adam optimizer with a weight decay of 10−4, 𝛽1 = 0.9, and 𝛽2 = 0.999. During training, the learning
+rate was set to 2 × 10−5, and the batch size was 8. Each batch contained 8 patches of size 64 × 64, and
+the model was trained for 300 epochs. The entire training process spanned over 2 weeks. And P3 used
+ResNet-50 as the foundational backbone network. For the Transformer components, both the encoder and
+decoder were structured with six layers and featured eight attention heads. Optimization was achieved
+through the AdamW optimizer, starting with an initial learning rate of 5 × 10−4, which was linearly
+decreased to a minimum of 1 × 10−6. The model was trained with a batch size of 256 for 100 epochs.
+Meanwhile, EVCS used the AdamW optimizer with an initial learning rate 𝑙𝑟= 1 × 10−3, a weight decay
+coefficient of 0.05, and momentum parameters 𝛽1 = 0.9 and 𝛽2 = 0.999. The learning rate underwent a
+linear warm-up over the first 20 epochs (starting from 0.1%), and subsequently decayed to a minimum
+value of 1 × 10−5 following a cosine annealing schedule. Training was conducted for a total of 300 epochs;
+each mini-batch consisted of 108 images of size 128 × 128, with data augmentation strategies including
+random scaling, cropping, flipping, and illumination perturbations.
+Contextual alignment model is composed of contextual restoration model and interpretation model.
+Contextual restoration model trained on the OBIMD and Jiaguwen Moben Daxi Dataset. The model
+adopted the AdamW optimizer with a weight decay coefficient of 0.01 and an initial learning rate of
+3 × 10−4. A cosine learning rate scheduling strategy was used to gradually decay the learning rate
+throughout the training process, with a total of 50 epochs. For masked language modeling, 15% of the
+tokens in the input sequence were selected for prediction, of which 80% were replaced with the [MASK]
+token, 10% were replaced with random tokens from the vocabulary, and the remaining 10% were left
+unchanged. Interpretation Model used Jiaguwen Jingcui Shiyi Dataset for training. For the main system,
+we selected Qwen2.5-7B as the default base model. To assess backbone robustness, we additionally
+instantiated the same interpretation pipeline with Llama3.1-8B-Instruct and Ministral-8B-Instruct. The
+training processes were completed based on LLaMA-Factory and open-r1 for SFT and GRPO, respectively.
+Unless otherwise noted, the same data split, optimization recipe, and decoding settings were used across
+all three backbones. During training, a batch size of 8 and 10 training epochs were set for SFT, and a batch
+size of 16 and 40 training epochs were set for GRPO. The inference temperature was set to 0.9, allowing
+parallel generation of 16 candidate answers. A fixed random seed of 42 was used for reproducibility. The
+experimental results for the three models are shown in Figure S2.
+23
+
+
+Table S2. Performance of different language-model backbones on the interpretation task
+Model
+BLEU
+ROUGE
+METEOR
+Qwen2.5-7B
+0.491
+0.586
+0.659
+Llama3.1-8B-Instruct
+0.441
+0.547
+0.614
+Ministral-8B-Instruct
+0.418
+0.520
+0.596
+Philological grounding model is trained using a curated corpus comprising OBIMD, Classical-
+Modern, Shuowen Jiezi dataset, Jiaguwen Moben Daxi dataset, Guwenzi Gulin dataset, Jiaguwenzi Gulin
+dataset, Jiaguwen Jiaoshi Zongji, and Jiaguwen Heji dataset. The model adopted the AdamW optimizer
+(𝛽1 = 0.9, 𝛽2 = 0.95) with an initial learning rate of 1 × 10−4 and a weight decay coefficient of 0.04. The
+learning rate followed a cosine annealing schedule, decaying from 1 × 10−4 to 1 × 10−6, with a warm-up
+period of 10 epochs; the weight decay was updated by a synchronized cosine scheduler, with a minimum
+value of 0.04. The training was configured for 5 epochs with a batch size of 48, using 8 data loading
+workers, pinned memory, persistent loaders, and a prefetch factor of 2.
+Repository contents.
+The release includes: (i) modular training/inference code for the three core
+modules, namely Morphological Analysis, Contextual Alignment, and Philological grounding, within
+which all supporting models (e.g., detection/recognition/sorting for rubbings, glyph-analysis ensemble,
+contextual restoration, inscription-level interpretation utilities, and historical document retrieval) are
+implemented; (ii) pretrained weights for all released components; (iii) unified configuration files; (iv) data
+schemas and parsers for rubbings, transcriptions, and parallel interpretation pairs; (v) evaluation scripts
+(component-wise and end-to-end), ablation switches, and bootstrapped reporting utilities; (vi) annotation
+and curation guidelines; and (vii) a model description document, including intended use, limitations, and
+known failure modes.
+Reproducibility.
+A live demo provides end-to-end reproduction of the AlphaOracle pipeline at http:
+//vlrlabmonkey.xyz:7685/?lan=en. For local runs, we include minimal fixed-seed scripts and
+configs in the repository.
+Data access.
+For copyrighted or licensed sources (e.g., large-scale rubbings and classical texts), we
+redistribute only derived indices/metadata and provide data scripts to recreate inputs from publicly
+available or institution-licensed editions. We do not redistribute the original high-resolution images or
+scans. Our data usage aligns with the principles of fair use as outlined in the Copyright Law of the People’s
+Republic of China. Specifically, our work involves limited use of published materials for research purposes,
+without affecting the normal exploitation of the original works or prejudicing the legitimate rights of
+copyright holders. All released materials consist solely of derived resources (e.g., indices, metadata,
+annotations, and processed representations) generated through our pipeline for non-commercial academic
+use, and are not intended to substitute for the original sources. Researchers seeking access to the original
+images should obtain them directly from the corresponding authorized institutions, subject to the terms and
+conditions of those sources. The online demo (http://vlrlabmonkey.xyz:7685/?lan=en) provides
+an interactive demonstration of the workflow, while additional documentation and usage instructions are
+available in the GitHub repository https://github.com/Yuliang-Liu/AlphaOracle.
+The framework is released under the Apache license, and we welcome community feedback, issue
+reports, and contributions via pull requests.
+24
+
+
+Appendix G. Reading-order parsing for “Duizhen”
+Oracle bone inscriptions on plastrons often exhibit non-linear spatial organization, including partially
+symmetric “Duizhen” layouts. In our rubbing parsing module, such cases are handled within the same
+graph-based formulation used for ordinary layouts. Specifically, all detected character instances are
+connected in a complete graph, and the graph neural network predicts sentence roles and pairwise
+adjacency relations from character categories and spatial encodings. Therefore, the model does not rely
+on hand-crafted rules for mirrored or non-linear arrangements, but instead learns reading-order transitions
+directly from annotated examples.
+For characters separated by cracks or visually discontinuous regions, our method does not perform
+physical fragment rejoining. It operates on rubbings that have already been rejoined and collated in
+authoritative digitized collections. Accordingly, adjacency prediction is based on the final expert-collated
+two-dimensional layout of the rubbing.
+Figure S5 shows a representative “Duizhen” example from “屯307”. The rubbing contains three
+inscriptional sequences: (1) “癸亥貞王令秋人宓勞”, (2) “勿宓三”, and (3) “不大出”, where (1) and
+(2) form a typical “Duizhen” pair. Despite the partially symmetric arrangement, the model correctly
+separates the three sequences and recovers the reading order within each sequence.
+Figure S5. Visualization of the reading-order parsing result for “屯307” The rubbing contains three inscriptional
+sequences, namely (1) “癸亥貞王令秋人宓勞”, (2) “勿宓三”, and (3) “不大出”, where (1) and (2) constitute a
+typical “Duizhen” pattern. Red boxes indicate the predicted sentence-level segmentation, while blue boxes and
+their indices represent the recovered character order within each sequence. The example shows that the proposed
+model can correctly distinguish multiple sequences and recover their internal reading order even under partially
+symmetrical and non-linear layouts.
+Appendix H. User interface
+To make the practical usage of AlphaOracle clearer to readers, we provide representative screenshots
+of the system interface in Figure S6. Figure S6A shows the rubbing processing interface, where the
+system performs character detection, recognition, sentence segmentation, and intra-sentence ordering on
+oracle bone rubbings. Users may further select specific sentences or individual characters of interest for
+downstream analysis. Figure S6B shows the morphological analysis interface, where the system presents
+morphological characteristics and diachronic evolution evidence for a target character. Figure S6C shows
+the contextual alignment interface, where visually similar glyphs are retrieved and displayed in their full
+rubbing or transcription contexts, allowing researchers to inspect parallel occurrences across inscriptions
+and view corresponding modern-language translations for comparison. Figure S6D shows the philological
+25
+
+
+A
+B
+C
+D
+Figure S6. Interface demonstration of four major functions in AlphaOracle (A) Rubbing Processing. (B)
+Morphological Analysis. (C) Contextual Alignment. (D) Philological Grounding.
+grounding interface, where the system retrieves relevant discussions from ancient classical texts and
+modern scholarship based on candidate readings; users can further trace specific literature sources and
+examine the original analyses. Together, these interfaces illustrate how AlphaOracle supports evidence
+inspection, cross-source comparison, and scholar-centered interactive exploration during decipherment
+research, with the results presented as different views of the system’s comprehensive decipherment
+report. In practice, the online demonstration system provides additional interactive capabilities beyond
+the automated workflow described in the paper, enabling users to browse retrieved evidence more flexibly,
+inspect alternative contexts, and explore the system’s analytical outputs.
+Appendix I. Limitation
+Many graphs admit multiple context dependent readings, and some likely functioned as clan names,
+personal names, or place names that did not persist into later traditions. In addition, many forms are
+hapax, damaged, or unevenly represented in digitized corpora, and orthographic variation across periods
+and workshops further increases uncertainty. These factors may bias retrieval and modeling, so modern
+language outputs should be treated as hypotheses for expert adjudication rather than definitive conclusions.
+This challenge is especially acute for characters with extremely limited occurrences or severe physical
+damage, where sparse contextual evidence weakens the reliability of distributional analysis. AlphaOracle
+partially mitigates this limitation through complementary evidence sources: morphological analysis relies
+on the visual and structural properties of individual characters rather than frequency alone, allowing rare
+forms to be compared with deciphered characters through shared components and broader diachronic
+evolution patterns, while the philological grounding module can retrieve visually similar forms from
+bronze script, seal script, and later materials to provide additional cross period references. At the same
+time, AlphaOracle explicitly flags low confidence cases instead of presenting them as definitive readings.
+Some characters, especially proper nouns whose referents have been lost, may remain resistant to full
+decipherment by any method. We therefore view AlphaOracle not as a system that resolves all such cases,
+26
+
+
+but as one that organizes partial evidence and supports expert judgment more efficiently.
+In addition, the philological grounding module relies on a curated literature base whose reliability
+depends on the quality and currency of the underlying sources.
+The current corpus, comprising
+approximately 23,755 publications, books, and reference materials, is primarily drawn from expert-
+recommended, authoritative, and publicly recognized scholarly sources. AlphaOracle adopts a human-
+in-the-loop update mechanism, through which outdated or controversial materials can be removed or
+deprioritized, while newer scholarship can be incorporated over time. Since there is often no universal
+standard for determining which interpretation is definitively correct in this domain, the system is intended
+to provide source indexing, evidence aggregation, and comparative summaries across multiple scholarly
+viewpoints rather than final judgments. This design helps experts review relevant evidence more efficiently,
+while final interpretive decisions remain with human experts.
+Moreover, uneven digitization quality and incomplete corpora dataset bias may affect AlphaOracle
+in several ways. Characters or inscriptions that are better preserved, more frequently studied, or more
+heavily represented in digitized corpora may receive stronger contextual support and therefore more
+confident interpretations, while rarer or less well represented materials may be disadvantaged. In addition,
+biases in the existing philological literature may shape retrieval results, since some scholarly traditions
+or interpretive perspectives are more extensively documented than others. Digitization quality may
+also introduce uneven effects across character types, as forms with fine strokes or severe damage are
+more vulnerable to recognition errors. These factors may influence both retrieval and modeling, and
+therefore the system’s outputs should be interpreted cautiously as evidence supported hypotheses rather
+than definitive conclusions. In addition, this study does not explicitly model the Five-Period division of
+oracle bone script due to the limited availability of large-scale period-labeled data, and incorporating such
+fine-grained periodization remains an important direction for future work.
+27
+
+
+Comprehensive analysis results of single characters 
+provided by the AlphaOracle
+Proposal
+Result
+Undeciphered
+OBC
+The character '⾱' might be used as a person's name or an official's title (such as a virtuous person), a place name, an attribute 
+related to sacrifices, the name of livestock or sacrificial offerings, a location for weather inquiries, etc. Its specific meaning 
+depends on the context within the sentence: when related to the subject of divination, it is more likely to be a person's name or 
+an official title; when related to weather, cattle, sacrificial offerings, or locations, it likely refers to a place name or a 
+characteristic of a thing; when related to ritual activities, it may also refer to the object of worship or relevant sites.
+韋
+In summary, in early texts and oracle bone script contexts, the oracle bone character '䆁' mainly exhibits two semantic 
+characteristics: first, it frequently appears at the end of sentences in oracle bone inscriptions, often functioning as a particle 
+indicating a question or conjecture, equivalent to the modern Chinese '吗', '么', or '还是'. It is commonly used in sacrificial and 
+divinatory statements to express uncertainty about the outcome of events, continuity, or further hypothetical scenarios. Second,
+in extant literature and some scholarly studies, '䆁' is also believed to be related to sacrificial rituals, ritual objects, or clan 
+emblems, sometimes used as the name of an object, the designation of a ritual vessel, or a title for a particular clan or individual. 
+Since the academic community has not reached a consensus, the original meaning of '䆁' remains highly debated. However, its 
+primary functions can be summarized as indicating questions, continuity, or connections to sacrificial practices, and its specific 
+meaning should be analyzed according to context and the relevant unearthed texts.
+䆁
+Based on an analysis of the oracle bone script forms of the character, the context of rubbings, and transmitted historical texts, 
+the original meaning of the oracle bone form of the character “奠” was "to offer wine in a sacrifice," that is, to solemnly place 
+wine or other sacrificial offerings on the altar or the ground to present to deities or ancestors. This was a central action in 
+ancient sacrificial rituals. Therefore, in oracle bone inscriptions, “奠” was often used as a verb, indicating actions such as 
+"performing a sacrificial offering," "presenting," or "dedicating," and could also be used as a noun to refer to the sacrificial
+event itself, the location of a sacrifice, offerings, or even the target of the ritual. Additionally, it was used in extended meanings 
+to denote administrative divisions or official titles. Its core semantic concept revolves around "offering and placing through 
+ritual to honor and appease the gods, ancestors, or specific individuals," often involving, according to ritual requirements,
+gathering offerings, personnel, assigning positions, and determining geographic or administrative areas. Over the course of 
+history, “奠” evolved from containing the sacrificial connotations of "placing and offering" to more abstract meanings such as 
+"stabilizing" or "establishing," becoming an important ancient character in Pre-Qin Chinese that carries religious, 
+administrative, and symbolic dimensions.
+奠
+Based on an analysis of the character forms, contexts, and transmitted texts across the three stages of oracle bone inscriptions, 
+the character '勞' in oracle bone divination contexts mainly referred to specific place names or activity sites, often related to 
+military expeditions, hunting, and similar matters, and did not signify diligent labor. In later texts and in the evolution of the 
+character, '勞' developed from its initial association with leather clothing and physical labor to describing human physical 
+exertion, serving as a unit for measuring the performance of officials and craftsmen, and gradually acquired abstract meanings 
+such as diligence, social responsibility, and commendation of performance. Overall, in the oracle bone inscriptions of the 
+ancient period, the meaning of '勞' was primarily spatial, referring to place names, while its core meanings related to labor, 
+diligence, and achievement were established in later periods, showing a historical evolution from concrete to abstract and from 
+proper noun to general use.
+勞
+This oracle bone character can mainly refer to the following in different contexts: First, it can indicate place names, states, or 
+hostile forces (for example, “克(this character)” means to attack, conquer the place, or overcome hostile forces); second, it can 
+represent illnesses or physiological phenomena (such as “ear disease” or “tinnitus”); third, as a derivative of place names, it can 
+refer to specific areas or populations, such as “Ear Land” or “Ear People”; fourth, (derived from “ear”) it can be associated with 
+hearing, listening, or information, appearing in contexts like “聽” (to listen) and “聞” (to hear). Depending on the context, the 
+character primarily refers to place names or states, but it may also carry connotations of illness, sensory perception, or 
+information reception, and its specific meaning needs to be determined based on the context.
+耳
+The character '⾍' in oracle bone inscriptions originally represented an abstract pictograph of small-bodied, snake-like animals. 
+In early times, it primarily referred to insects, snakes, and other small creatures, gradually extending to signify groups of
+animals, and even being used as personal names, clan names, or as symbols for certain social organizations or ancestral deities.
+At the same time, in the contexts of fields and agricultural rituals, '⾍' was often associated with pest infestations and field 
+calamities, reflecting ancient people's concerns about disasters or misfortune. Overall, in oracle bone inscriptions and pre-Qin
+literature, '⾍' not only represented the abstract image of small animals but also encompassed meanings related to animal 
+ancestors, social symbols, and manifestations of disaster, illustrating the rich imagination and varied applications of the concept 
+of '⾍' in aspects ranging from daily life and religious beliefs to social organization.
+⾍
+The character 萈has several main meanings in different oracle bone script contexts. Most commonly, it is related to sacrificial 
+rituals, referring to certain sacrifices, ceremonies, prayers, or collective activities; in these contexts, it sometimes indicates 'not 
+carried out' and sometimes 'conducted.' When describing celestial phenomena, the character 萈refers to the sun or moon being 
+obscured, dim weather, or unusual natural events. In hunting contexts, it denotes hunting, capturing, or field hunting activities. 
+Therefore, this oracle bone character can represent significant sacrificial events or certain collective rituals in different contexts, 
+and it can also generally refer to obscuration, dimness, unusual celestial phenomena, or hunting and capturing actions.
+萈
+Based on an analysis of the shape of oracle bone characters, the context of rubbings, and transmitted literature, “罝” primarily 
+represents the act and tools of catching animals using nets or traps. Its original pictographic depiction illustrates setting up a net 
+to catch animals, particularly small animals like rabbits. Later, its meaning generalized to include tools for hunting, capturing 
+animals, and even obtaining or acquiring something. In oracle bone divinations, it often appears in activities such as field 
+hunting, sacrificial rites, and patrol hunts, frequently involving divinations concerning the success of capturing prey. In context, 
+it can refer both to the specific action of catching with nets and more generally to capturing or seizing. Surviving literature 
+supports its basic meaning of 'setting nets to hunt' and emphasizes its connection with actions like 'tying' and 'binding.' The 
+mainstream scholarly view opposes interpreting it as 'spinning,' asserting that '罝' is directly related to nets and hunting, 
+representing a specialized character for the ancient practice of capturing animals using tangible silk-thread nets.
+罝
+Combining the above, in actual contexts the oracle-bone character “履” on the one hand denotes the performance or execution 
+of ritual activities, such as “holding a sacrifice.” On the other hand it retains the sense of “stepping on,” “walking,” sometimes 
+abstractly extended to “behavior” or “to follow the correct path.” In sacrificial usage, it is often related to whether a ceremony 
+is performed according to rite, whether one participates in the sacrifice, reflecting the meaning of fulfilling and complying. The 
+two meanings may intersect in practical usage, depending on which aspect the context emphasizes.
+履
+In summary, in various contexts, the core meaning of this oracle bone text is “梦⻅、梦到,” “在梦境中遇到、看到某⼈、某
+物、某地、某事.” It can be used to narrate the content of a specific dream, and it can also serve as the key verb in divination 
+to verify dream omens or to inquire about good or ill fortune.
+夢
+Overall, from the contexts of the rubbings above, this oracle bone character mainly appears in divinatory texts as the general 
+reference to the “things seen in the dream, the people seen, the matters encountered.” It can represent deities, ancestors, 
+officials, or ritual objects seen in the dream, and can also broadly refer to animals, objects, natural phenomena, or even specific 
+events or anomalies in dream content; it is the core term for the general reference of dream content. Therefore, in different
+contexts the character carries meanings of persons, objects, or symbolic events, and also plays the overarching role as the 
+dream content witnessed, and depending on the exact sentence, bears the syntactic role of the “content that is dreamed,” 
+whether referring to a person, material, or abstract symbolic meaning.
+夢
+Figure S7. Case study on OBS
+28
+
+
+Comprehensive analysis results of single characters 
+provided by the AlphaOracle
+Proposal
+Result
+Undeciphered
+OBC
+Overall, across the various rubbings and in different contexts, this oracle-bone character appears in connection with a class of
+specialized officials who perform integrated civil-religious functions such as administration, registries, record-keeping, 
+sacrifices, and assistance. It can refer to a class of people with such duties or to a specific individual of that type (e.g., “史⼄”); 
+the exact meaning depends on context—whether generic or specific. Sometimes it emphasizes recording and managing, issuing 
+commands, and reporting in governance; other times it emphasizes sacrifices and ritual activities. The overall connotation is
+that of the史官, i.e., the official responsible for record-keeping, sacrifices, and administration.
+史
+Taken together, in the semantic sense the 途character in oracle bone script embodies a dual nature as both action and proper 
+name: on one hand, in ritual, divination, and other contexts it expresses actions such as encountering, reaching, and similar
+movement, reflecting the early core sense of “moving along to reach a destination”; on the other hand, when paired with clan 
+names, personal names, place names, or official titles, 途also functions as a proper noun to designate specific groups, offices, 
+or geographical entities. Extant literature and scholars’ perspectives further enrich its interpretation, holding that its basic sense 
+is “to walk along a road, to finally arrive,” and with the evolution of eras, different texts and glyphs show mixing and 
+borrowing. Overall, in the context of oracle bone script, 途can denote actual movement, as well as serve as a sociopolitical 
+proper-name character to designate populations, places, or official titles, carrying implications of “moving forward, arriving” 
+and “identity, path.” The precise meaning needs to be determined by the context and the form of the character.
+途
+Taking all contextual analyses together, this oracle-bone character, in different actual usage environments, may have the 
+following meanings: (1) a specific ritual activity or list of rites; (2) possibly a place name, field, or ritual site; (3) ritual objects, 
+deities, or ancestor-related matters; (4) occasionally may indicate a specific ethnic group or identity of a role. These senses are 
+all inferred from the particular sentence, collocation, or subject–object relationships; its actual meaning depends on the content 
+of the rubbings and is not simply confined to a single category.
+王
+In short, these oracle bone examples show that in different contexts the word mainly refers to hunting, field hunting, or ritual
+archery rites (verb usage), occasionally involving sacral aspects, personnel allocation, or association with a specific place. 
+Taken together, the core meaning and symbolic or practical sense of “⼷”—the hunting, shooting, or archery activities, places, 
+or related participants—are tightly linked; at times it extends to core actions in ritual or sacrificial contexts, place names, or 
+personal names.
+⼽
+Based on analyses of the form, context, and surviving literature, the oracle bone script “罩” has multiple meanings. Depending 
+on the specific context and the construction of its graphic form, its meanings can include: as a verb, expressions of action such 
+as “降,” downward movement, onset, etc.; it can also express abstract senses of “protection,” “covering,” “concealment.” 
+Related literature and rubbings show that it is sometimes connected with hats, headscarves, helmets or other head coverings or 
+protective gear; in some cases it also refers to place names, sacrificial utensils, or quantities of livestock or offerings. Overall, 
+the oracle bone script “罩” is a semantically rich character with diverse usages; its exact meaning must be determined in light of 
+the divinatory context, the referent, and the action involved. It is not limited to the later sense of “to envelop/cover,” but also 
+carries multiple layers including action, ritual, place-names, and blessings or descent, among other connotations.
+罩
+Overall, in the Shang dynasty oracle inscriptions, the “旨” may refer to: the king or noble’s command, will, or instruction; the 
+official will or the executor among scribes, nobles, ritual officers; a certain category of objects or offerings; decisions or inquiry 
+contents related to specific events. In Shang dynasty divination inscriptions, it not only carries the authoritative color of
+actively issuing commands or directives, but can also denote a named executor or category. The meanings vary with context; it
+can function as a verb (to issue commands, to be commanded, to issue orders) and also often as a noun (command, will, 
+aristocratic name, offerings, etc.), with the core being to express authority, directive, execution, or related matters.
+旨
+In sum, the oracle bone script character 雉in these contexts mainly shows three meanings: (1) the most common is an animal 
+sense, usually referring to a bird that is captured, sacrificed, or observed for its calls; (2) in some cases it refers to places 
+associated with place names or geography, such as “雉次之地” or “于雉𫠨”; (3) sometimes it is listed alongside certain groups, 
+tribes, titles, or special identities, possibly used to name a kind of person, group, or nobility. For each tablet’s phrase, its
+meaning shifts among these three senses.
+雉
+In short, the Oracle Bone Script “瞽” originally as a pictograph expressed concepts related to musical instruments and matters 
+of music. In the Shang–Zhou Oracle Bone context, it mainly represents a musician or a music official—an official position or 
+identity that commonly played an important role in sacrifices, ritual music, and religious ceremonies. Although later 
+generations often equate “瞽” with “a blind person” or “blind musician,” analysis of the character’s shape, actual usage, and 
+surviving literature shows that the early “瞽” emphasized the identity and function of the musician rather than a blind person; 
+this semantic shift arose with later cultural and interpretive developments. Therefore, in the Oracle Bone era, “瞽” primarily 
+referred to a musician or music official with professional musical duties, carrying both social and religious functions, and only 
+in later historical evolution did it gradually become linked to the interpretation of “blind musician” or “blind person.”
+瞽
+Taking into account the shape, context, and extant literature of the mei character in oracle bone script, mei’s earliest core 
+meaning is the image of a woman’s head ornament; in oracle bone inscriptions its principal semantic is “remorse,” i.e., to 
+express regret or remorse, usually used as a verb. Additionally, in specific inscriptional contexts, mei often denotes “bad luck,” 
+“calamity,” or “ill omens,” used to judge fortunes or misfortunes, or in contexts of distribution or labor, it carries senses like 
+“measured by person” or “distributed to each person.” On homophony or borrowing with words like “mou” and “hui,” there are 
+isolated cases, but they are not mainstream. As for the modern usage of mei as a pronoun, adverb, or measure word, these 
+meanings belong to later development and are not the principal sense in the Oracle Bone period. Thus, the core meaning of the
+mei in oracle bone script is an extension from the pictograph of a head ornament to the verb meaning of “remorse,” while also 
+bearing senses related to calamity and distribution; its specific usage must be judged from the context.
+每
+In summary, this oracle bone script according to different contexts mainly has the following meanings: first, 雀⻦, i.e., the 
+literal bird species, often as offerings, prey, or objects of natural observation; second, place names or districts, used to refer to a 
+specific location or plot of land; third, noble/surname/family or clan name (which can be generalized as an official title), 
+referring to a specific group of people or representatives involved in or leading sacrifices, governance, etc. (as in phrases with 
+the noble “雀,” the noble “⽗⼄,” etc.); fourth, in rare cases, it appears to be used as a name for a quantity or rank. Each usage 
+has distinct contextual features, with a triad of meanings across names, identity, and geography coexisting with the flora-fauna
+sense; the precise sense must be inferred from the surrounding context.
+雀
+An analysis of the form, material contexts, and extant literature for the oracle-bone 媵shows that the original core meaning 
+centers on “to send” or “to accompany,” especially referring to the accompanying persons or objects in marriage rituals, with a 
+later broadening to include acquisition or reception. In oracle-bone divinations, 媵is primarily used as a verb, expressing “to 
+accept” or “to obtain,” often linked with abstract blessings such as “protection” or “auspiciousness,” and sometimes closely 
+connected with the word 宰; at times it also refers to an accompanying enslaved person. Over the course of history, the referent 
+of 媵expanded from a single female dowry companion to include both genders, wealth, and even slaves, becoming an 
+important component of ancient marriage alliances, kinship, and ceremonial systems. In short, the oracle-bone 媵original sense 
+is “to send” and “to accompany in a dowry”; in the oracle-bone context it is frequently used to denote “acceptance” or 
+“obtaining,” while later periods broaden its social meanings to cover marriage, objects, labor, and other aspects of society,
+revealing one aspect of ancient social structure and institutional development.
+媵
+Figure S8. Case study on more OBS cases
+29
+
+
+Table S3. AlphaOracle datasets: processing method, sources and sizes
+Processing
+method
+Dataset
+Source
+Size
+Open
+Source
+HUST-OBC
+https:
+//github.com/Pengjie-W/HUST-OBC
+140,053 images; 77,075
+deciphered; 62,978
+undeciphered
+EVOBC
+https://github.com/RomanticGodVA
+N/character-Evolution-Dataset
+13,714 categories; 229,170
+characters
+OBIMD
+https://www.jgwlbq.org.cn/dt/ora
+cleFragment
+10,077 rubbings/copies;
+94,652 characters
+Oracle Character
+Detection Dataset
+https://jgw.aynu.edu.cn/home/dow
+n/detail/index.html?sysid=3
+9,306 rubbings
+Jiaguwen heji Dataset
+https://jgw.aynu.edu.cn/home/zl/
+index.html
+45,364 rubbings
+Classical-Modern
+https://github.com/NiuTrans/Clas
+sical-Modern
+24 books (segmented
+passages)
+Shuowen Jiezi Dataset
+https://github.com/lagrangelanda
+da/shuowen
+7,714 character entries
+(definitions)
+Digital
+Engine
+Jiaguwen Moben Daxi
+Dataset
+Book: Jiaguwen Moben Daxi
+73,883 transcriptions
+Jiaguwen Jiaoshi Zongji
+Dataset
+Book: Jiaguwen Jiaoshi Zongji
+45,413 rubbings
+Jiaguwen Jingcui Shiyi
+Dataset
+Book: Jiaguwen Jingcui Shiyi
+1500 OBIs with vernacular
+explanations
+Oracle-Bone Studies
+Papers Dataset
+https://jgw.aynu.edu.cn/home/wx/
+index.html
+23,755 papers
+Guwenzi Gulin Dataset
+Book: Guwenzi Gulin
+11 volumes; 384,542
+character images
+Jiaguwenzi Gulin Dataset
+Book: Jiaguwenzi Gulin
+1,889 oracle-bone entries
+(definitions)
+30
+
+
+References
+1. Carion N., Massa F., Synnaeve G. et al. (2020). End-to-end object detection with transformers. In
+Proc. Eur. Conf. Comput. Vis., pp. 213–229. DOI:10.1007/978-3-030-58452-8_13
+2. Liu Z., Mao H., Wu C.Y. et al. (2022). A convnet for the 2020s. In Proc. IEEE/CVF Conf. Comput.
+Vis. Pattern Recognit., pp. 11976–11986. DOI:10.1109/CVPR52688.2022.01167
+3. Dhariwal P. and Nichol A. (2021). Diffusion models beat gans on image synthesis. Adv. Neural Inf.
+Process. Syst. pp. 8780–8794. DOI:10.5555/3540261.3540933
+4. Devlin J., Chang M.W., Lee K. et al. (2019). Bert: Pre-training of deep bidirectional transformers
+for language understanding. In Proc. Conf. North Am. Chapter Assoc. Comput. Linguist., pp.
+4171–4186. DOI:10.18653/v1/N19-1423
+5. Vaswani A., Shazeer N., Parmar N. et al. (2017). Attention is all you need. Guyon, I., von Luxburg,
+U., Bengio, S. et al. (eds.). Adv. Neural Inf. Process. Syst., pp. 5998–6008. DOI:10.5555/3295222.
+3295349
+6. Papineni K., Roukos S., Ward T. et al. (2002). Bleu: a method for automatic evaluation of machine
+translation. In Proc. Annu. Meet. Assoc. Comput. Linguist., pp. 311–318. DOI:10.3115/1073083.
+1073135
+7. Zhang Y., Li M., Long D. et al. (2025). Qwen3 embedding: Advancing text embedding and reranking
+through foundation models. arXiv. DOI:10.48550/arXiv.2506.05176
+8. Oquab M., Darcet T., Moutakanni T. et al. (2023). Dinov2: Learning robust visual features without
+supervision. arXiv. DOI:10.48550/arXiv.2304.07193
+9. Li Z., Liu Y., Liu Q. et al. (2025). Monkeyocr: Document parsing with a structure-recognition-relation
+triplet paradigm. arXiv. DOI:10.48550/arXiv.2506.05218
+10. Cui C., Sun T., Lin M. et al. (2025). Paddleocr 3.0 technical report. arXiv. DOI:10.48550/arXiv.250
+7.05595
+11. Li B., Luo D., Liang Y. et al. (2024). Oracle bone inscriptions multi-modal dataset. arXiv.
+DOI:10.48550/arXiv.2407.03900
+12. Wang P., Zhang K., Wang X. et al. (2024). An open dataset for oracle bone character recognition
+and decipherment. Sci. Data 11:976. DOI:10.1038/s41597-024-03807-x
+13. Guan H., Wan J., Liu Y. et al. (2024). An open dataset for the evolution of oracle bone characters:
+Evobc. arXiv. DOI:10.48550/arXiv.2401.12467
+31

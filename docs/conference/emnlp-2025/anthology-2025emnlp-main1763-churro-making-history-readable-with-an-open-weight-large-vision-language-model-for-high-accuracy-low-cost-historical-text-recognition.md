@@ -1,0 +1,31 @@
+---
+title: "CHURRO: Making History Readable with an Open-Weight Large Vision-Language Model for High-Accuracy, Low-Cost Historical Text Recognition"
+title_zh: CHURRO：利用开放权重大型视觉语言模型实现高精度、低成本的历史文本识别，让历史变得可读
+authors: "Sina Semnani, Han Zhang, Xinyan He, Merve Tekgurler, Monica Lam"
+date: 2025-11-01
+pdf: "https://aclanthology.org/2025.emnlp-main.1763.pdf"
+tags: ["query:oracle-bones"]
+score: 7.0
+evidence: 面向多文字历史文献识别的开源视觉语言模型
+tldr: 现有视觉语言模型面向现代规范文本设计，难以应对历史材料中多样的语言文字、不规则版式和严重退化。作者提出CHURRO，一个30亿参数的开源视觉语言模型，并构建迄今规模最大的历史文本识别数据集CHURRO-DS，涵盖155个语料、近十万页、横跨二十二个世纪与46个语言簇。实验表明该模型在历史文献识别上取得高精度且成本更低，为古籍与文化遗产的数字化保存和可读化提供了实用基础模型。
+source: EMNLP-2025-Main
+selection_source: topic_research
+id: anthology-2025.emnlp-main.1763
+canonical_id: "work:fb61cdb568f84a47e350d881"
+publication_date: 2025
+publication_date_precision: year
+publication_date_source: conference year only; exact release date unverified
+publication_date_kind: unknown
+conference_acceptance_status: accepted
+figures_json: "[{\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-001.webp\", \"caption\": \"\", \"page\": 3, \"index\": 1, \"width\": 3200, \"height\": 2400}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-002.webp\", \"caption\": \"\", \"page\": 3, \"index\": 2, \"width\": 3200, \"height\": 2400}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-003.webp\", \"caption\": \"\", \"page\": 19, \"index\": 3, \"width\": 1400, \"height\": 1000}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-004.webp\", \"caption\": \"\", \"page\": 19, \"index\": 4, \"width\": 1400, \"height\": 1000}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-005.webp\", \"caption\": \"\", \"page\": 21, \"index\": 5, \"width\": 700, \"height\": 500}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-006.webp\", \"caption\": \"\", \"page\": 21, \"index\": 6, \"width\": 700, \"height\": 500}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-007.webp\", \"caption\": \"\", \"page\": 21, \"index\": 7, \"width\": 286, \"height\": 450}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-008.webp\", \"caption\": \"\", \"page\": 23, \"index\": 8, \"width\": 1146, \"height\": 878}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-009.webp\", \"caption\": \"\", \"page\": 23, \"index\": 9, \"width\": 2000, \"height\": 1480}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-010.webp\", \"caption\": \"\", \"page\": 23, \"index\": 10, \"width\": 1675, \"height\": 2000}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-011.webp\", \"caption\": \"\", \"page\": 24, \"index\": 11, \"width\": 1079, \"height\": 1440}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-012.webp\", \"caption\": \"\", \"page\": 24, \"index\": 12, \"width\": 1384, \"height\": 2000}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-013.webp\", \"caption\": \"\", \"page\": 24, \"index\": 13, \"width\": 625, \"height\": 1062}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-014.webp\", \"caption\": \"\", \"page\": 26, \"index\": 14, \"width\": 1329, \"height\": 2000}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-015.webp\", \"caption\": \"\", \"page\": 27, \"index\": 15, \"width\": 1576, \"height\": 1999}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-016.webp\", \"caption\": \"\", \"page\": 28, \"index\": 16, \"width\": 1258, \"height\": 2000}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-017.webp\", \"caption\": \"\", \"page\": 28, \"index\": 17, \"width\": 1371, \"height\": 2000}, {\"url\": \"assets/figures/emnlp-2025-main/anthology-2025emnlp-main1763/fig-018.webp\", \"caption\": \"\", \"page\": 28, \"index\": 18, \"width\": 1585, \"height\": 2000}]"
+motivation: 现有视觉语言模型只适配现代规范文本，无法处理历史文献的多文字、复杂版式与退化问题。
+method: 构建涵盖155个语料、近十万页历史文本的数据集，并训练30亿参数的开源视觉语言模型。
+result: 模型在跨语种历史文献识别上取得高准确率，同时显著降低使用成本。
+conclusion: 专用开源视觉语言模型可推动历史文献的大规模可读化与文化遗产保存。
+---
+
+## 摘要
+准确的历史文献文本识别可以极大促进文化遗产的研究与保护。然而，现有的视觉语言模型（VLM）面向现代、标准化文本设计，无法应对历史材料中多样的语言和文字、不规则的版面以及频繁的退化。本文提出 CHURRO，一个专用于历史文本识别的 30 亿参数开放权重 VLM。该模型在 CHURRO-DS 上训练，这是迄今为止最大的历史文本识别数据集。CHURRO-DS 统一了 155 个历史语料库，包含 99,491 页，跨越 22 个世纪的文本遗产，覆盖 46 个语言簇，包括历史变体和死语言。我们在 CHURRO-DS 上评估了多个开放权重和闭源 VLM 以及光学字符识别（OCR）系统，发现 CHURRO 优于所有其他 VLM。在 CHURRO-DS 测试集上，CHURRO 的归一化 Levenshtein 相似度达到 82.3%（印刷体）和 70.1%（手写体），分别超过第二名模型 Gemini 2.5 Pro 1.4% 和 6.5%，同时成本效益高出 15.5 倍。通过发布模型和数据集，我们旨在促进社区驱动的研究，以提高历史文本的可读性并加速学术研究。
+
+## Abstract
+Accurate text recognition for historical documents can greatly advance the study and preservation of cultural heritage. Existing vision-language models (VLMs), however, are designed for modern, standardized texts and are not equipped to read the diverse languages and scripts, irregular layouts, and frequent degradation found in historical materials.This paper presents CHURRO, a 3B-parameter open-weight VLM specialized for historical text recognition. The model is trained on CHURRO-DS, the largest historical text recognition dataset to date. CHURRO-DS unifies 155 historical corpora comprising 99,491 pages, spanning 22 centuries of textual heritage across 46 language clusters, including historical variants and dead languages.We evaluate several open-weight and closed VLMs and optical character recognition (OCR) systems on CHURRO-DS and find that CHURRO outperforms all other VLMs. On the CHURRO-DS test set, CHURRO achieves 82.3% (printed) and 70.1% (handwritten) normalized Levenshtein similarity, surpassing the second-best model, Gemini 2.5 Pro, by 1.4% and 6.5%, respectively, while being 15.5 times more cost-effective.By releasing the model and dataset, we aim to enable community-driven research to improve the readability of historical texts and accelerate scholarship.

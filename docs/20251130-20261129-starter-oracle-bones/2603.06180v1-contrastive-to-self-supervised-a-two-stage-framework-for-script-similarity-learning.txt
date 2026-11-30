@@ -1,0 +1,407 @@
+Title: Contrastive-to-Self-Supervised: A Two-Stage Framework for Script Similarity Learning
+
+URL Source: https://arxiv.org/pdf/2603.06180v1
+
+Published Time: Mon, 09 Mar 2026 00:48:21 GMT
+
+Number of Pages: 14
+
+Markdown Content:
+# Contrastive-to-Self-Supervised: A Two-Stage Framework for Script Similarity Learning 
+
+Claire Roman 1 and Philippe Meyer 21University of Haute Alsace, IRIMAS UR 7499, Mulhouse, France 
+
+> 2
+
+Université Paris-Saclay, INRAE, AgroParisTech, Micalis Institute, Jouy-en-Josas, France 
+
+Abstract 
+
+Learning similarity metrics for glyphs and writing systems faces a fundamental challenge: while individual graphemes within invented alphabets can be reliably labeled, the histori-cal relationships between different scripts remain uncertain and contested. We propose a two-stage framework that addresses this epistemological constraint. First, we train an en-coder with contrastive loss on labeled invented alphabets, establishing a teacher model with robust discriminative features. Second, we extend to historically attested scripts through teacher-student distillation, where the student learns unsupervised representations guided by the teacher’s knowledge but free to discover latent cross-script similarities. The asym-metric setup enables the student to learn deformation-invariant embeddings while inheriting discriminative structure from clean examples. Our approach bridges supervised contrastive learning and unsupervised discovery, enabling both hard boundaries between distinct systems and soft similarities reflecting potential historical influences. Experiments on diverse writing systems demonstrate effective few-shot glyph recognition and meaningful script clustering without requiring ground-truth evolutionary relationships. 
+
+Keywords: Contrastive representation learning; teacher–student distillation; few-shot visual recognition. 
+
+# 1 Introduction 
+
+Ancient writing systems encode millennia of human history, yet their visual relationships are still not fully understood. Deciphering whether two scripts share a common ancestor, or whether a glyph form migrated across cultures, is a question that archaeologists and linguists have de-bated for decades [6]. Computational approaches offer a promising route: if a model can learn a geometrically coherent similarity space over glyphs and scripts, it could provide objective, repro-ducible evidence to inform these debates. Yet this goal faces a fundamental conceptual challenge, one that, to our knowledge, no existing visual representation learning framework has explicitly addressed. The obstacle is asymmetric supervision. At the glyph level, learning from multiple instances of the same character poses no conceptual difficulty: different renderings of the same glyph can safely be treated as positives, allowing models to learn deformation-invariant representations. Likewise, when working with invented alphabets whose characters are historically independent by design, treating different glyph classes as negatives is unproblematic. Indeed, many metric-learning approaches implicitly assume such a setting and construct negative pairs between all distinct character classes [13]. Historical writing systems, however, do not satisfy these assump-tions. Characters within a script may share structural motifs, and visual similarities may reflect historical influence, borrowing, or common graphic conventions. More importantly, relationships between scripts are often uncertain, debated, or only partially documented [19, 7]. Defining 1
+
+> arXiv:2603.06180v1 [cs.CV] 6 Mar 2026
+
+negative pairs across scripts by asserting that two characters are unrelated therefore risks baking in unverifiable linguistic assumptions. This paper addresses the asymmetric supervision problem by separating what can be super-vised from what must remain exploratory. We propose a two-stage framework that first learns a strong discriminative prior from labeled invented alphabets, scripts whose character identities are unambiguous and historically independent, and then adapts this prior to historically attested scripts without imposing cross-script negatives. In Stage 1, a teacher encoder is trained with supervised contrastive learning [12] on fictional scripts producing an embedding space with clean intra-class clustering and inter-class separation. In Stage 2, this structure is transferred to un-labeled historical scripts through an asymmetric teacher-student distillation objective inspired by BYOL [9]: the student is encouraged to match a momentum-updated target network un-der genuine handwriting variability, allowing representations to reorganize where needed while preserving the teacher’s geometric regularities. Our evaluation reflects the dual objective of the task. At the glyph level, we assess few-shot recognition via 20-way 1-shot retrieval. At the script level, we induce script-to-script distances by aggregating nearest-neighbor glyph matches and evaluate the resulting rankings against curated linguistic similarity levels using NDCG@10 and Spearman correlation. Across five backbone ar-chitectures, our hybrid training consistently achieves the best NDCG@10, our primary metric for script-level ranking quality, over all purely self-supervised baselines, while remaining competitive on glyph-level retrieval. Qualitatively, this shows that the student not only inherits the teacher’s discriminative structure, but accentuates historically grounded proximities. In summary, our contributions are: (i) a two-stage training strategy that decouples reliable character supervision from uncertain script relations; (ii) a teacher-initialized self-distillation adaptation that avoids cross-script negatives while allowing representations to reorganize on historical data; and (iii) an evaluation protocol combining few-shot glyph retrieval and script-level ranking metrics, validated on Omniglot and a newly constructed Unicode dataset. 
+
+# 2 Related Work 
+
+2.0.1 Few-Shot and Metric Learning. 
+
+The Omniglot dataset has played a central role in character-level modeling, serving both as a benchmark and as a training corpus for visual representation learning on handwritten characters [14, 15]. Building on this setting, metric-based approaches such as siamese networks [13, 16], matching networks [23], and prototypical networks [21] have been trained on labeled charac-ter data for one-shot recognition. These learned glyph embeddings have subsequently enabled quantitative analyses at the script level [20]. 
+
+2.0.2 Contrastive and Self-Supervised Representation Learning. 
+
+Contrastive learning methods such as SimCLR [3] and SupCon [12] learn representations by attracting positive pairs while explicitly repelling all remaining samples, treated as negatives by default. This mechanism produces well-clustered embedding spaces but introduces an inherent tension: samples that are not designated as positives are uniformly pushed away, regardless of their actual semantic proximity [24]. Self-supervised methods such as Barlow Twins [25] address this limitation by abandoning the notion of negatives entirely: rather than defining a repulsion term, they encourage the cross-correlation matrix between two augmented views of the same sample to be as close to the identity as possible, shaping the embedding space through redundancy reduction alone. Beyond benchmark settings, unsupervised deep learning has also been applied to ancient corpora with debated sign inventories [4]. 22.0.3 Knowledge Distillation and Self-Distillation. 
+
+Many recent representation learning methods rely on teacher-student training to stabilize opti-mization and transfer structure. Classical knowledge distillation [11] trains a student to match a teacher’s softened outputs, enabling compact models to inherit information learned under stronger supervision. In self-distillation, the teacher is typically a momentum-updated version of the student. BYOL [9] exemplifies this paradigm by learning invariant features through pre-diction of an EMA teacher without requiring negative pairs. Related approaches such as DINO [2] and its large-scale extension DINOv2 [18] further show that strong visual representations can emerge from teacher-student training without manual annotations. 
+
+# 3 Methodology 
+
+3.1 Motivation for the Two-Stage Approach 
+
+The fundamental challenge in studying similarities between ancient graphemes and writing sys-tems lies in the absence of reliable ground truth regarding historical influences and evolutionary relationships. While we can confidently label individual glyphs within invented alphabets, such as the alien alphabet appearing in Matt Groening’s animated series Futurama or the Tengwar script developed by J.R.R. Tolkien for the elvish languages Quenya and Telerin, we cannot make definitive claims about whether two distinct characters of historical writing systems should be considered similar or dissimilar without risking the introduction of unverifiable archaeological or linguistic assumptions. This epistemological constraint motivates our two-stage learning frame-work. 
+
+3.1.1 Stage 1: Supervised Contrastive Learning on Labeled Invented Glyphs. 
+
+We first train a deep encoder (including standard CNN, Siamese, and Resnet) with contrastive loss on a curated set of invented glyphs whose ground truth labels do not introduce bias toward historical writing systems. Here, each character and its variations is considered as its own class. In addition to these handwritten variations, data augmentation (rotation, shear, zoom, transla-tion) has been performed to preserve class identity [13]. Different characters from these alphabets belong to distinct classes. This supervised phase produces a teacher model that learns robust feature representations capable of distinguishing between writing systems with known indepen-dence. Following [12], we adopt the "many-to-many" supervised contrastive loss (referred to as 
+
+Lout in the original paper), which considers all instances of the same class as positives, making it particularly suited to our setting where each character class contains multiple handwritten variations and augmented samples. Glyphs from distinct classes act implicitly as negative pairs. Given a batch of B glyph images with ℓ2-normalized embeddings {zi}Bi=1 and labels {yi}Bi=1 where 
+
+yi ∈ { 0, . . . , G − 1} is a discrete label indicating the glyph identity of sample i, and G = 350 
+
+denotes the number of distinct glyph classes in the dataset of invented alphabets, the supervised contrastive loss is defined as 
+
+Lsup = 1
+
+|I| 
+
+X
+
+> i∈I
+
+ℓi, (1) where I = {i | ∃ j̸ = i such that yj = yi} denotes the set of anchors with at least one positive, and 
+
+ℓi = − 1
+
+|P (i)|
+
+X
+
+> p∈P (i)
+
+log exp  z⊤ 
+
+> i
+
+zp/τ P
+
+> a∈A(i)
+
+exp  z⊤ 
+
+> i
+
+za/τ  . (2) where A(i) = I \ { i}, P(i) = {p ∈ A(i), y i = yp} and τ ∈ R∗ is a scalar temperature hyperpa-rameter, which controls the concentration of the distribution in the embedding space: a low value of τ sharpens the distribution, penalising hard negatives more severely and encouraging tighter 3clusters, while a higher value produces a smoother, more uniform distribution over negatives. Upon convergence, the teacher encoder f ∗ 
+
+> ϕ
+
+yields a geometrically structured embedding space where characters from distinct invented alphabets form well-separated clusters (see Figure 3). This discriminative structure serves as a semantic prior for the unsupervised adaptation stage described below. The architecture and hyperparameters of f ∗ 
+
+> ϕ
+
+are detailed in Section 4. 
+
+3.1.2 Stage 2: Unsupervised Teacher-Student Distillation. 
+
+However, the majority of historical writing systems cannot be cleanly separated into distinct classes due to unknown evolutionary relationships (e.g., potential influence of Phoenician on Greek) and incomplete historical records regarding script transmission. In this setting, we can only assert that augmented versions of the same character belong together, but we cannot reliably define negative pairs across historically attested scripts without introducing unverifiable linguistic assumptions. This motivates the use of a self-supervised framework that operates without explicit negative pairs [9]. 
+
+3.1.3 BYOL Framework. 
+
+Given an unlabeled dataset of glyph images Gu = {xi}Mi=1 (M = 922 ), BYOL [9] relies on two networks sharing the same backbone architecture: an online network (student) fθ paired with a predictor MLP qθ, and a target network fξ updated via Exponential Moving Average (EMA) of the student weights: 
+
+ξ = κ · ξ + (1 − κ) · θ, κ ∈ [0 , 1] . (3) For each image xi, i ∈ { 1, . . . , M } in a batch of size B′, two views (x1 
+
+> i
+
+, x 2 
+
+> i
+
+) are generated via data augmentation (geometric and photometric transformations). The student produces predictions through the predictor: p1 
+
+> i
+
+= qθ(fθ(x1 
+
+> i
+
+)) and p2 
+
+> i
+
+= qθ(fθ(x2 
+
+> i
+
+)) while the target network produces representations with a stop-gradient (sg): z1 
+
+> i
+
+= sg (fξ(x1 
+
+> i
+
+)) and z2 
+
+> i
+
+= sg (fξ(x2 
+
+> i
+
+)) . The training objective minimizes the symmetrized negative cosine similarity between student predictions and target representations: 
+
+LBYOL = 1
+
+B′
+
+> B′
+
+X
+
+> i=1
+
+D(p1 
+
+> i
+
+, z 2 
+
+> i
+
+) + D(p2 
+
+> i
+
+, z 1 
+
+> i
+
+) (4) where D(p, z ) = 2 − 2 · p⊤z 
+
+> ∥p∥2·∥ z∥2
+
+. The asymmetry between the student (with predictor) and the target network (without predictor, no gradient flow) prevents representational collapse in the embedding space without requiring negative pairs. 
+
+3.1.4 Our adaptation. 
+
+Our approach departs from standard BYOL in three key ways, illustrated in Figure 1. First, rather than initializing both networks randomly, the student fθ and the target network fξ are both initialized from the teacher f ∗ 
+
+> ϕ
+
+obtained at the end of Stage 1. This provides a semantically structured initialization that guides the student toward meaningful representations from the very first iterations, as opposed to standard BYOL which must discover representational structure from scratch without any semantic prior. Second, regarding the network architecture, we deliberately omit the projection MLP typi-cally inserted between the backbone and the predictor in the original BYOL formulation. Since our backbone already produces compact low-dimensional embeddings ( d ∈ { 64 , 128 , 256 }, see 4.1), an additional projector would add unnecessary complexity without meaningful benefit, and would risk overfitting given the moderate size of the Omniglot dataset. The predictor qθ thus operates directly on the backbone embeddings. 4Third, rather than generating two augmented views from a single image as in standard BYOL, we leverage the availability of multiple genuine handwritten instances per character class, complemented by the same geometric augmentations (rotation, shear, zoom, translation) applied in Stage 1. γStage 1 - Supervised Contrastive Learning   
+
+> SupCon Loss
+> BYOL Loss
+> Glyph Embedding Space Stage 2 - Self-Supervised BYOL Adaptation
+> transfer training backprop
+> Invented Scripts: labeled Historical Scripts: unlabeled
+> stop-gradient
+> Backbone Encoder
+> Normalized Embeddings
+> Student
+> Init from Init from
+> Teacher
+> Predictor
+> Frozen Teacher
+> EMA
+
+Figure 1: Two-stage framework. Stage 1: train a teacher encoder f ∗ 
+
+> ϕ
+
+with supervised contrastive learning (SupCon) on labeled invented scripts, yielding a discriminative embedding space. Stage 2: adapt to unlabeled historical scripts via teacher-initialized BYOL: a student fθ with predictor 
+
+qθ matches a momentum (EMA) target network fξ on two augmented views, using stop-gradient, and without cross-script negatives. 
+
+3.2 Glyph and Script Similarity 
+
+3.2.1 Glyph-Level Similarity. 
+
+Once the model has been trained, it defines an embedding space where each glyph xi is mapped to a d-dimensional feature vector zi and ℓ2-normalized. For any pair of glyph images (x1, x 2), we compute their similarity as the cosine of their embeddings, and their dissimilarity as follows: 
+
+sim( x1, x 2) = cos  z1, z 2
+
+ = z⊤ 
+
+> 1
+
+z2, dg(x1, x 2) := 1 − sim( x1, x 2). (5) This quantity reflects the angular proximity between glyph representations in the learned feature space. This procedure is applied independently for each trained model, thereby inducing a model-specific geometry on the space of glyphs. 
+
+3.2.2 Script-Level Similarity. 
+
+A script s is represented as a finite set of glyphs. To compare two scripts s1 and s2, we aggregate glyph-level dissimilarities through a nearest-neighbor matching scheme. First, we define the directed average distance 
+
+˜ds(s1, s 2) := 1
+
+|s1|
+
+X
+
+> x1∈s1
+
+min 
+
+> x2∈s2
+
+dg(x1, x 2), (6) 5which measures how well each glyph of s1 can be approximated by its closest counterpart in s2.To obtain a symmetric script-level dissimilarity, we define 
+
+ds(s1, s 2) := 12
+
+ ˜ds(s1, s 2) + ˜ds(s2, s 1)
+
+
+
+. (7) This formulation allows multiple glyphs from one script to be associated with the same glyph in another to reflect the historical evolution of writing systems [20]. 
+
+3.3 Evaluation Metrics 
+
+3.3.1 20-Way 1-Shot Evaluation. 
+
+At the glyph level, representation quality is evaluated using a 20-way 1-shot classification task formulated as a retrieval problem [14, 13]. For each episode, N = 20 character classes are randomly sampled, and one class is selected as the target. Two distinct images from this class are drawn: one serves as the query glyph xq, and the other as the positive candidate. From each of the remaining N − 1 classes, a single image is sampled to serve as a negative candidate. The similarity between the query and a candidate glyph x is computed using Equation (5) and candidates are ranked in decreasing order of similarity. The prediction is considered correct if the true positive candidate appears among the top-k ranked glyphs. Performance is reported using Top-k accuracy (with k ∈ { 1, 5}), averaged over 400 independently sampled episodes. 
+
+3.3.2 Normalized Discounted Cumulative Gain. 
+
+Beyond character-level discrimination, we evaluate whether the learned representations capture higher-level relationships between writing systems. Given a query script sq, scripts are ranked by increasing ds(sq, ·). Ground-truth inter-script relationships are encoded as discrete similarity levels derived from linguistic and historical classifications, where lower levels indicate stronger similarity. These levels are converted into graded relevance scores. The Discounted Cumulative Gain at rank k and its normalized form are defined as 
+
+DCG@ k =
+
+> k
+
+X
+
+> r=1
+
+rel r
+
+log 2(r + 1) , NDCG@ k = DCG@ k
+
+IDCG@ k , (8) where rel r denotes the relevance of the script ranked at position r. The logarithmic discount penalizes relevant scripts appearing lower in the ranking. Normalization by the Ideal DCG (IDCG), obtained from the ground-truth ordering, ensures comparability across queries. We report NDCG@10 averaged over all query scripts. 
+
+3.3.3 Spearman’s Rank Correlation Coefficient. 
+
+To quantify the global agreement between embedding-induced script geometry and ground-truth similarity levels, we compute Spearman’s rank correlation coefficient [5]. For each pair of scripts 
+
+(si, s j ) in the evaluation set, we consider the predicted script dissimilarity ds(si, s j ) and the ground-truth similarity level ℓ(si, s j ). The Spearman’s coefficient ρ measures the correlation between the ranks of predicted dissimilarities and ground-truth levels: 
+
+ρ = 1 − 6 P
+
+> i
+
+(Ri − Si)2
+
+n(n2 − 1) , (9) where Ri and Si denote the ranks of ds(si, s j ) and ℓ(si, s j ), respectively, across the n evaluated script pairs. Since smaller similarity levels correspond to stronger relationships, a positive and statistically significant ρ indicates that script dissimilarities ds increase consistently as linguis-tic similarity decreases. In other words, historically closer scripts tend to be embedded closer together. 63.4 Datasets 
+
+3.4.1 Omniglot. 
+
+The Omniglot dataset [14] consists of 1,623 handwritten character classes drawn from 50 different writing systems from around the world (details are given in the supplementary material). Each character class consists of 20 instances produced by different human subjects and each glyph is represented as a black-and-white 105 × 105 pixels image. To augment the dataset we generated 
+
+8 additional instances per glyph instance via the random affine perturbations [13], each applied independently with probability 0.5: rotation with angle θ ∈ [−10 ◦, 10 ◦], shear with parameter 
+
+ρ ∈ [−0.3, 0.3] , zoom with factor s ∈ [0 .8, 1.2] , translation with pixel shifts tx, t y ∈ [−2, 2] . The dataset contains historically attested scripts and fictional or modern alphabets introduced after the 18th century. We separate it in three distinct datasets (see Figure 2): • the Omniglot supervised invented dataset composed of the 15 fictional or modern scripts, dedicated for supervised learning, • the Omniglot unsupervised dataset composed of 25 historically attested scripts, dedicated for unsupervised learning, • the Omniglot evaluation dataset composed of 10 historically attested scripts. 
+
+3.4.2 Unicode. 
+
+To further evaluate the models we construct a glyph and script dataset by considering all writing systems whose historical development predates the 19th century from the Unicode 17.0 repertoire [22]. For each script, its character inventory is defined using explicit Unicode codepoint ranges and graphemes are rendered using the Google Noto font family [8]. This method offers broad and consistent coverage across scripts while limiting stylistic variation. Each Unicode character is centered using its non-white bounding box, with font size adaptively adjusted to prevent clipping and preserve comparable stroke widths, and rendered as a black-and-white 105 ×105 pixels image, see Figure 2. Ground-truth relationships between scripts are encoded as three discrete similarity levels derived from historical and typological knowledge of writing system evolution [6]. Level 1 (very similar) corresponds to scripts that are essentially variants of the same writing system or closely related historical forms, for example Georgian Asomtavruli and Georgian Mkhedruli, or Hiragana and Katakana. Level 2 (similar) groups scripts belonging to the same historical lineage or direct derivational branch, such as Greek and Cyrillic, or Brahmi and Devanagari. Level 3 (very different) corresponds to scripts from unrelated families with no clear historical derivation, for instance Latin and Hangul, or Devanagari and Chinese characters. Pairs not explicitly assigned to Levels 1–3 are treated as unrelated scripts and receive the lowest similarity level during evaluation to avoid introducing speculative historical relationships and permit to evaluate on the full set of script pairs. The complete list of Unicode scripts and their assigned similarity levels is provided in the supplementary material. 
+
+# 4 Experimental Results 
+
+4.1 Experimental Setup 
+
+4.1.1 Baseline SotA. 
+
+We evaluate our hybrid framework against several baselines designed to assess the contribution of each component of our approach. We compare against two competitive self-supervised meth-ods trained without any labeled data. BYOL [9], defined in section 3.1 is a student-teacher framework that learns representations by predicting one augmented view from another using 7Figure 2: Datasets used in this work. Omniglot is split into supervised (invented alphabets for Stage 1), unsupervised (historical scripts for Stage 2), and evaluation sets. A complementary Unicode character dataset is generated using Noto fonts. Augmented instances per glyph are obtained through random transformations (red boxes). an EMA-updated target network, without requiring negative pairs. Barlow Twins [25] learns representations by minimizing redundancy between the features of two augmented views via cross-correlation matrix regularization. Both methods serve as reference points to assess whether adding a supervised pre-training phase brings any benefit over purely self-supervised approaches. We further include DINOv2-ViT-S/14 [18], a self-supervised visual foundation model trained on 142M curated images, designed to produce all-purpose visual features that generalise across tasks and image distributions without fine-tuning. We evaluate it in two configurations: frozen fea-tures and fine-tuned projection head via BYOL on the unlabeled data. This baseline allows us to test whether a general-purpose foundation model is sufficient for ancient script analysis, or whether domain-specific training is necessary. To isolate the contribution of Stage 2, we additionally evaluate the frozen teacher f ∗ 
+
+> ϕ
+
+obtained at the end of Stage 1, without any subsequent BYOL adaptation. This ablation directly answers the question of whether the supervised contrastive pre-training alone is sufficient, or whether the unsupervised adaptation on historical scripts is necessary to obtain strong representations on the evaluation set. Additionaly, in our framework, Stage 2 produces two networks: the student fθ,trained by gradient descent, and the target network fξ, updated by EMA of the student weights. Since the EMA target network is known to produce smoother and more stable representations [9], we report results for both networks at inference time, allowing us to assess the respective quality of each. 
+
+4.1.2 Data Splits. 
+
+Following the dataset description in Section 3.4.1, Stage 1 uses the Omniglot supervised dataset (15 fictional and modern scripts, G = 350 character classes) with labeled instances. For the hybrid approach, Stage 2 uses the Omniglot unsupervised dataset (25 historically attested scripts) as unlabeled data. For the baselines (BYOL simple, Barlow Twins), both the supervised and unsupervised datasets are combined into a single unlabeled pool, ensuring a fair comparison, our hybrid approach has access to the same data overall. All methods are evaluated on the Omniglot evaluation dataset (10 historically attested scripts, unseen during training). For Stage 1, 10% of characters are held out for validation at the character level to avoid class overlap. 
+
+4.1.3 Evaluation Protocol. 
+
+We evaluate all methods using N -way 1-shot retrieval. For each episode, a query image is matched against N = 20 candidate images using cosine similarity in the ℓ2-normalized embedding space. We report Top-1 and Top-5 accuracy averaged over 400 episodes, as well as NDCG@10 and Spearman correlation to assess the quality of the full similarity ranking. 84.1.4 Backbones. 
+
+We evaluate four backbone architectures of increasing capacity: a Simple CNN (2.3M param-eters), a Siamese-like CNN (8.7M) (a branch of [13]), ResNet-18 (11.7M), ResNet-34 (21.8M), and ResNet-50 (25.6M) [10]. All backbones produce ℓ2-normalized embeddings of dimension 
+
+d ∈ { 64 , 128 , 256 }, except the Siamese CNN which outputs d = 4096 -dimensional embeddings following [13]. We additionally evaluate DINOv2-ViT-S/14 [18] (22M parameters) as a large pretrained baseline, both frozen and fine-tuned. Note that BYOL [9] and Barlow Twins [25] were originally proposed with a ResNet-50 backbone; we therefore include ResNet-50 as a com-mon reference point for these baselines alongside our hybrid approach. More details about the architectures are provided in the supplementary material. 
+
+4.1.5 Hyperparameter Optimization. 
+
+All methods are tuned using Optuna [1] with the TPE sampler and Median pruner over 30 trials, maximizing 1-NN accuracy on the validation set. The common search space covers batch size 
+
+∈ { 128 , 256 , 512 }, learning rate ∈ [3 × 10 −5, 3 × 10 −4], weight decay ∈ [10 −7, 10 −4], warmup epochs ∈ [5 , 60] , and gradient clipping ∈ [0 , 2] . Method-specific parameters include temperature 
+
+τ ∈ [0 .05 , 0.3] and teacher epochs ∈ [50 , 300] for Hybrid (Stage 1), EMA decay ∈ [0 .95 , 0.9995] 
+
+and predictor hidden dimension ∈ { 256 , 512 , 1024 } for BYOL-based methods, and λoff-diag ∈
+
+[10 −4, 10 −1] with projection dimension ∈ { 512 , 1024 , 2048 , 4096 } for Barlow Twins. Across models, the optimal configurations consistently favored: • moderate batch sizes (128–256 in most cases, 512 for some ResNet variants), • learning rates mainly in the 10 −4 range (sometimes lower for ResNet-based backbones; higher for some Stage 1 teachers), • very small weight decay values (typically 10 −6–10 −7), • long training schedules (roughly 300–500 epochs when applicable), • high EMA decay values (0.95–0.999) for momentum-based methods, • projection/predictor hidden dimensions between 512 and 2048 with LR multipliers in the 1–4 range, • moderate gradient clipping (generally below 2.0), • method-specific parameters such as temperatures in the 0.05–0.22 range (Hybrid) and 
+
+λoff-diag spanning ≈ 4 × 10 −4 to 4 × 10 −2 (Barlow Twins). The complete list of best hyperparameters for every study is reported in the supplementary material. 
+
+4.1.6 Implementation Details. 
+
+All models are trained with the AdamW optimizer using a warmup and cosine decay learning rate schedule. At each training step, a single pair (x1, x 2) of distinct handwritten instances is sampled per character class, leveraging the multiple genuine handwritten variations available in Omniglot rather than relying solely on synthetic augmentations. 94.2 Benchmark 
+
+4.2.1 Primary Metrics: Script-Level Ranking Quality. 
+
+The primary objective of our framework is not merely to discriminate between individual glyphs, but to recover a geometrically coherent embedding space that reflects the historical and linguistic relationships between writing systems. We therefore consider NDCG@10 and Spearman’s rank correlation coefficient as our primary evaluation metrics, as they directly measure the quality of the script-level ranking induced by the learned representations. NDCG@10 quantifies whether historically related scripts are ranked among the closest neighbours of a query script, with a logarithmic discount that penalises relevant scripts appearing lower in the ranking. Spearman’s coefficient ρ measures the global monotonic agreement between embedding-induced dissimilarities and ground-truth linguistic similarity levels: a positive and statistically significant ρ indicates that historically closer scripts are consistently embedded closer together in the learned feature space. As shown in Table 1, our hybrid approach achieves the highest NDCG@10 on three backbone architectures (Simple CNN, ResNet-34, and ResNet-50). The remaining cases are won by SupCon on the Siamese CNN and Barlow Twins on ResNet-18. This consistent superiority confirms that the semantic prior established during Stage 1, through supervised contrastive learning on invented alphabets, enables the model to organise the embedding space in a way that is more aligned with historical script relationships than purely self-supervised methods. Notably, our approach achieves the best NDCG@10 on ResNet-50 (0.3178), outperforming both Barlow Twins (0.2997) and BYOL (0.2708) by a significant margin on this backbone. Regarding Spearman’s correlation, our method achieves the best score on Simple CNN (ρ = 0 .640 ) and competitive results on Siamese CNN ( ρ = 0 .594 ). These results confirm that the global ordering of script dissimilarities is well preserved in our embedding space. However, BYOL achieves higher Spearman scores on ResNet-based architectures, suggesting that on larger backbones, the EMA-based self-supervised signal alone may produce smoother distance distribu-tions that better correlate with ground-truth similarity levels at the global scale. We attribute this behaviour to the fact that Spearman measures global rank agreement across all script pairs, whereas NDCG@10 focuses on the top of the ranking — and it is precisely this top-k precision that our hybrid initialization improves. 
+
+4.2.2 Secondary Metrics: Glyph-Level Retrieval. 
+
+At the glyph level, Top-1 and Top-5 accuracy measure whether the nearest neighbour of a query glyph belongs to the correct character class in a 20-way 1-shot retrieval setting. While these metrics do not directly reflect the script-level objectives of our framework, they provide a complementary assessment of the discriminative quality of the learned representations. On Simple CNN and ResNet-50, our approach is competitive with or superior to all baselines. On Simple CNN, Ours (Teacher) achieves 88.0 on N20R1 and 98.75 on N20R5, surpassing both SupCon (85.5), BYOL (43.5), and Barlow Twins (77.75). On ResNet-50, Ours matches Barlow Twins on N20R5 (98.75 vs 100) while achieving a higher NDCG@10, confirming that our method does not sacrifice glyph-level discrimination for script-level coherence. On ResNet-18 and ResNet-34, however, Barlow Twins and BYOL achieve higher Top-1 ac-curacy than our approach. We attribute this to the architecture mismatch between Stage 1 and Stage 2: mid-size ResNet backbones may not fully benefit from the SupCon initialization, as their higher capacity makes them more prone to drifting away from the teacher’s structured representation space during the BYOL adaptation phase. Importantly, on these architectures, our method still achieves competitive NDCG@10 and recovers strong performance on Spearman, suggesting that the script-level geometry remains coherent even when glyph-level Top-1 is not maximised. 10 Finally, DINOv2-ViT-S/14, despite its 22M parameters, achieves modest results across all metrics in both frozen and fine-tuned configurations. This confirms that large vision transformers pre-trained on natural images do not transfer well to the highly specific domain of ancient script analysis, and underlines the importance of domain-adapted training strategies such as the one proposed in this work. Table 1: Comparison of backbone architectures and training strategies on glyph- and script-level evaluation. We report 20-way 1-shot retrieval accuracy (N20R1/N20R5), script-level ranking quality (NDCG@10), and Spearman correlation with curated linguistic similarity levels. “Teacher Type” indicates whether an EMA teacher is used; here, the teacher is obtained by supervised contrastive pretraining followed by EMA self-distillation (SupCon →EMA). Best results are in 
+
+bold , second best are underlined.                                                                                                                                                     
+
+> Backbone Params Method Teacher Type N20R1 N20R5 NDCG10 Spearman Simple CNN 2.3M SupCon -85.5 98.75 0.2781 0.548 BYOL EMA 43.5 83.75 0.1932 0.545 Barlow Twins -77.75 97.75 0.2281 0.639
+> Ours (Target) SupCon→EMA 88 98.75 0.2930 0.640 Ours (Student) SupCon→EMA 88 98.75 0.2930 0.639
+> Siamese CNN 8.7M SupCon -86.75 99.5 0.3011 0.631 BYOL EMA 75.00 94.75 0.2716 0.642
+> Barlow Twins -94.25 99.75 0.2665 0.536
+> Ours (Target) SupCon→EMA 85 99 0.2677 0.594
+> Ours (Student) SupCon→EMA 85 99 0.2677 0.594
+> ResNet-18 11.7M SupCon -64 84.75 0.2480 0.471 BYOL EMA 89.25 99.50 0.2882 0.617
+> Barlow Twins -93.75 99.75 0.3031 0.431
+> Ours (Target) SupCon→EMA 63.25 86.75 0.2537 0.379
+> Ours (Student) SupCon→EMA 63.5 85 0.2532 0.373
+> ResNet-34 21.8M SupCon -73 94.5 0.2647 0.433 BYOL EMA 86.25 98.00 0.2428 0.445 Barlow Twins -93.00 99.5 0.2895 0.482 Ours (Target) SupCon→EMA 70.75 92.75 0.2518 0.383
+> Ours (Student) SupCon→EMA 84.25 96.75 0.2927 0.388
+> ResNet-50 25.6M SupCon -86.25 97.50 0.3078 0.514 BYOL EMA 87.50 99.25 0.2708 0.622
+> Barlow Twins -93.75 100 0.2997 0.481
+> Ours (Target) SupCon→EMA 93.00 98.75 0.3178 0.424
+> Ours (Student) SupCon→EMA 93.00 98.75 0.3178 0.424
+> DINOv2-ViT-S 14 22M Frozen -43.75 74.75 0.2612 0.477 Fine-tuned -61 90.5 0.2366 0.609
+
+4.2.3 Separability Ratio. 
+
+To further assess the geometric quality of the learned embedding space, we introduce a separa-bility ratio R that measures how much closer linguistically related scripts are compared to unre-lated ones. Given three scripts, for instance Greek, Latin, and CJK (Chinese-Japanese-Korean) characters, where Greek and Latin share a common historical origin while CJK is linguistically independent, we define 
+
+R = ds(Greek , Latin ) 
+
+> 12
+
+[ds(CJK , Greek ) + ds(CJK , Latin )]  (10) A lower value of R indicates that linguistically related scripts (Greek, Latin) are embedded proportionally closer to each other than to an unrelated script (CJK), reflecting a geometrically coherent organisation of the embedding space with respect to historical relationships. As shown 11 Figure 3: Two-dimensional t-SNE projections [17] of glyph embeddings for the CJK, Greek and Latin scripts, shown on the left using the teacher model f ∗ 
+
+> ϕ
+
+and on the right the student model 
+
+fθ. Points correspond to glyph instances; colors/markers indicate script labels. The reported 
+
+R denotes the separability ratio (10), illustrating how improved representation geometry yields more coherent cross-script structure. in Figure 3, the teacher f ∗ 
+
+> ϕ
+
+yields R = 0 .323 , while the student fθ achieves R = 0 .210 , a relative reduction of 35% . This result demonstrates that the unsupervised adaptation in Stage 2 does not merely compress the embedding space uniformly, but selectively accentuates historically grounded proximities, producing a geometry that better reflects the linguistic structure of writing systems. 
+
+# 5 Conclusion 
+
+We studied glyph and script similarity in a setting where supervision is fundamentally asymmet-ric: character identity can be safely supervised in invented alphabets, while cross-script relations in historical writing systems are often uncertain and should not be enforced through negative pairs. To address this, we proposed a two-stage framework that learns a discriminative prior with supervised contrastive training on labeled invented scripts, then adapts to historical scripts via teacher-initialized self-distillation without cross-script negatives. Across five backbones and two datasets (Omniglot and our Unicode benchmark), this strat-egy consistently improves script-level ranking quality, achieving the best NDCG@10 overall while remaining competitive on 20-way 1-shot glyph retrieval. The separability ratio and t-SNE anal-yses further indicate that Stage 2 does not simply compress the teacher space, but sharpens historically grounded proximities, yielding a more coherent script geometry. Comparisons with BYOL, Barlow Twins, SupCon, and DINOv2 highlight that domain-adapted training is crucial for ancient script analysis, beyond generic off-the-shelf visual features. Future work will leverage the resulting script distance as a building block for broader phyloge-netic analyses of writing systems at worldwide scale, investigating whether the induced geometry can support tree- or network-based reconstructions of script lineages. In parallel, we plan to en-rich training data with learned augmentations, using deep generative models (e.g., GAN-based synthesis) to emulate realistic handwritten variations and style drift beyond standard geometric transforms. Finally, beyond writing systems, the same two-stage principle, learn a discriminative prior where supervision is reliable, then adapt without imposing speculative negatives, could be transferred to other asymmetric settings where within-class identity is known but cross-category relations are uncertain, incomplete, or contested. 12 References 
+
+[1] Akiba, T., Sano, S., Yanase, T., Ohta, T., Koyama, M.: Optuna: A next-generation hyper-parameter optimization framework. In: ACM SIGKDD (2019) [2] Caron, M., Touvron, H., Misra, I., Jégou, H., Mairal, J., Bojanowski, P., Joulin, A.: Emerg-ing properties in self-supervised vision transformers. In: Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV). pp. 9650–9660 (October 2021) [3] Chen, T., Kornblith, S., Norouzi, M., Hinton, G.: A simple framework for contrastive learning of visual representations. In: International conference on machine learning. pp. 1597–1607. PmLR (2020) [4] Corazza, M., Tamburini, F., Valério, M., Ferrara, S.: Unsupervised deep learning supports reclassification of bronze age cypriot writing system. PloS one 17 (7), e0269544 (2022) [5] Daniel, W.: Applied Nonparametric Statistics. Duxbury advanced series in statistics and decision sciences, PWS-KENT Pub. (1990), https://books.google.fr/books?id= 0hPvAAAAMAAJ 
+
+[6] Daniels, P.T., Bright, W. (eds.): The World’s Writing Systems. Oxford University Press, New York (1996) [7] Duhan, P.: Origin of brahmi script from logographic elements: an analysis. Integr J Res Arts Humanit 2(5), 18–24 (2022) [8] Google Inc.: Noto fonts. https://www.google.com/get/noto/ (2012), accessed: 2026-01 [9] Grill, J.B., Strub, F., Altché, F., Tallec, C., Richemond, P., Buchatskaya, E., Doersch, C., Avila Pires, B., Guo, Z., Gheshlaghi Azar, M., et al.: Bootstrap your own latent-a new approach to self-supervised learning. Advances in neural information processing systems 33 ,21271–21284 (2020) [10] He, K., Zhang, X., Ren, S., Sun, J.: Deep residual learning for image recognition. In: Proceedings of the IEEE conference on computer vision and pattern recognition. pp. 770– 778 (2016) [11] Hinton, G., Vinyals, O., Dean, J.: Distilling the knowledge in a neural network. arXiv preprint arXiv:1503.02531 (2015) [12] Khosla, P., Teterwak, P., Wang, C., Sarna, A., Tian, Y., Isola, P., Maschinot, A., Liu, C., Krishnan, D.: Supervised contrastive learning. Advances in neural information processing systems 33 , 18661–18673 (2020) [13] Koch, G., Zemel, R., Salakhutdinov, R., et al.: Siamese neural networks for one-shot image recognition. In: ICML deep learning workshop. vol. 2, pp. 1–30. Lille (2015) [14] Lake, B.M., Salakhutdinov, R., Tenenbaum, J.B.: Human-level concept learn-ing through probabilistic program induction. Science 350 (6266), 1332–1338 (2015). https://doi.org/10.1126/science.aab3050 [15] Lake, B.M., Salakhutdinov, R., Tenenbaum, J.B.: The omniglot challenge: a 3-year progress report. Current Opinion in Behavioral Sciences 29 , 97–104 (2019). https://doi.org/https://doi.org/10.1016/j.cobeha.2019.04.007, artificial Intelligence [16] Liu, X., Gao, W., Li, R., Xiong, Y., Tang, X., Chen, S.: One shot ancient character recognition with siamese similarity network. Scientific reports 12 (1), 14820 (2022) 13 [17] Van der Maaten, L., Hinton, G.: Visualizing data using t-sne. Journal of machine learning research 9(11) (2008) [18] Oquab, M., Darcet, T., Moutakanni, T., Vo, H., Szafraniec, M., Khalidov, V., Fernandez, P., Haziza, D., Massa, F., El-Nouby, A., et al.: Dinov2: Learning robust visual features without supervision. arXiv preprint arXiv:2304.07193 (2023) [19] Parpola, A.: The indus script: A challenging puzzle. World Archaeology 17 (3), 399– 419 (1986). https://doi.org/10.1080/00438243.1986.9979979, https://doi.org/10.1080/ 00438243.1986.9979979 
+
+[20] Roman, C., Meyer, P.: Analysis of glyph and writing system similarities using Siamese neural networks. In: Sprugnoli, R., Passarotti, M. (eds.) Proceedings of the Third Workshop on Language Technologies for Historical and Ancient Languages (LT4HALA) @ LREC-COLING-2024. pp. 98–104. ELRA and ICCL, Torino, Italia (May 2024) [21] Snell, J., Swersky, K., Zemel, R.: Prototypical networks for few-shot learning. In: Guyon, I., Luxburg, U.V., Bengio, S., Wallach, H., Fergus, R., Vishwanathan, S., Garnett, R. (eds.) Advances in Neural Information Processing Systems. vol. 30. Curran Asso-ciates, Inc. (2017), https://proceedings.neurips.cc/paper_files/paper/2017/file/ cb8da6767461f2812ae4290eac7cbc42-Paper.pdf 
+
+[22] The Unicode Consortium: The unicode standard, version 17.0. https://www.unicode.org/ versions/Unicode17.0.0/ (2025), accessed: 2026-01 [23] Vinyals, O., Blundell, C., Lillicrap, T., kavukcuoglu, k., Wierstra, D.: Matching net-works for one shot learning. In: Lee, D., Sugiyama, M., Luxburg, U., Guyon, I., Gar-nett, R. (eds.) Advances in Neural Information Processing Systems. vol. 29. Curran As-sociates, Inc. (2016), https://proceedings.neurips.cc/paper_files/paper/2016/file/ 90e1357833654983612fb05e3ec9148c-Paper.pdf 
+
+[24] Wang, T., Isola, P.: Understanding contrastive representation learning through alignment and uniformity on the hypersphere. In: International conference on machine learning. pp. 9929–9939. PMLR (2020) [25] Zbontar, J., Jing, L., Misra, I., LeCun, Y., Deny, S.: Barlow twins: Self-supervised learning via redundancy reduction. In: International conference on machine learning. pp. 12310– 12320. PMLR (2021) 14

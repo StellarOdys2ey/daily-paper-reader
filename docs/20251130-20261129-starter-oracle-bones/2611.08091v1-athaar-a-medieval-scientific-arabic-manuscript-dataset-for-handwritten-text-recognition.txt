@@ -1,0 +1,2417 @@
+ATHAAR: A Medieval Scientific Arabic Manuscript Dataset for
+Handwritten Text Recognition
+Ismail El Jamiy1,2,3, Khadija Msalek2, Guillaume Loizelet2, Farah Benamara1
+Nabil Hathout3
+1IRIT, Université de Toulouse, France
+2IMT, Université de Toulouse, France
+3CLLE, Université de Toulouse Jean-Jaurès, France
+Correspondence: ismail.el-jamiy@irit.fr
+Abstract
+Despite
+recent
+progress
+in
+handwritten
+text recognition, medieval Arabic scientific
+manuscripts remain an open challenge for
+current vision-language models (VLMs) due to
+cursive ligatures, variable diacritization, and
+more importantly the lack of training data. This
+paper aims to address this gap, by proposing
+the first annotation guidelines dedicated to the
+transcription of scientific Arabic manuscripts
+inspired by textual criticism, a well-established
+approach to historical text editing. We then
+propose, ATHAAR, a new dataset manually
+annotated following this guideline.
+Unlike
+previous resources in the field, ATHAAR varies
+both witnesses of the same text, calligraphic
+styles, and content to deal with texts but also
+numerals. Relying on state-of-the-art VLMs,
+we finally design a set of experiments to
+study models transfer across scripts, chapters,
+and treatises.
+Our findings highlight the
+limitations of current systems when faced with
+the specificities of ancient scientific texts.
+1
+Introduction
+The preservation and analysis of historical doc-
+uments are crucial to understanding the evolu-
+tion of human societies. Worldwide, millions of
+manuscripts written in various languages, such as
+ancient Greek, Classical Chinese and Latin, remain
+untapped in archives and libraries. These docu-
+ments constitute invaluable primary sources con-
+taining data on various disciplines like philosophy,
+science, and literature. However, access to this
+knowledge remains limited because, while large-
+scale digitization allows for the creation of images,
+their textual content often remains inaccessible to
+modern methods of indexing and computational
+processing (Chan et al., 2025).
+To address this need, the scientific community
+has developed tools for Handwritten Text Recog-
+nition (HTR). Progress has been made for certain
+languages, such as Classical Chinese (Zhao et al.,
+2025), Medieval Latin (Koch et al., 2023) or Old
+French (Clérice et al., 2026), demonstrating the
+ability of artificial intelligence to transcribe and
+structure complex historical corpora. For Arabic,
+despite manuscript collections being estimated at
+over three million volumes (one of the most ex-
+tensive written traditions in history), automatic
+recognition of handwritten texts has lagged behind,
+partly due to the lack of training data (Sommer-
+schield et al., 2023). Existing corpora have been
+compiled from a variety of textual sources (newspa-
+pers, letters, manuscripts), such as Muharaf (Saeed
+et al., 2024), or through the collection of modern
+handwritten texts produced by volunteers, such as
+KHATT (Mahmoud et al., 2012).
+As our study focuses on historical manuscripts,
+a closer analysis of existing HTR datasets reveals
+three main limitations for our use case: (1) Under-
+representation of the scientific domain.
+Avail-
+able resources are composed of religious (such
+as Agapet (Ibrahim, 2024), and Historical Ara-
+bic HTR (Najam and Faizullah, 2024)), literary
+texts (e.g., Iskandar (LiPA and Huma-Num, 2024),
+RASAM (Vidal-Gorène et al., 2021a)).
+These
+datasets are therefore not suited to deal with texts
+such as those found in the exact sciences, where
+domain-specific terminology, numerals and geo-
+metrical objects (e.g., angles) compound the chal-
+lenges of automatic recognition. (2) Lack of an-
+notation guidelines. Annotation conventions guid-
+ing manual transcription are rarely documented
+and none report inter-annotators agreement rais-
+ing questions about their reliability for evalutaing,
+training or fine-tuning HTR models. (3) Limited
+diversity in scripts and textual witnesses. Variabil-
+ity in writing styles across manuscripts of the same
+text is limited. Indeed, to ensure stable learning
+and avoid biases (such as overfitting to a single
+scribe), HTR models must be exposed to a variety
+of handwriting styles for the same content.
+This paper aims to bridge these gaps, by propos-
+arXiv:2611.08091v1  [cs.CV]  5 Nov 2026
+
+
+ing ATHAAR, the first medieval scientific Arabic
+manuscript dataset for handwritten text recogni-
+tion. Unlike previous resources, ATHAAR includes
+manuscripts from major intellectual figures of the
+Islamic Golden Age, while varying both witnesses
+of the same text, calligraphic styles, and content to
+deal with texts but also numerals. It is built around
+al-Q¯an¯un al-Mas’¯ud¯ı, an astronomical treatise com-
+posed by al-B¯ır¯un¯ı around 1035 that survives in
+many manuscript copies. It also includes other
+scientific treatises from the same period covering
+astronomy and mathematics. Our contributions are:
+(a) An annotation guideline dedicated to the
+transcription of Arabic manuscripts grounded
+in textual criticism, a well-established approach to
+historical text editing that records in a critical edi-
+tion variant reading, i.e., any difference in wording,
+spelling, or form between two or more witnesses
+of the same text at the same location (Maas, 1958;
+West, 1973). As far as we know, this is the first
+publicly released guide covering textual content,
+numerals and geometrical objects. Although its
+primary focus is on scientific content, the method-
+ology behind this guide can easily be adapted to
+other domains and languages.
+(b) ATHAAR, a corpus of 3,893 lines manually
+transcribed at the line-level following this guideline.
+As comparing witnesses is the foundation of textual
+criticism, ATHAAR aligns multiple witnesses of the
+same text so that their divergences can be studied.
+We report inter-annotators agreement and analyze
+main transcription errors. We will make the corpus
+available upon acceptance.
+(c) An evaluation of state-of-the-art vision-
+language HTR models. We finally design a set
+of experiments to study model transfer across trea-
+tises, chapters and scripts. Our findings highlight
+the limitations of current systems when faced with
+the specificities of ancient scientific texts.
+2
+Background
+In the remainder of this paper, we use the follow-
+ing terms, defined in textual philology and digital
+humanities scholarship as follows.
+Treatise (Tr).
+A written work devoted to a sin-
+gle subject, often organized into books (maq¯ala),
+each subdivided into chapters. Following the criti-
+cal edition tradition (Loizelet, 2021), we denote a
+book-chapter pair by B.ch (e.g., X.6 for Book X,
+Chapter 6).
+Manuscript (Ms).
+It refers to a handwritten doc-
+ument containing a whole treatise or only a part of
+it, as distinct from a printed book. In codicology,
+it designates a physical object (a codex, scroll, or
+a bound volume) carrying a text written by hand
+(Déroche and Berthier, 2006). In the field of HTR,
+a manuscript is also the primary object of digitiza-
+tion: high-resolution images of its pages constitute
+the input to recognition systems.
+Witness (w).
+Any source that preserves a state
+of a given text, typically a manuscript copy, but
+also a printed edition, a translation, or a quota-
+tion (Roelli, 2020). In this paper, a witness is the
+copy of one chapter in one manuscript, so a sin-
+gle manuscript can provide several witnesses (e.g.,
+Ms01 provides X.6 and I.4). Witnesses of the same
+text diverge because scribes, the individuals who
+copied a manuscript by hand, as opposed to the
+text’s author, introduced errors, omissions, or de-
+liberate changes.
+Script (scr).
+In paleography, script denotes a spe-
+cific calligraphic style, distinct from the notion of a
+writing system (e.g. the Arabic script as a character
+repertoire). For Arabic manuscripts, the princi-
+pal book scripts include Naskh, a clear rounded
+hand that became the dominant bookhand from the
+tenth century onward; Nasta’liq, a style developed
+in Iran characterized by a strongly diagonal base-
+line and fluid letter connections; and Maghrebi,
+a regional variant prevalent in North Africa and
+al-Andalus (Déroche and Berthier, 2006).
+Figure 2 in Appendix A.2 illustrates the same
+passage of Chapter X.6 from the Q¯an¯un treatise
+across four manuscripts and two scripts.
+3
+Related Work
+This section focuses on Arabic resources and mod-
+els for HTR. The reader can refer to Sommerschield
+et al. (2023) and Garrido-Munoz et al. (2026) for a
+comprehensive overview in the field.
+Existing Datasets.
+Table 1 surveys the Arabic
+historical HTR datasets most relevant to our work.
+Beyond the domain and multi-witness gaps noted
+in the Introduction, this table reveals two further
+limitations. First, no dataset documents how nu-
+merals are handled during transcription: whether
+numeral strings are transcribed, tagged, or silently
+omitted. Although RASM (Clausner et al., 2018)
+is the only one targeting scientific manuscripts, no
+
+
+Name
+Domain
+Date / period
+Volume
+Numeral content
+Script variation
+Several witnesses
+of the same text
+Guide / agreement
+Muharaf
+(Saeed et al.,
+2024)
+Literature
+19th–21st c.
+1,644 images;
+36,311 lines
+n/r
+No: Only Ruq’ah
+No
+✗/ ✗
+Agapet
+(Ibrahim, 2024)
+Religious
+13th, 14th, 17th c.
+831 pages
+n/r
+Yes, n/r
+n/r
+✗/ ✗
+Historical
+Arabic HTR
+(Najam and
+Faizullah, 2024)
+Religious
+n/r
+40 pages; 640 lines n/r
+n/r
+No
+✗/ ✗
+RASM
+(Clausner et al.,
+2018)
+Scientific
+10th–19th c.
+120 pages;
+2,164–2,613 lines
+Yes: n/r
+n/r
+n/r
+✗/ ✗
+RASAM
+(Vidal-Gorène
+et al., 2021b)
+Literature
+17th–19th c.
+300 images; 7,540
+lines (v1)
+Yes: fractions,
+tables; n/r
+No: Only
+Maghrebi
+No
+✗† / ✗
+Iskandar
+(LiPA and
+Huma-Num,
+2024)
+Literature
+17th–19th c.
+297 pages
+n/r
+Yes, n/r
+Yes: 5 copies of
+one work but not
+same content
+✗/ ✗
+ATHAAR
+(ours)
+Scientific:
+astronomy and
+mathematics
+11th–19th c.
+169 pages, 3,893
+lines
+Yes; 2,618 digits,
+transcribed
+Yes: Naskh,
+Nasta’liq,
+Maghrebi
+Yes: 13 witnesses
+of chapter X.6
+✓/ ✓
+Table 1: Arabic historical HTR datasets. n/r: not reported in the sources checked. The last column reports whether
+a an annotation guideline exists and whether inter-annotators agreement is measured (✓yes, ✗no). †: RASAM
+documents general transcription choices but does not release a formal annotation guide.
+documentation describes its transcription conven-
+tions, the scientific domains covered, or the distri-
+bution of content across the 120 pages, making it
+impossible to assess its suitability for training or
+evaluating recognition systems on specific scien-
+tific text types. Second, none reports agreement
+between annotators, making it impossible to as-
+sess ground-truth quality or compare results across
+datasets on equal terms. ATHAAR is smaller than
+Muharaf or RASAM in total line count, but it is de-
+signed for a different purpose: to enable controlled
+evaluation of transfer across scribes, chapters, and
+treatises. rather than to maximize scale.
+Dataset quality.
+Measuring dataset quality in
+terms of inter-annotators agreement is not common
+in the field. Among the few studies, we cite Tar-
+ride et al. (2023) who performed two independent
+transcriptions on 37% of their dataset composed
+of French handwritten official meeting records and
+used the character error rate (CER) between them
+to select lines for their testsets. Ares Oliveira and
+Kaplan (2018) compared crowd contributors with
+archivists on 18th-century Venetian records and
+measured CER between the annotators which span
+from 10.5 to 13.3% depending on the normaliza-
+tion step. Beyond direct measurement, reports on
+ground-truth quality are mostly production targets:
+the IMPACT and ENP datasets specified 99.95% ac-
+curacy for commissioned ground truth (Papadopou-
+los et al., 2013; Clausner et al., 2015). Neudecker
+et al. (2021) further show that error rates depend
+on the evaluation tool and its Unicode normaliza-
+tion, making cross-dataset comparisons unreliable
+without a stated normalization protocol.
+Arabic HTR Models.
+Recent work falls into two
+groups. The first covers printed and modern hand-
+written Arabic. Qalam (Bhatia et al., 2024) is a
+multimodal model fine-tuned on printed bench-
+marks and synthetic data generated from modern
+Arabic books. Qari-OCR-2B (Wasfy et al., 2025)
+follows a similar approach, fine-tuning Qwen-2-
+VL-2B using a synthetic pipeline that renders text
+from modern news and classical Islamic corpora
+in twelve Arabic fonts. The second group targets
+handwritten and historical text. HATFormer (Chan
+et al., 2025) fine-tunes a TrOCR-based architec-
+ture on synthetic line images and Muharaf (Saeed
+et al., 2024), a corpus of 19th–21st century doc-
+uments. CHURRO-3B (Semnani et al., 2025) is
+a fine-tuned Qwen2.5-VL-3B-Instruct on histori-
+cal manuscripts across multiple languages. Arabic
+training data comes from existing datasets includ-
+ing Muharaf, RASAM and RASM for a total of
+2,367 pages. None of these datasets covers scien-
+tific manuscripts, with specificities such as script
+variation and multiple witnesses of the same text.
+
+
+As far as we know, no existing model has
+been evaluated on medieval Arabic scientific
+manuscripts, which motivates both ATHAAR and
+the experiments in Section 6.
+4
+The ATHAAR Dataset
+4.1
+Sources
+Our dataset is composed of a set of scientific
+manuscripts sampled from different authors. Our
+main source is al-Q¯an¯un al-Mas‘¯ud¯ı, an astronom-
+ical treatise composed by al-B¯ır¯un¯ı around 1035
+which is organized into eleven books, each divided
+into chapters. Four of the manuscripts of the Q¯an¯un
+manuscripts are available online, while the remain-
+ing copies were acquired from the holding libraries
+as part of the preparation of a critical edition of
+the Q¯an¯un (Loizelet, 2021). In addition, the cor-
+pus also includes other scientific treatises from the
+same period covering astronomy and mathematics.
+To mitigate the risk of training-data contamina-
+tion, we prioritized the collection of manuscript
+witnesses not publicly accessible online.
+Corpus structure.
+ATHAAR is organized into
+three tiers that move progressively away from the
+anchor text, as shown in Table 2:
+[Tier 1: same chapter, different scribes.] The
+anchor is chapter X.6. We chose it because it con-
+tinues the work of Loizelet (2021), whose edition
+serves as our reference, and because it supports one
+of the project’s aims of making a critical edition
+of al-Q¯an¯un al-Mas‘¯ud¯ı. Chapter X.6 is dedicated
+to the quantifications of celestial distances and vol-
+umes. To exhaustively cover this topic, al-B¯ır¯un¯ı
+relays on Greek, Sanskrit and Arabic sources. Its
+13 witnesses come from 13 manuscripts spanning a
+period from the 11th to the 19th century and written
+in Naskh and Nasta’liq.1
+[Tier 2: same treatise, different chapters.] Ten
+further chapters come from ten manuscripts, eight
+of which also provide a witness of X.6. For these
+eight, the manuscript is held fixed while the chap-
+ter changes. The chapters were chosen to vary the
+script and the type of content: some contain numer-
+als or diacritics and others none.
+[Tier 3: different treatises.] To test transfer be-
+yond the Q¯an¯un, we added 9 witnesses of other sci-
+entific treatises held by the Bibliothèque nationale
+1In Table 2, Ms03 was excluded because 57% of its lines
+contain illegible text, see Figure 2d in the Appendix. Ms11
+and Ms12 are not part of Tier1 as they omit Chapter X.6.
+Manuscript
+Date
+#ch Script
+#Pg/Ln
+%D.
+Dg.
+Tiers 1–2: al-Q¯an¯un
+Ms01 (Berlin, 1613)
+12th c.
+2 Naskh
+7/224
+2.58
+198
+Ms02 (Berlin, 275)
+19th c.
+2 Nasta’liq
+11/290
+0.08
+200
+Ms04 (Cairo, 866)
+13th c.
+2 Naskh
+8/217 20.63
+195
+Ms05 (Hyderabad,
+374)
+17th c.
+1 Nasta’liq
+8/156
+0.00
+190
+Ms06 (Istanbul, 87)
+11–12th
+2 Naskh
+14/339 12.88
+202
+Ms07 (Konya, 6625)
+18th c.
+1 Naskh
+8/238
+0.01
+173
+Ms08 (Istanbul, 1498) 12th c.
+2 Nasta’liq
+12/231
+0.18
+198
+Ms09 (Istanbul, 2277) 11th c.
+1 Naskh
+4/93
+0.12
+38
+Ms10 (Istanbul, 65)
+18th c.
+2 Nasta’liq
+9/180
+0.50
+198
+Ms13 (London,
+Or-1997)
+12th c.
+2 Naskh
+8/231
+1.44
+225
+Ms14 (Mashhad,
+5588)
+17th c.
+1 Naskh
+6/134
+2.06
+185
+Ms15 (Mashhad,
+12292)
+13th c.
+1 Naskh
+9/185
+0.63
+192
+Ms16 (Oxford,
+Or-516)
+11th c.
+1 Naskh
+3/75
+2.20
+23
+Ms17 (Paris, Ar.
+6840)
+12th c.
+2 Naskh
+6/212
+0.01
+201
+Ms18 (Rampur, 3700) 17th c.
+1 Naskh
+6/164
+1.25
+198
+Sub. T1–T2
+23
+119/2,969
+3.75 2,616
+Tier 3: Other scientific treatises (BnF)
+Ms (Paris, Ar 2494)
+12th c.
+1 Naskh
+6/110
+1.41
+0
+Ms (Paris, Ar 2458)
+12th c.
+1 Naskh
+3/82
+3.02
+0
+Ms (Paris, Ar 2504)
+17–18th
+1 Naskh
+6/124
+0.04
+0
+Ms (Paris, Ar 2546)
+17th c.
+1 Naskh
+6/127
+0.04
+0
+Ms (Paris, Ar 2497)
+17th c.
+1 Naskh
+4/82
+1.12
+0
+Ms (Paris, Ar 2509)
+14th c.
+1 Naskh
+4/60 15.04
+0
+Ms (Paris, Ar 2500)
+15th c.
+1 Naskh
+5/68 35.43
+2
+Ms (Paris, Ar 2484)
+13th c.
+1 Naskh
+3/72
+0.00
+0
+Ms (Paris, Ar 4821)
+12th c.
+1 Maghrebi
+13/199
+1.99
+0
+Sub. T3
+9
+50/924
+6.24
+2
+Total
+32
+169/3,893
+4.19 2,618
+Table
+2:
+ATHAAR
+manuscripts
+identified
+as
+Ms (Location, Shelfmark).
+#ch, Pg, Ln:
+number
+of chapters, pages and lines; %D.: diacritic marks as a
+share of non-space characters; Dg.: transcribed digits.
+de France (BnF) accessed via its digital library Gal-
+lica,2 written in the same period and belonging to
+different authors such as Ibn S¯ın¯a, al-Fargh¯an¯ı, Ibn
+al-Haytham, al-T¯us¯ı, al-Jaghm¯ın¯ı, Ab¯u al-Waf¯a and
+al-B¯ır¯un¯ı.
+Corpus Challenges.
+Besides script and scribe
+variations, transcribing this dataset presents sev-
+eral technical challenges, among which: (i) Layout.
+The original manuscripts contain marginal notes,
+astronomical tables, and diagrams. (ii) Paleogra-
+phy. The script of the corpus differs radically from
+that of modern Arabic and printed Arabic with a
+frequent use of elongation (kashida / tatweel), com-
+plex ligatures, and variation in the representation of
+numerals. (iii) Condition of the manuscripts. Phys-
+ical damage to the materials (water stains, faded
+ink, tears) introduces significant visual noise that
+the models must learn to filter out. Figures 1a, 1b,
+1c from Appendix A.1 illustrate these challenges.
+2gallica.bnf.fr
+
+
+4.2
+Dataset Statistics
+Table 2 reports the statistics of the manuscripts,
+one row per chapter. Tier 1 contains 13 witnesses
+of chapter X.6, each from a different manuscript:
+87 pages, 2,165 lines, 35,610 words and 152,065
+characters–about 2,700 words per witness. Tier 2
+contains 10 witnesses of other chapters from 10
+manuscripts, eight of which also appear in Tier 1:
+32 pages, 804 lines, 12,168 words and 54,120 char-
+acters. Tier 3 contains 9 witnesses of other scien-
+tific treatises, each from a different manuscript: 50
+pages, 924 lines, 10,377 words and 44,295 charac-
+ters. In total, ATHAAR comprises 24 manuscripts,
+32 witnesses, 169 pages, 3,893 lines, 58,155 words
+and 250,480 non-space characters.
+4.3
+Dataset Preparation
+Prior to the annotation process, the digital copies
+of each manuscript underwent five pre-processing
+steps: (1) rotation correction to align pages; (2) con-
+version to JPG format for compatibility with the
+annotation platform (see below); (3) page split-
+ting, separating double-page scans into individual
+folios; (4) image cropping to a consistent reso-
+lution within each manuscript; and (5) schedul-
+ing of annotation batches by manuscript difficulty,
+grouping witnesses with high diacritization rates,
+dense digit strings, or significant physical degra-
+dation (ink fading, bleed-through) into dedicated
+weekly sessions to allow annotators to calibrate
+their judgement progressively. Annotation is per-
+formed at the line level, following the PAGE-XML
+standard (Pletschacher and Antonacopoulos, 2010)
+promoted by the PRImA Research Lab, which is
+the de facto granularity for HTR evaluation.
+4.4
+Annotation Procedure
+Guidelines.
+Annotators followed a written guide,
+provided in Appendix B.1 and in the supplemen-
+tary material. It was written for Arabic scientific
+manuscripts, drawing on the principles of diplo-
+matic editing (West, 1973): faithful reproduction
+of what the scribe wrote without correcting, mod-
+ernizing the spelling or interpreting the content,
+preservation of domain-specific notation (numer-
+als, geometrical objects), and explicit rules for ev-
+ery element that deviates from running prose. The
+critical edition of Loizelet (2021) served as the tex-
+tual reference, supplying the authoritative reading
+against which each transcribed line is aligned. The
+same guide was applied uniformly across all tiers.
+Annotators are asked to transcribe each line di-
+rectly from the image , in reading order, from top
+to bottom and right to left. To reduce complex-
+ity due to layout (cf. Section 4.1), only the titles
+and main text are transcribed. Running headers,
+page footers, page and folio numbers, independent
+marginal notes (additions, glosses, comments), ta-
+bles, diagrams, ornaments and library stamps are
+excluded, and regions detected automatically in
+these categories are deleted. One exception applies:
+when a word begun in the main text is completed
+in the margin, the two fragments are joined in the
+transcription of that line, and the line polygon is
+extended to include the margin fragment.
+Regarding diacritics and vowel signs, they
+are transcribed when the scribe wrote them and
+are never added elsewhere.
+Finally, scientific
+manuscripts contain many numerical values, of-
+ten overlined.
+A numeral the annotator can
+read is transcribed.
+Otherwise the annotator
+inserts a tag naming its numeral system (e.g.,
+[indian_numbers]), or an unknown-system tag
+(e.g.,[unknown_numbers]) when the system can-
+not be identified. Other overlined elements that
+denote geometrical objects receive their own tag
+(e.g.,[geometrical_object]). Damaged or illeg-
+ible text is replaced by a tag (e.g.,[unreadable]),
+either within the line or for the whole line (see
+details in Appendix B.1.1).
+Tool.
+We used Calfa Vision3 (Vidal-Gorène et al.,
+2021a), a web platform for assisted transcription
+of handwritten and printed documents for three
+reasons: it provides a generic layout model for his-
+torical Arabic manuscripts, whose output the anno-
+tator corrects instead of drawing lines from scratch;
+it was already used to build Arabic manuscript
+datasets such as RASAM (Vidal-Gorène et al.,
+2021b) and it exports PAGE-XML, the format of
+most datasets in Table 1. The transcription rules
+do not depend on the tool: any editor that exports
+PAGE-XML can apply them. The tool is illustrated
+in Figure 3, Appendix B.
+Annotation phases.
+Annotation was carried out
+by two authors of this paper which are native Ara-
+bic speakers with expertise in medieval Arabic
+manuscripts, under the supervision of an expert
+in Arabic philology, following a three steps proce-
+dure. In the first training phase, each annotator in-
+dependently transcribed 8 pages from Tier 1 (Ms04,
+3https://vision.calfa.fr
+
+
+Ms05, Ms07, Ms10, Ms14 and Ms15) using Calfa
+Vision and following the annotation guide. The su-
+pervisor reviewed the results, provided corrections
+and feedback, and confirmed that both annotators
+had reached a sufficient understanding of the guide
+before moving to the next step.
+In the adjudication phase, both annotators inde-
+pendently transcribed the same 4 pages - one per
+manuscript, across Ms01, Ms02, Ms13 and Ms17
+(127 lines) corresponding to 4% of the total lines
+of Tiers 1 + 2. These pages have been chosen as
+they contain full text without any additional content
+(tables, diagrams), covering more text and making
+the results comparable. The agreement between
+the two transcriptions was then computed and is
+reported in Section 5.1. The supervisor verified
+that the agreement metrics were satisfactory before
+authorizing the full annotation.
+In the full annotation phase, each page image
+was first checked for sharpness, completeness and
+orientation. Text regions and line baselines were
+then detected automatically by Calfa Vision’s built-
+in layout analysis model. The annotator removed
+out-of-scope regions, merged or split regions, and
+corrected missing, merged or misplaced baselines;
+line polygons were then computed from the cor-
+rected baselines and checked visually.
+Finally,
+the annotator transcribed at the line level. Each
+manuscript was exported as PAGE-XML, which
+stores the baseline, the polygon and the Unicode
+transcription of every line, together with the exact
+page images so that coordinates and images remain
+aligned. Annotation proceeded in weekly batches,
+and the supervisor validated each batch before the
+next one was assigned.
+5
+Results of the Annotation Campaign
+5.1
+Qualitative Results
+Following Tarride et al. (2023) and Ares Oliveira
+and Kaplan (2018), inter-annotators agreements
+are computed in terms of the Character Error Rate
+(CER) and Word Error Rate (WER), which are
+based on the Levenshtein distance between the tran-
+scription and the reference text (lower is better).
+Before computing these metrics, data are first nor-
+malized by collapsing redundant blank characters
+and removing special characters. The rates are then
+computed by concatenating the lines of each page
+in reading order and aligning the two transcriptions.
+Table 3 reports our results.
+A CER of 2.6% between two careful transcrip-
+Manuscript
+Lines
+CER (%) ↓
+WER (%) ↓
+Ms01
+33
+1.6
+7.1
+Ms02
+27
+2.4
+9.2
+Ms13
+31
+4.5
+20.5
+Ms17
+36
+2.2
+12.2
+Pooled
+127
+2.6
+11.7
+Table 3: Inter-annotators agreement on the first page of
+four witnesses of chapter X.6.
+tions of the same pages indicates that the images are
+largely unambiguous and that the two annotators
+read them consistently. This figure serves as a mea-
+sure of the quality of ATHAAR’s annotations rather
+than a domain standard: to our knowledge, no prior
+Arabic HTR dataset reports annotator agreement,
+so no established threshold exists for comparison
+(Tarride et al., 2023; Ares Oliveira and Kaplan,
+2018). It is best understood as a reference point
+against which future recognition results on this cor-
+pus can be interpreted.
+Disagreement nonetheless varies across wit-
+nesses: CER ranges from 1.6% on Ms01 to 4.5%
+on Ms13, although Ms01, Ms13 and Ms17 are all
+written in Naskh, while the Nasta’liq witness Ms02
+stays at 2.4%. A shared script label therefore does
+not imply a similar reading difficulty: the indi-
+vidual scribe and the condition of the page also
+matter. This is precisely why a multi-witness cor-
+pus is more informative than a single-copy dataset:
+two manuscripts labelled Naskh can present differ-
+ent levels of difficulty for both human readers and
+recognition models, and a system trained or evalu-
+ated on only one of them will not generalize to the
+other. Appendix B.2 further details main cases of
+disagreements between annotators.
+5.2
+Quantitative Results
+The final dataset has the following characteristics
+(see Table 5 Appendix A.3).
+Scribes and scripts.
+The 15 manuscripts of the
+Q¯an¯un were copied by different scribes between
+the 11th and the 19th century: eleven in Naskh
+and four in Nasta’liq (Ms02, Ms05, Ms08, Ms10),
+which account for 29% of the lines. Since the 13
+witnesses of X.6 carry nearly the same text (except
+some variants), their differences come from the
+script, not from the content, and even within one
+script the scribes differ visibly (Figure 2).
+Length and density.
+The same chapter occupies
+4 to 9 pages and 134 to 238 lines depending on the
+
+
+witness, from 13 to 22 words per line.
+Diacritics marks.
+They make up 4.19% of the
+non-space characters.
+They are unevenly dis-
+tributed: four manuscripts (Ms04, Ms06 and, in
+Tier 3, Ms(Paris, Ar 2500) and Ms(Paris, Ar 2509))
+hold 83% of all marks, which make up 9.9 to 35.4%
+of their characters, whereas 13 of the 32 witnesses
+stay below 0.3%. Vocalized and unvocalized text
+thus coexist in the corpus, within one treatise and
+across treatises, which makes it possible to test the
+transfer from one to the other.
+Numerals.
+The texts contain 688 numeral strings
+(about 12 per 1,000 words, 2,618 digits in total),
+and all but two are transcribed. Numerals con-
+centrate in X.6: each of its 13 witnesses holds
+48 to 56 strings, whereas seven of the ten Tier 2
+witnesses and eight of the nine Tier 3 witnesses
+contain none. Since they are transcribed with East-
+ern Arabic-Indic digits, numerals can be scored
+separately from the running text.
+Condition.
+When the text remained legible to the
+annotator, it is transcribed; the [unreadable] tag
+marks only the passages in which the word could
+not be recovered, so the tag counts give a lower
+bound of the damage. Only 1% of the lines (30 of
+2,969) carry a tag, and three manuscripts (Ms05,
+Ms08, Ms17) hold 27 of the 33 [unreadable]
+tags.
+6
+Experiments
+6.1
+Experimental Protocol
+Our aim is to evaluate transfer capabilities of state-
+of-the art VLMs models across scripts, chapters
+and treatise.
+Let w be a witnessis defined by
+its manuscript ms(w), chapter ch(w) and script
+scr(w); L(w) denotes its lines.
+The tiers are
+T1 = {w : ch(w) = X.6}, T2 the witnesses of
+other chapters of the Q¯an¯un, and T3 the witnesses
+of other treatises. Following standard few-shot ter-
+minology (Vinyals et al., 2017), the lines of each
+witness are split once, with a fixed seed, into a sup-
+port part LS(w) (30% of its lines, drawn randomly)
+and a query part LQ(w) = L(w)\LS(w). Each ex-
+periment is run at k ∈{0, 3} (see Section C.4, Ap-
+pendix C): the model receives k exemplars drawn
+from a support bank B and is evaluated on all lines
+of LQ(w) for each query witness w. Support and
+query lines never come from the same witness, so
+they are always disjoint (see Table 6 for testset
+split).
+We design three transfer scenarios that leverage
+the tiered structure of ATHAAR, see Section C.1.
+1. Cross-script (C-SCR): We hold the chapter
+constant (X.6) while evaluating across wit-
+nesses from T1 written in a different script
+among Naskh (T N
+1 ) and Nasta’liq (T NT
+1
+).
+Models are thus instructed with a support
+B = LS(w), where w ∈T N
+1
+and tested on
+w′ ∈T NT
+1
+, and vice versa. Exemplars are
+drawn once per query witness. This setting
+aims to isolate the effect of script change on
+recognition quality.
+2. Cross-chapter (C-CH): We use manuscripts
+that appear in both Tier 1 and Tier 2, hold-
+ing the scribe fixed while the chapter changes,
+isolating whether models transfer across dis-
+tinct content. Thus models are instructed with
+examples B = LS(w) such as w ∈T1 and
+tested on w′ ∈T2 where ms(w) = ms(w′)
+and ch(w)̸ = ch(w′). Again, exemplars are
+drawn once per query witness.4
+3. Cross-treatise (C-TR): We evaluate out-of-
+domain generalization to entirely unseen sci-
+entific treatises, providing support exemplars
+from al-Q¯an¯un and evaluating on Tier 3, i.e.,
+support B = LS(w) contains examples from
+w ∈T1 ∪T2 and the testset manuscripts
+w′ ∈T3.
+6.2
+Models and Settings
+We evaluated several models from three fami-
+lies (general-purpose multimodal models, Arabic-
+oriented VLMs, and OCR-specialized VLMs) but
+only reports the best preforming ones: (1) Gem-
+ini 3 Flash (Google DeepMind, 2025) a general-
+purpose VLM optimized for speed and long-
+context processing. (2) CHURRO-3B (Semnani
+et al., 2025) an open-weights VLM for historical
+document transcription in 46 languages, including
+Arabic. (3) Qari-OCR-2B (Wasfy et al., 2025) a
+VLM fine-tuned specifically for Arabic text recog-
+nition.
+Models receive as input line crops, as extracted
+from the PAGE-XML annotations using the poly-
+gon coordinates of each TextLine element. They
+4Experiments were made with support drawn from T1 and
+query from T2 and not vice versa, because T1 is the anchor
+set: its 13 witnesses of chapter X.6 form the richest and most
+uniformly annotated pool in the corpus, making it the natural
+source of exemplars for transfer.
+
+
+Gemini
+CHURRO
+Qari-OCR
+Exp.
+k CER WER
+CER
+WER
+CER
+WER
+C-SCR(N)
+0
+17.2
+62.1
+76.5
+124.5
+88.6
+135.5
+3
+16.3
+62.3
+70.0
+115.6 154.5 198.9
+C-SCR(NT) 0
+20.0
+55.4
+87.3
+143.4
+93.9
+157.6
+3
+18.5
+53.8
+79.9
+134.9 158.6 219.5
+C-CH
+0
+18.9
+61.8
+75.3
+127.5
+78.7
+127.7
+3
+18.9
+63.2
+59.3
+109.2 163.1 194.0
+C-TR
+0
+21.7
+64.3
+120.3 153.8 100.7 164.9
+3
+20.4
+61.1
+63.9
+112.5 252.9 260.8
+Table 4: CER and WER (%). Best scores are in bold
+(lower is better) at zero-shot (k = 0) and few-shot
+(k = 3). C-SCR(A): query witnesses are either in
+A=Naskh or A=Nasta’liq. Values above 100% indicate
+outputs longer than the reference.
+are prompted in English, preliminary experiments
+with Arabic prompts were not conclusive.
+We run each model in both zero-shot and few-
+shot settings (see Appendix C.4 for an ablation
+study).
+We report the average CER and WER
+across 3 runs after normalizing models outputs
+and the reference annotation (ground truth) follow-
+ing the standard protocol in the field: redundant
+blank characters are collapsed; special characters
+are removed;
+Numbers are normalized to their
+Arabic-Indic equivalents; and any characters out-
+side the Arabic script are removed. An important
+pre-processing prior to evaluation was removing
+tatweel (elongation). Indeed, scribal elongation
+can trigger runaway generation: in one C-CH line,
+the scribe’s extended tatweel led Gemini to gener-
+ate 4,037 characters instead of 11, a single error
+that alone raised its CER on C-CH from 18.9%
+to 74.3%, illustrating why normalization before
+scoring is necessary. Table 4 reports our results.
+6.3
+Results
+Gemini transfers across all three settings.
+Gemini 3 Flash obtains the lowest error rates in
+every experiment at both k = 0 and k = 3, with
+a CER between 16.3% and 21.7%. Moving from
+witnesses of the same chapter (C-SCR) to entirely
+different treatises (C-TR) raises its CER by only 2
+to 4 points, indicating that its performance depends
+little on whether the text belongs to the Q¯an¯un. Its
+WER is three to four times its CER, as expected for
+Arabic: a single misread dot or letter invalidates
+the whole word.
+Script direction.
+Within C-SCR, the CER/WER
+asymmetry holds at both k values: the best scores
+of CER are lower on Naskh queries (N:16.3–
+17.2% vs. NT:18.5–20.0%), while WER is lower
+on Nasta’liq queries (NT:53.8–55.4% vs. N:62.1–
+62.3%). This pattern is consistent but modest, and
+the two metrics point in opposite directions, so
+neither script can be declared uniformly harder.
+Specialized
+models
+do
+not
+transfer
+well.
+CHURRO reaches a CER of 75.3–120.3% at k = 0
+and improves to 59.3–87.3% at k = 3, still three to
+four times that of Gemini, and a WER above 100%
+in every setting. Qari-OCR behaves differently:
+it is bounded at k = 0 (CER 78.7–100.7%) but
+degrades sharply at k = 3 (CER 154.5–252.9%),
+suggesting that its few-shot scenario destabilizes
+generation rather than improving it. These scores
+reflect a failure to produce a bounded transcrip-
+tion rather than recognition accuracy. Neither spe-
+cialization for historical documents nor for Arabic
+script translates into usable performance on me-
+dieval scientific manuscripts.
+7
+Conclusion
+This work introduced ATHAAR, the first manually
+annotated dataset with a documented annotation
+guide for medieval Arabic scientific manuscript
+recognition, and the only historical Arabic dataset
+offering multi-witness transcriptions of the same
+text. We built a multi-tiered corpus of 3,893 lines
+and evaluated state-of-the-art models in three trans-
+fer scenarios: same chapter across different scribal
+hands, same manuscript across different chapters,
+and chapters from different treatises entirely.
+Our results show that general-purpose VLMs
+such as Gemini 3 Flash dominate the current state
+of the art but still lag significantly as manuscript
+complexity increases - ligatures, tatweel - even
+when support images are provided. Models fine-
+tuned on the HTR task, by contrast, struggle to
+reliably transcribe lines without hallucinating or
+omitting words.
+Looking ahead, two directions appear most
+promising: fine-tuning open-weights VLMs on
+ATHAAR with training strategies that balance per-
+formance across scripts and content types; and de-
+veloping methods that explicitly model calligraphic
+specificities that remain beyond the reach of cur-
+rent models. Finally, beyond HTR, ATHAAR opens
+directions for two further tasks: line segmentation,
+supported by ground-truth polygon coordinates,
+and script identification, leveraging multi-witness
+contrasts between Naskh and Nasta’liq.
+
+
+Limitations
+This study has several limitations. First, the corpus
+is limited to a authors from the same period, re-
+stricting generalization to the broader landscape
+of medieval Arabic scientific manuscripts.
+Ex-
+panding ATHAAR to other authors, disciplines, and
+manuscript traditions is a natural next step.
+Furthermore, while we evaluate both zero-shot
+and few-shot settings, no fine-tuning experiments
+are conducted; supervised or semi-supervised ap-
+proaches will need to be explored to fully capture
+the potential of domain-adapted models.
+Finally, an in-depth study of prompting strate-
+gies (such as heuristic exemplar selection), and
+extension to other VLM families is left for future
+work.
+Ethical Considerations
+This study used existing manuscripts freely avail-
+able in national libraries all over the world, as part
+of the critical edition project we rely on. Our col-
+lection is only composed of scientific content.
+As a small portion of ATHAAR is accessible on-
+line, we had a careful check of the sources of our
+data to prevent from training-data contamination.
+Annotators are co-authors of this paper and have
+been granted as part of their doctoral studies in
+Arabic historical manuscript transcription.
+Acknowledgement
+This work was carried out as part of the Athaar
+project, which receives government funding admin-
+istered by the National Research Agency (ANR) un-
+der the France 2030 program, grant number “ANR-
+22-EXES-0015,” and is co-funded by the Occitanie
+Region and the European Regional Development
+Fund. We would also like to thank OcciData5 for
+providing the computing resources that enabled us
+to conduct the experiments on their infrastructure.
+References
+S. Ares Oliveira and F. Kaplan. 2018. Comparing hu-
+man and machine performances in transcribing 18th
+century handwritten venetian script. In Digital Hu-
+manities 2018 (ADHO), Mexico City.
+Gagan Bhatia, El Moatez Billah Nagoudi, Fakhraddin
+Alwajih, and Muhammad Abdul-Mageed. 2024.
+Qalam : A Multimodal LLM for Arabic Optical Char-
+acter and Handwriting Recognition. arXiv preprint.
+ArXiv:2407.13559 [cs].
+5https://occidata.irit.fr
+Adrian Chan, Anupam Mijar, Mehreen Saeed, Chau-
+Wai Wong, and Akram Khater. 2025. HATFormer:
+Historic Handwritten Arabic Text Recognition with
+Transformers. arXiv preprint. ArXiv:2410.02179
+[cs].
+C. Clausner, C. Papadopoulos, S. Pletschacher, and
+A. Antonacopoulos. 2015.
+The ENP image and
+ground truth dataset of historical newspapers. In
+Proceedings of ICDAR 2015.
+Christian Clausner, Apostolos Antonacopoulos, Nora
+Mcgregor, and Daniel Wilson-Nunn. 2018. Icfhr
+2018 competition on recognition of historical arabic
+scientific manuscripts – rasm2018. In 2018 16th In-
+ternational Conference on Frontiers in Handwriting
+Recognition (ICFHR), pages 471–476.
+Thibault Clérice, Rachel Bawden, Anthony Glaise, Ar-
+iane Pinche, and David Smith. 2026. Pre-Editorial
+Normalization for Automatically Transcribed Me-
+dieval Manuscripts in Old French and Latin. arXiv
+preprint. ArXiv:2602.13905 [cs] version: 1.
+François Déroche and Annie Berthier. 2006.
+Is-
+lamic Codicology: An Introduction to the Study of
+Manuscripts in Arabic Script. Al-Furq¯an Islamic Her-
+itage Foundation. Google-Books-ID: bNZEAQAA-
+IAAJ.
+Carlos Garrido-Munoz, Antonio Rios-Vila, and Jorge
+Calvo-Zaragoza. 2026.
+Handwritten Text Recog-
+nition: A Survey . IEEE Transactions on Pattern
+Analysis & Machine Intelligence, 48(04):4367–4387.
+Google DeepMind. 2025. Gemini 3 flash: Best for fron-
+tier intelligence at speed. https://deepmind.google/
+models/gemini/flash/.
+Habib Ibrahim. 2024.
+Agapet: Advanced HTR for
+Christian Arabic Manuscripts. Accessed: 2026-02-
+18.
+Philipp Koch, Gilary Vera Nuñez, Esteban Garces Arias,
+Christian Heumann, Matthias Schöffel, Alexander
+Häberlin, and Matthias Assenmacher. 2023. A tai-
+lored handwritten-text-recognition system for me-
+dieval Latin. In Proceedings of the Ancient Language
+Processing Workshop, pages 103–110, Varna, Bul-
+garia. INCOMA Ltd., Shoumen, Bulgaria.
+LiPA and Huma-Num. 2024. Iskandar dataset. https:
+//gitlab.huma-num.fr/lipa/iskandar. Accessed: 2026-
+02-18.
+Guillaume Loizelet. 2021. Measuring and ordering
+the stars, from al-Fargh¯an¯ı to al-B¯ır¯un¯ı : the Arabic
+tradition of Ptolemy’s Planetary Hypotheses (9th-
+11th c.). With an edition and French translation of
+chapter X.6 of al-Q¯an¯un al-Mas‘¯ud¯ı by al-B¯ır¯un¯ı.
+Doctoral dissertation, Université Paris Cité.
+Maas. 1958. (P.) Maas Textual Criticism. Translated
+by B. Flower. Oxford: Clarendon Press. 1958. Pp.
+vii + 59. 12s. 6d. | The Journal of Hellenic Studies |
+Cambridge Core.
+
+
+Sabri A. Mahmoud, Irfan Ahmad, Mohammad Al-
+shayeb, Wasfi G. Al-Khatib, Mohammad Tanvir
+Parvez, Gernot A. Fink, Volker Märgner, and
+Haikal El Abed. 2012. KHATT: Arabic Offline Hand-
+written Text Database. In 2012 International Confer-
+ence on Frontiers in Handwriting Recognition, pages
+449–454.
+Rayyan Najam and Safiullah Faizullah. 2024. A scarce
+dataset for ancient arabic handwritten text recogni-
+tion. Data in Brief, 56:110813.
+C. Neudecker, K. Baierer, M. Gerber, C. Clausner,
+A. Antonacopoulos, and S. Pletschacher. 2021. A
+survey of OCR evaluation tools and metrics. In Pro-
+ceedings of the International Workshop on Historical
+Document Imaging and Processing (HIP’21). ACM.
+C. Papadopoulos, S. Pletschacher, C. Clausner, and
+A. Antonacopoulos. 2013. The IMPACT dataset of
+historical document images. In Proceedings of the
+2nd International Workshop on Historical Document
+Imaging and Processing (HIP’13). ACM.
+Stefan Pletschacher and Apostolos Antonacopoulos.
+2010. The PAGE (Page Analysis and Ground-Truth
+Elements) Format Framework. In 2010 20th Inter-
+national Conference on Pattern Recognition, pages
+257–260, Istanbul, Turkey. IEEE.
+Philipp Roelli. 2020. Handbook of Stemmatology: His-
+tory, Methodology, Digital Approaches. In Philipp
+Roelli, editor, Handbook of Stemmatology: History,
+Methodology, Digital Approaches. De Gruyter.
+Mehreen Saeed, Adrian Chan, Anupam Mijar, Joseph
+Moukarzel, Georges Habchi, Carlos Younes, Amin
+Elias, Chau-Wai Wong, and Akram Khater. 2024.
+Muharaf:
+Manuscripts of Handwritten Arabic
+Dataset for Cursive Text Recognition. Advances in
+Neural Information Processing Systems, 37:58525–
+58538.
+Sina J. Semnani, Han Zhang, Xinyan He, Merve Tekgür-
+ler, and Monica S. Lam. 2025. CHURRO: Mak-
+ing History Readable with an Open-Weight Large
+Vision-Language Model for High-Accuracy, Low-
+Cost Historical Text Recognition. arXiv preprint.
+ArXiv:2509.19768 [cs].
+Thea Sommerschield, Yannis Assael, John Pavlopou-
+los, Vanessa Stefanak, Andrew Senior, Chris Dyer,
+John Bodel, Jonathan Prag, Ion Androutsopoulos,
+and Nando de Freitas. 2023. Machine Learning for
+Ancient Languages: A Survey. Computational Lin-
+guistics, 49(3):703–747.
+S. Tarride, T. Faine, M. Boillet, H. Mouchère, and
+C. Kermorvant. 2023.
+Handwritten text recogni-
+tion from crowdsourced annotations. In Proceed-
+ings of the 7th International Workshop on Historical
+Document Imaging and Processing (HIP’23). ACM.
+ArXiv:2306.10878.
+Chahan Vidal-Gorène, Boris Dupin, Aliénor Decours-
+Perez, and Thomas Riccioli. 2021a.
+A Modular
+and Automated Annotation Platform for Handwrit-
+ings: Evaluation on Under-Resourced Languages. In
+J. Lladós, D. Lopresti, and S. Uchida, editors, Docu-
+ment Analysis and Recognition – ICDAR 2021, vol-
+ume 12823 of Lecture Notes in Computer Science,
+pages 507–522. Springer International Publishing.
+Chahan Vidal-Gorène, Noëmie Lucas, Clément Salah,
+Aliénor Decours-Perez, and Boris Dupin. 2021b.
+RASAM - A Dataset for the Recognition and Anal-
+ysis of Scripts in Arabic Maghrebi. In Document
+Analysis and Recognition – ICDAR 2021 Workshops,
+volume 12916 of Lecture Notes in Computer Sci-
+ence, pages 265–281. Springer International Publish-
+ing. Pre-paperFor the published paper see : Cha-
+han Vidal-Gorène et. al., “ RASAM – A Dataset for
+the Recognition and Analysis of Scripts in Arabic
+Maghrebi ” dans : Elise H. Barney-Smith, Umapada
+Pal (eds.), Documents Analysis and Recognition – IC-
+DAR 2021 Workshops, Lecture Notes in Computer
+Science 12916, Springer, 2021, p. 265-281.
+Oriol Vinyals, Charles Blundell, Timothy Lillicrap, Ko-
+ray Kavukcuoglu, and Daan Wierstra. 2017. Match-
+ing networks for one shot learning.
+Preprint,
+arXiv:1606.04080.
+Ahmed Wasfy, Omer Nacar, Abdelakreem Elkhateb,
+Mahmoud Reda, Omar Elshehy, Adel Ammar, and
+Wadii Boulila. 2025. QARI-OCR: High-Fidelity Ara-
+bic Text Recognition through Multimodal Large Lan-
+guage Model Adaptation.
+Martin Litchfield West. 1973. Textual Criticism and
+Editorial Technique Applicable to Greek and Latin
+Texts.
+Walter de Gruyter.
+Google-Books-ID:
+AXuk4pdxk1YC.
+Shangqing Zhao, Yuhao Zhou, Yupei Ren, Zhe Chen,
+Chenghao Jia, Fang Zhe, Zhaogaung Long, Shu
+Liu, and Man Lan. 2025. Fùxì: A Benchmark for
+Evaluating Language Models on Ancient Chinese
+Text Understanding and Generation. arXiv preprint.
+ArXiv:2503.15837 [cs] version: 1.
+A
+ATHAAR corpus
+A.1
+Illustrative Script Examples
+Figure 1 contrasts three writing contexts to illus-
+trate the domain gap that motivates ATHAAR. Fig-
+ure 1a shows a modern arabic text: characters
+are uniform, spacing is regular, and diacritics are
+placed consistently. Figure 1b shows modern hand-
+written Arabic (Mahmoud et al., 2012): letterforms
+vary between writers, but the script remains famil-
+iar to current OCR and HTR systems trained on
+modern data. Figure 1c shows an excerpt from
+Ms01 (12th c., Berlin, Or-Quart-1613): the scribe
+uses prolonged tatweel strokes that extend words
+horizontally, mixes numeral strings with dense cur-
+sive text, and employs a calligraphic hand that has
+
+
+no direct equivalent in modern training corpora.
+The visual distance between Figure 1a and Fig-
+ure 1c explains why models trained or evaluated on
+modern Arabic fail to transfer to medieval scientific
+manuscripts.
+(a) Modern printed Arabic
+(b) Modern Standard Ara-
+bic script (Mahmoud et al.,
+2012)
+(c) Excerpt from the corpus Q¯an¯un (Ms01).
+Figure 1: Examples of difficulties found in manuscripts
+(cursive script, numerals, tatweel).
+A.2
+Multi-Witness Variation
+Figure 2 illustrates the variation in the same pas-
+sage of Chapter X.6 across four manuscripts. Even
+within a single script (Naskh: 2a and 2c), scribal
+hands differ noticeably; the Nasta’liq hand (2b) di-
+verges further still. Ms03 (2d) was excluded from
+the corpus: bleed-through and ink stains render
+part of the text unrecoverable.
+A.3
+Corpus Statistics
+Table 5 reports, for each manuscript, the number of
+pages, lines, words, and non-space characters, the
+diacritization rate (diacritized characters as a per-
+centage of total non-space characters), numeral and
+digit counts, and the number of editorial markers
+(e.g., [unreadable]). Manuscripts are grouped
+into two sections: (1) Tiers 1 and 2, drawn from al-
+Q¯an¯un al-Masc¯ud¯ı, with the number of annotated
+chapters per manuscript; (2) Tier 3, drawn from the
+BnF collection.
+B
+Manual Annotation
+B.1
+Excerpt from the ATHAAR Annotation
+Guide
+The corpus was annotated following a dedicated
+annotation guide following historical manuscripts
+(a) Ms01
+(b) Ms05
+(c) Ms15
+(d) Ms03
+Figure 2: The same passage of Chapter X.6 across four
+manuscripts. Ms03 was excluded from the corpus due
+to severe degradation.
+text editing conventions. Table 5 reports the result-
+ing editorial markers. The excerpt below covers
+the transcription rules; the full guide will be made
+available upon acceptance together with the dataset
+repository.
+B.1.1
+Transcription Guidelines
+Core principle.
+Transcribe strictly what the
+scribe wrote, without editorial emendation, mod-
+ernization of orthography, or semantic interpreta-
+tion. The transcription is diplomatic.
+Main text scope.
+• Transcribe: Titles, section headings, and the
+running body text.
+• Exclude (delete corresponding auto-detected
+regions):
+– Running headers
+– Catchwords (page footers)
+– Folio / page numbers
+– Independent marginalia (glosses, correc-
+
+
+Manuscript
+Date
+#ch. Chapter Script
+Statistics
+Pages Lines Words
+Chars
+Diacr.
+marks
+%
+diacr.
+Numeral
+strings Digits Tags
+Tiers 1–2: al-Q¯an¯un al-Mas‘¯ud¯ı
+Ms01_Berlin_Or-Quart-1613 12th c., 1166
+2
+X.6
+Naskh
+5
+158
+3,114
+13,461
+316
+2.35
+51
+198
+3
+I.4
+2
+66
+1,298
+6,079
+189
+3.11
+0
+0
+0
+Ms02_Berlin_Or-Oct-275
+19th c., 1834
+2
+X.6
+Nasta’liq
+7
+180
+2,672
+10,964
+14
+0.13
+52
+200
+0
+XI.2
+4
+110
+1,519
+6,881
+1
+0.01
+0
+0
+0
+Ms04_Cairo_
+Talat-Miqat-DM-866
+13th c., 1274
+2
+X.6
+Naskh
+6
+174
+2,826
+14,231
+2,643 18.57
+53
+195
+0
+IV.13
+2
+43
+742
+4,208
+1,161 27.59
+0
+0
+0
+Ms05_Hyderabad_
+Asafiya-Riyada-374
+17th c.
+1
+X.6
+Nasta’liq
+8
+156
+2,582
+10,669
+0
+0.00
+49
+190
+12
+Ms06_Istanbul_
+Askeri-Muze-87
+11th–12th c.,
+<1137
+2
+X.6
+Naskh
+8
+191
+2,523
+11,586
+1,151
+9.93
+51
+202
+0
+IV.4
+6
+148
+1,737
+8,322
+1,414 16.99
+0
+0
+0
+Ms07_Konya_
+Yusufaga-42Yu6625
+18th c.
+1
+X.6
+Naskh
+8
+238
+3,116
+13,158
+1
+0.01
+48
+173
+2
+Ms08_Istanbul_
+Suleymaniye-Jarullah-1498
+12th c., 1136
+2
+X.6
+Nasta’liq
+8
+153
+2,535
+10,503
+28
+0.27
+52
+198
+1
+V.1
+4
+78
+1,248
+5,323
+0
+0.00
+0
+0
+9
+Ms09_Istanbul_
+Beyazit-Veliyyuddin-2277
+11th c., 1045
+1
+V.7
+Naskh
+4
+93
+1,262
+5,095
+6
+0.12
+6
+38
+0
+Ms10_Istanbul_Kandilli-65
+18th c., 1734
+2
+X.6
+Nasta’liq
+7
+142
+2,695
+11,189
+65
+0.58
+55
+198
+0
+IX.6
+2
+38
+724
+3,225
+7
+0.22
+0
+0
+0
+Ms13_London_BL-Or-1997
+12th c., 1174
+2
+X.6
+Naskh
+5
+146
+2,521
+10,554
+114
+1.08
+51
+198
+0
+VI.9
+3
+85
+1,231
+5,264
+113
+2.15
+4
+27
+0
+Ms14_Mashhad_5588
+17th c., 1686
+1
+X.6
+Naskh
+6
+134
+2,571
+10,948
+225
+2.06
+56
+185
+2
+Ms15_Mashhad_
+Radawi-12292
+13th c.
+1
+X.6
+Naskh
+9
+185
+2,573
+10,666
+67
+0.63
+51
+192
+0
+Ms16_Oxford_Bodl-Or-516
+11th c., 1082
+1
+III.3
+Naskh
+3
+75
+1,014
+3,770
+83
+2.20
+3
+23
+1
+Ms17_Paris_
+BnF-Arabe-6840
+12th c., 1108
+2
+X.6
+Naskh
+4
+144
+3,164
+12,819
+1
+0.01
+53
+201
+0
+X.12
+2
+68
+1,393
+5,953
+0
+0.00
+0
+0
+5
+Ms18_Rampur_Raza-3700
+17th c., 1625
+1
+X.6
+Naskh
+6
+164
+2,718
+11,317
+141
+1.25
+51
+198
+0
+Subtotal Tiers 1–2
+23
+119 2,969 47,778 206,185
+7,740
+3.75
+686 2,616
+35
+Tier 3: other scientific treatises (BnF, Gallica)
+Ms_Abu-l-wafa_Paris_
+BnF-Arabe-2494_I.8
+12th
+1
+I.8
+Naskh
+6
+110
+1,839
+6,655
+94
+1.41
+0
+0
+0
+Ms_IbnalHaytham_Paris_
+BnF-Arabe-2458
+1144
+1
+–
+Naskh
+3
+82
+1,459
+5,192
+157
+3.02
+0
+0
+6
+Ms_Farghani_Paris_
+BnF-Arabe-2504
+17th–18th c.
+1
+–
+Naskh
+6
+124
+1,259
+5,654
+2
+0.04
+0
+0
+0
+Ms_Farghani_Paris_
+BnF-Arabe-2546
+1601
+1
+–
+Naskh
+6
+127
+1,061
+4,826
+2
+0.04
+0
+0
+5
+Ms_Biruni_Paris_
+BnF-Arabe-2497
+17th c.
+1
+–
+Naskh
+4
+82
+625
+2,955
+33
+1.12
+0
+0
+0
+Ms_Tusi_Paris_
+BnF-Arabe-2509_II.12
+1389
+1
+II.12
+Naskh
+4
+60
+609
+3,285
+494 15.04
+0
+0
+0
+Ms_Jaghmini_Paris_
+BnF-Arabe-2500_I.1
+1404
+1
+I.1
+Naskh
+5
+68
+743
+5,204
+1,844 35.43
+2
+2
+2
+Ms_IbnSina_Paris_
+BnF-Arabe-2484_1
+1284
+1
+1
+Naskh
+3
+72
+848
+3,629
+0
+0.00
+0
+0
+6
+Ms_Sizji_Paris_
+BnF-Arabe-4821
+1149
+1
+–
+Maghrebi
+13
+199
+1,934
+6,895
+137
+1.99
+0
+0
+0
+Subtotal Tier 3
+9
+50
+924 10,377
+44,295
+2,763
+6.24
+2
+2
+19
+Total
+32
+169 3,893 58,155 250,480 10,503
+4.19
+688 2,618
+54
+Table 5: Statistics of the manuscripts, one row per manuscript. “Chars” excludes spaces; “Diacr. marks” counts
+diacritic marks and “% diacr.” is their share of “Chars”. “Numeral strings” counts the numerals (transcribed or
+tagged) and “Digits” the digits transcribed. Manuscript identifiers match the dataset folder names to facilitate
+reproducibility.
+
+
+Figure 3: Calfa Vision annotation interface.
+tions, external notes)
+– Data tables
+– Geometric diagrams and figures
+Split words overflowing into margins.
+When a
+word starting in the main line overflows into the
+margin due to lack of space (see Figure 4), tran-
+scribe the fragments as a single unified word on
+that line. Extend the baseline and polygon to en-
+compass the marginal fragment.
+Figure 4: Example of a word split across the text column
+and the margin, alongside expected transcription.
+Distinguish this from independent marginal
+annotations (glosses, reader notes, collations),
+which must never be transcribed.
+Vocalization (Tashk¯ıl).
+Historical texts are
+largely unvocalized. Transcribe diacritics and
+short vowels only where explicitly written by
+the scribe. Never add unwritten diacritics (see
+Figure 5).
+Numerals.
+Scientific manuscripts frequently in-
+clude numerical data, often overlined (see Fig-
+ure 6).
+Rules:
+Figure 5: Example of partially vocalized text alongside
+unvocalized passages.
+Figure 6: Overlined numerical digits
+• If readable: Transcribe the digits directly.
+• If ambiguous or difficult to read: Insert a
+tag identifying the numeral system, as shown
+below:
+Case
+Tag
+Abjad numerals (alphanumerical
+notation)
+[abjad_numbers])
+Eastern Arabic-Indic numerals
+[indian_numbers])
+Western
+Arabic
+numerals
+(0123456789)
+[arabic_numbers])
+Unidentified numeral system
+[unknown_numbers])
+Overlined elements.
+Non-numerical elements
+carrying a horizontal overline are tagged according
+to their function:
+Overlined Entity
+Tag
+Geometric label or object
+[geometrical_object])
+Illegible or damaged text.
+Where text is unread-
+able due to ink flaking, stains, holes, or physical
+decay:
+• Insert [unreadable]) at the corresponding
+point in the line.
+• If an entire line is unreadable, record solely
+[unreadable_line]) for that line.
+Elements excluded from segmentation.
+Delete
+any automatic TextRegion covering:
+• Geometric diagrams
+• Astronomical tables (grids of numerical en-
+tries)
+• Decorative illuminations and ornaments
+• Folio / page stamps and pagination
+• Library ownership stamps
+Tag summary.
+The final list of tags that can be
+usd is summurized below.
+
+
+(a) Variant Eastern Arabic-Indic digit forms whose reading is
+ambiguous.
+(b) Letters with missing dis-
+tinguishing dots (example 1).
+(c) Letters with missing dis-
+tinguishing dots (example 2).
+Figure 7: Examples of annotation challenges arising
+from manuscript ambiguity rather than annotator error.
+Tag
+Description
+[abjad_numbers])
+Untranscribed Abjad numer-
+als
+[indian_numbers])
+Untranscribed
+Eastern
+Arabic-Indic digits
+[arabic_numbers])
+Untranscribed Western Ara-
+bic digits
+[unknown_numbers])
+Numerals of unidentified no-
+tation
+[geometrical_object])
+Overlined geometric object
+notation
+[unreadable])
+Illegible or damaged text
+within a line
+[unreadable_line])
+Completely illegible or dam-
+aged text line
+B.2
+Annotation Challenges
+The inter-annotators agreement results reported
+in Section 5.1 show that even with a well-
+documented annotation guide, annotators still dis-
+agreed on details that are inherently ambiguous in
+the manuscript images rather than caused by anno-
+tator error. Two recurring sources of ambiguity are
+illustrated below.
+Figure 7a shows a numeral string whose digit
+forms do not match any standard numeral family:
+they are variant forms of Eastern Arabic-Indic dig-
+its whose exact reading is open to interpretation,
+even for an expert reader.
+Figures 7b and 7c show words in which the
+scribe omitted letter-distinguishing dots. Since
+several Arabic letters share the same base form
+and differ only by their dots, their absence makes
+the correct reading genuinely uncertain without
+recourse to the surrounding context.
+C
+Experimental details
+C.1
+Experiments Split Statistics
+Table 6 reports the number of lines available for
+each experiment after the 70/30 query/support split
+described in Section 6.
+Exper.
+Total lines
+Query (70%)
+Support (30%)
+C-SCR
+2,164
+1,516
+648
+C-CH
+804
+564
+240
+C-TR
+924
+646
+278
+Table 6: Line counts per experiment after the 70/30
+query/support split.
+C.2
+Hardware and Parameters
+Configfuration
+All models are run with temperature T = 0 and
+max_tokens = 256.
+Open-weight models are
+run on a single NVIDIA RTX 8000 GPU (48 GB
+VRAM) using Python 3.12 and CUDA 12.8.
+C.3
+Per-Witness Results
+Tables 7–9 report per-witness CER and WER for
+each experiment.
+• Experiment C-SCR (Table 7): witnesses
+are divided into two groups according to the
+query script.
+The first group lists Naskh
+query witnesses, whose support exemplars are
+drawn from the Nasta’liq pool; the second
+lists Nasta’liq query witnesses, whose support
+is drawn from the Naskh pool.
+• Experiment C-CH (Table 8): each query wit-
+ness belongs to Tier 2, i.e. a chapter of al-
+Q¯an¯un other than X.6; its support exemplars
+are drawn from the Tier 1 witness of the same
+manuscript.
+• Experiment C-TR (Table 9): each query wit-
+ness belongs to Tier 3, i.e. a treatise other than
+al-Q¯an¯un; all queries share the same support
+bank, drawn once from all Tier 1 and Tier 2
+witnesses.
+C.4
+Ablation Study: Number of Exemplars
+To select k, we ran a preliminary ablation with
+Gemini 3 Flash on Tier 1, using five witnesses as
+the support pool and eight as the query pool. For
+each k ∈{1, 3, 5, 7, 10}, three trials were run with
+independently drawn support lines and scored with
+
+
+Gemini
+CHURRO
+Qari-OCR
+Witness
+CER WER
+CER
+WER
+CER
+WER
+Naskh queries — support from Nasta’liq pool
+Ms01
+(Berlin
+1613)
+14.3
+48.4
+64.2
+115.2 175.8 225.0
+Ms04
+(Cairo
+866)
+34.1 123.9
+62.2
+109.8 106.5 153.3
+Ms06 (Istanbul
+87)
+19.6
+86.7
+54.5
+93.9
+123.5 155.1
+Ms07
+(Konya
+6625)
+13.4
+41.5
+74.6
+125.2 247.9 338.2
+Ms13 (BL Or-
+1997)
+19.8
+59.0
+110.9 153.4 152.6 188.2
+Ms14 (Mashhad
+5588)
+12.6
+47.5
+73.8
+116.7 160.9 201.0
+Ms15 (Mashhad
+12292)
+19.2
+61.0
+64.3
+125.2 200.6 274.8
+Ms17 (BnF Ar.
+6840)
+8.1
+32.2
+59.5
+101.0 132.3 171.8
+Ms18 (Rampur
+3700)
+7.5
+28.5
+64.1
+112.1 120.7 173.9
+C-SCR(N)
+16.3
+62.3
+70.0
+115.6 154.5 198.9
+Nasta’liq queries — support from Naskh pool
+Ms02
+(Berlin
+275)
+22.0
+67.1
+65.3
+113.3 233.2 291.6
+Ms05
+(Hyder-
+abad 374)
+15.6
+48.0
+134.4 190.0 161.4 242.0
+Ms08 (Istanbul
+1498)
+27.2
+72.9
+77.0
+140.0 147.3 215.5
+Ms10 (Istanbul
+65)
+11.2
+33.2
+49.7
+104.1 110.6 151.8
+C-SCR(NT)
+18.5
+53.8
+79.9
+134.9 158.6 219.5
+Table 7: Per-witness CER and WER (%) for C-SCR at
+k = 3 (cross-script).
+Gemini
+CHURRO
+Qari-OCR
+Witness
+CER WER
+CER
+WER
+CER
+WER
+Ms01
+(Berlin
+1613)
+5.6
+26.9
+35.3
+85.0
+156.4 171.8
+Ms02
+(Berlin
+275)
+25.3
+60.3
+55.5
+109.3 250.2 343.0
+Ms04
+(Cairo
+866)
+28.0
+99.7
+40.7
+91.0
+124.5 117.5
+Ms06 (Istanbul
+87)
+23.3
+82.9
+57.1
+108.0 203.3 168.3
+Ms08 (Istanbul
+1498)
+35.0
+86.0
+111.0 167.5 106.4 172.0
+Ms10 (Istanbul
+65)
+11.0
+32.5
+62.1
+108.9 145.8 219.2
+Ms13 (BL Or-
+1997)
+15.3
+56.9
+69.6
+123.1 107.0 142.5
+Ms17 (BnF Ar.
+6840)
+15.2
+43.9
+56.0
+113.1 216.0 298.5
+C-CH
+18.9
+63.2
+59.3
+109.2 163.1 194.0
+Table 8: Per-witness CER and WER (%) for C-CH at
+k = 3 (cross-chapter transfer).
+CER and WER. Results are reported in Table 10.
+No condition outperforms the others by a margin
+exceeding the trial-to-trial standard deviation, sug-
+gesting the model reaches its performance ceiling
+regardless of k on this task.
+We therefore set k = 3 for all experiments, since
+no value of k outperforms the others by a statisti-
+cally meaningful margin.
+C.5
+Few-shot Prompt
+Few-shot prompt
+You transcribe single lines from historical Ara-
+bic scientific manuscripts.
+Task: write exactly what the scribe wrote on
+the line in the TEST IMAGE.
+1. Do not correct, normalize or modernize
+it.
+2. Write diacritics (vowel signs, shadda,
+sukun) only where they are visible. Never
+add them.
+3. Write hamza and letter dots only as they
+appear in the image.
+4. Write numerals with Eastern Arabic-Indic
+digits (e.g. 0–9 rendered in their Arabic-
+Indic form).
+5. If a word is illegible, skip it. Never guess
+or complete it from context.
+6. Output only the transcription of the TEST
+IMAGE, on one line: no translation, ex-
+planation, quotes or formatting.
+The EXAMPLES below show the expected
+output format. Do not copy their text into your
+answer.
+Examples:
+<example>
+<image>
+[support
+image
+1]
+</image> <transcription> [support tran-
+scription 1] </transcription> </example>
+...
+<example>
+<image>
+[support
+image
+s]
+</image> <transcription> [support tran-
+scription s] </transcription> </example>
+Test Image: <image> [query image] </image>
+<transcription>
+
+
+Gemini
+CHURRO
+Qari-OCR
+Witness
+CER WER
+CER
+WER
+CER
+WER
+Ms
+Ar
+2494
+(Ab¯u al-Waf¯a)
+25.1
+63.3
+68.7
+105.8 153.7 175.2
+Ms Ar 2458 (Ibn
+al-Haytham)
+29.3
+73.2
+75.3
+114.7 335.7 335.8
+Ms
+Ar
+2504
+(Fargh¯an¯ı)
+2.3
+13.7
+38.4
+107.4 260.6 381.1
+Ms
+Ar
+2546
+(Fargh¯an¯ı)
+13.9
+39.8
+49.3
+110.8 217.5 319.4
+Ms
+Ar
+2497
+(B¯ır¯un¯ı)
+7.5
+25.9
+32.8
+104.9 275.6 377.8
+Ms
+Ar
+2509
+(T¯us¯ı)
+16.3
+78.7
+37.8
+93.1
+252.9 282.2
+Ms
+Ar
+2500
+(Jaghm¯ın¯ı)
+20.9
+60.6
+63.1
+98.8
+195.3 137.6
+Ms Ar 2484 (Ibn
+S¯ın¯a)
+29.2
+79.3
+77.6
+136.2 309.1 375.0
+Ms
+Ar
+4821
+(Sijz¯ı)
+29.9
+75.0
+136.4 181.5 344.3 279.6
+C-TR
+20.4
+61.1
+63.9
+112.5 252.9 260.8
+Table 9: Per-witness CER and WER (%) for C-TR at
+k = 3 (cross-treatise transfer).
+k
+CER (%)↓
+WER (%)↓
+1
+14.08 ± 0.48
+38.79 ± 1.95
+3
+14.55 ± 0.90
+39.73 ± 0.81
+5
+14.31 ± 1.28
+38.66 ± 1.94
+7
+15.11 ± 0.21
+39.63 ± 0.72
+10
+14.39 ± 1.59
+38.64 ± 2.97
+Table 10: k-shot ablation on Tier 1 (Gemini 3 Flash, 3
+trials per k). Scores are reported in CER and WER.

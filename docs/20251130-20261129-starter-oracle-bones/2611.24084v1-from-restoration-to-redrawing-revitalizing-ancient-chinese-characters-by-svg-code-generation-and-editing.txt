@@ -1,0 +1,1500 @@
+From Restoration to Redrawing: Revitalizing Ancient Chinese Characters by
+SVG Code Generation and Editing
+Weiguang Zhang1,2
+Linhua Dong1,2
+Bin Dong3
+Shanshan Jiang3
+Maizhen Ning4
+Xiaoqiang Kang1,2
+Kun Zhang1,2
+Hao Xu1,2
+Xiaowei Huang1
+Wei Wang2
+Kaizhu Huang5
+Qiufeng Wang2
+1University of Liverpool 2Xi’an Jiaotong-Liverpool University
+3Ricoh Software Research Center Beijing Co., Ltd.
+4Tencent
+5Duke Kunshan University
+Abstract
+Hanjian manuscripts written on Han Dynasty bamboo and
+wooden slips are invaluable heritage of ancient Chinese
+writing but suffer from damaged ink and incomplete strokes.
+Existing image-to-image restoration methods may alter ob-
+served strokes and offer limited control over stroke geom-
+etry. Inspired by experts’ manual redrawing practices, we
+address these issues by introducing ReDraw, a two-stage
+vision-language model(VLM) that reformulates character
+restoration as Scalable Vector Graphics(SVG) code gener-
+ation and editing. Stage one targets faithful vectorization of
+observed strokes geometry or conservative tracing of mildly
+degraded strokes. Guided by skeleton chain-of-thought rea-
+soning and reinforcement learning with structure-aware re-
+wards, stage two predicts skeletons before contours to re-
+draw severely incomplete strokes by appending paths while
+keeping existing SVG paths unchanged. To support training,
+we develop a multi-layer data synthesis pipeline that dis-
+entangles ink, material, and degradation to generate 1.2M
+samples, and derive up to 6,400 adaptation pairs from 320
+annotated real glyphs. Experiments demonstrate synthetic
+restoration performance and adaptability to real Hanjian
+glyphs. Code and demo will be available upon acceptance.
+1. Introduction
+Chinese characters have been in use for over 3,000 years,
+and unearthed historical documents written in these char-
+acters serve as primary sources for understanding the his-
+tory of ancient China [10]. Digitizing these unearthed docu-
+ments serves as a prerequisite for downstream tasks, includ-
+ing deciphering ancient characters [30], tracing the evolu-
+tion of Chinese writing systems [6], analyzing calligraphic
+Given Chinese 
+character “派” from 
+HanJian manuscript
+Degraded Input
+Incomplete 
+strokes remain
+(b) General VLMs
+Morphological 
+inconsistency
+×
+×
+(c) Our ReDraw: Structured SVG Code Generation and Localized Editing
+1 Stage 1: SVG Generation
+1
+Stage 2: Structure-aware SVG Code Editing (Task3: Stroke Completion)
+2
+Structured SVG 
+Code Generation
+Rendering
+Observed strokes preserve
+✓
+Redraw incomplete
+strokes
+✓
+Morphological
+consistency
+✓
+Skeleton 
+Reasoning
+Strokes 
+Reasoning
+(a) Image-to-Image
+Restoration Models
+Incomplete 
+strokes remain
+×
+Observed 
+strokes alter
+×
+Ground Truth
+Task1: Faithful 
+Vectorization
+Task2: Conservative 
+Tracing
+Observed strokes 
+preserve
+✓
+Figure 1. Comparison on ancient Chinese character restoration
+paradigms. Image-to-image restoration models (a) and general-
+purpose VLMs (b) may alter observed strokes or fail to restore
+severely incomplete strokes. ReDraw (c) generates SVGs through
+faithful vectorization or conservative tracing, then redraws incom-
+plete strokes through skeleton-guided editing that appends paths
+while keeping existing SVG paths unchanged.
+styles [27], and preserving and disseminating cultural her-
+itage [22]. However, centuries of physical and chemical de-
+terioration have left these manuscripts with severe visual
+degradation, such as damaged ink, incomplete strokes, and
+damaged writing materials. Such degradation not only hin-
+ders the interpretation of ancient characters but also lim-
+its their reproduction for calligraphic study and publica-
+tion.
+To address these challenges, we formulate ancient
+Chinese character restoration as redrawing, inspired by ex-
+arXiv:2611.24084v1  [cs.CV]  18 Nov 2026
+
+
+perts’ practice of manually redrawing damaged strokes with
+digital editing software; our dataset focuses on Hanjian
+manuscripts (Han Dynasty bamboo and wooden slips).
+Existing approaches for ancient character visual restora-
+tion task have predominantly followed image-to-image
+translation paradigms [17], leveraging document enhance-
+ment [18, 42, 64], inpainting [51, 73] and generative
+restoration [61, 63] to reconstruct single or full-page charac-
+ter images. Despite accomplishing notable advancements,
+their pixel-based formulation still presents some inherent
+issues. First, many of these approaches struggle to auto-
+matically identify regions requiring restoration while pre-
+serving observed strokes, potentially generating stylistically
+plausible characters with altered stroke structures, as shown
+in Fig. 1(a). Such holistic reconstruction may unnecessarily
+modify observed strokes, thereby compromising morpho-
+logical consistency between the original and restored char-
+acters. Second, character appearance in these approaches
+remains represented at the image level, limiting direct con-
+trol over stroke geometry and calligraphic details. Although
+some methods [10, 28] incorporate structural cues, they do
+not expose editable geometric primitives for localized com-
+pletion of severely incomplete strokes. These limitations
+motivate a fundamental reconsideration: Can we move be-
+yond pixel-based restoration by representing ancient char-
+acters in a structured and editable form?
+To this end, we propose ReDraw, the first effort that re-
+formulates ancient character restoration as a Scalable Vec-
+tor Graphics (SVG) code generation and editing task. Un-
+like pixel-based representations, SVG encodes character
+shapes as structured geometric primitives and paths, en-
+abling resolution-independent rendering and fine-grained
+structural manipulation. Specifically, these geometric paths
+allow traced strokes and proposed completions to be rep-
+resented as distinct, editable code segments, thereby shift-
+ing character restoration from holistic image reconstruction
+to localized code generation. Meanwhile, recent advances
+in vision-language models (VLMs) have demonstrated re-
+markable capabilities across diverse tasks, e.g. code gen-
+eration [32, 46, 50] and visual reasoning [31, 57]. By in-
+tegrating structured SVG representations into VLMs, Re-
+Draw establishes a unified framework for diverse restora-
+tion tasks, leveraging structure-aware reasoning to recon-
+struct severely incomplete strokes.
+Building upon these insights, ReDraw adopts a two-stage
+SVG-based framework that unifies three subtasks for dif-
+ferent restoration requirements(See Sec. 3.1). In the first
+stage, SVG code generation supports two subtasks: faithful
+vectorization, which aims to generate the observed strokes
+geometry and its degradation traces, and conservative trac-
+ing, which redraws those mildly damaged ink while leav-
+ing severely incomplete stroke for subsequent completion.
+In the second stage, SVG code editing redraws incomplete
+stroke segments by appending new paths while leaving the
+given SVG paths unchanged. To facilitate this process, we
+introduce a skeleton chain-of-thought (CoT) [56] reasoning
+strategy that predicts skeletons of incomplete stroke seg-
+ments before generating their contours, and further enhance
+structural completion through reinforcement learning [44]
+with structure-aware rewards. To support these subtasks,
+we develop a multi-layer data synthesis pipeline that dis-
+entangles ink, material, and degradation into three indepen-
+dent layers, allowing flexible and realistic data composition.
+Through this pipeline, we generate 1.2 million synthetic
+samples and employ multi-task fine-tuning to train a uni-
+fied VLM for SVG generation and editing. Additionally, we
+curate an expert-verified real-world Hanjian dataset, com-
+prising 320 real glyphs, from which 6,400 training pairs are
+derived for few-shot glyph adaptation.
+In summary, our main contributions are four-fold:
+• We introduce ancient Chinese character redrawing, the
+first paradigm that reformulates existing pixel-based
+restoration task as structured SVG generation and editing.
+• We construct a Hanjian dataset comprising 1.2 million
+synthetic samples generated from a multi-layer synthe-
+sis pipeline, alongside 320 annotated real-world glyphs
+yielding up to 6,400 adaptation pairs.
+• We develop a unified two-stage VLM framework for SVG
+generation and editing, enhanced by skeleton chain-of-
+thought reasoning and reinforcement learning for charac-
+ter structural completion.
+• Extensive experiments demonstrate the effectiveness and
+adaptability of our framework across synthetic and real-
+world Hanjian manuscript.
+2. Related Work
+2.1. Historical Document Restoration
+Historical document restoration primarily follows two se-
+quential steps, i.e., missing textual content restoration fol-
+lowed by visual appearance restoration. Existing methods
+address either step separately or integrate both.
+Textual content restoration. Pythia [2] pioneers tex-
+tual content restoration by inferring missing Greek char-
+acters from linguistic context. Subsequent work advanced
+this direction through adaptation to Babylonian and Latin
+texts [5, 12], multilingual pretraining for Akkadian gap fill-
+ing [19], and joint geographical and chronological attribu-
+tion [3]. Our work instead focuses on second-step visual
+appearance restoration given known character identities.
+Visual appearance restoration.
+Following advances
+in Transformer-based natural image restoration, exempli-
+fied by SwinIR [25] and Uformer [55], one line such
+as CharFormer [45] and DocRes [64] adopt Transformer
+backbones for character and full-page restoration, respec-
+tively.
+Another line explores generative visual appear-
+
+
+Complete character
+Random 
+geometric 
+variation
+Sd
+Severe stroke missing
+Skeleton-guided 
+erasure
+Edge perturbation,
+Small holes
+Color jitter,
+transparency
+I
+Degraded observation
+Se
+Mild ink damage
+Ink color degradation
+Sj
+Sf
+Collected ancient 
+Chinese character
+Add material 
+layer B
+Pine
+Tamarisk
+Chinese 
+fir
+Euphrates 
+poplar
+Crop
+VTracer 
+Tool
+Vd
+Vj
+P={Vs ,Vc}
+Material Layer Resources
+Mask extraction
+: Label for Faithful Vectorization (restoring `old' as `old')
+restoring `old' as `new')
+: Label for Stroke Completion (restoring `new' as `full')
+Web Resources
+Ink layer
+Degradation layer
+Material layer
+: Label for Conservative Tracing (
+Figure 2. The pipeline of multi-layer data synthesis. Ink, degradation, and material layers produce degraded observations with paired
+SVG labels for three subtasks: faithful vectorization, conservative tracing, and skeleton-guided stroke completion.
+ance restoration, including GAN-based ink enhancement
+in BambInk [63] and diffusion-based restoration in DocD-
+iff [60], DiffACR [21], and DiffHDR [61]. Recent stud-
+ies further emphasize structure-aware character restora-
+tion. For instance, AFG-Net [18] improves glyph preserva-
+tion through frequency-domain hard-sample learning, while
+LWTformer [42] preserves stroke details through learnable
+wavelet modeling.
+For explicit glyph guidance, Diao et
+al. [10] restore oracle bone inscriptions through joint glyph
+prediction, while CINet [28] uses ideographic description
+sequences (IDS) as structural representations to guide in-
+painting. However, IDS captures general character com-
+position without distinguishing fine-grained strokes details,
+while raster glyphs don’t provide editable strokes. These
+methods still restore raster images; to our knowledge, SVG
+generation and editing remain unexplored for visual appear-
+ance restoration of ancient Chinese characters.
+Joint restoration. Joint methods integrate textual and
+visual restoration. Zhu et al. [74] adopt diffusion with a
+retrieval-guided text correction, while AutoHDR [68] cou-
+ples LLM predictions with patch-autoregressive visual ap-
+pearance restoration. More recently, Zhu et al. further in-
+troduce EpiAgent [75], an agentic framework for ancient
+inscription restoration through adaptive tool coordination.
+UniHIR [69] develops a unified multimodal understand-
+ing and generation model for joint restoration.
+Despite
+promising results from multimodal model and agentic coor-
+dination, these methods restore appearance in pixel space,
+whereas ReDraw uses VLMs to generate and edit SVG
+paths for localized stroke restoration.
+2.2. Image-to-Code Generation
+Complex Document Element Representation. Image-to-
+Code generation represents complex document element in
+structured forms that support better perception, understand-
+ing and reasoning. Recent work explores diverse code rep-
+resentations, including TikZ for geometric diagrams [46],
+Python for charts [71], HTML for tables [37], atom–bond
+graphs for molecular diagrams [40], and parametric prim-
+itives for CAD analysis [35, 39]. For character represen-
+tation, DeepVecFont series [52, 53] combine raster appear-
+ance and vector sequence modeling to synthesize SVG. Or-
+acleFusion [20] combines multimodal reasoning with struc-
+turally controlled SVG generation to assist oracle bone de-
+cipherment. Similarly, ReDraw extends structured repre-
+sentations to historical document restoration, using SVG
+code for explicit stroke geometry and localized editing.
+Image Vectorization. Image vectorization broadly fol-
+lows optimization or LLM-based modeling. DiffVG [23]
+and LIVE [33] optimize vector paths through differen-
+tiable rasterization, while VectorFusion [16] incorporates
+diffusion priors for text-conditioned synthesis.
+LLM-
+based methods generate SVG by VLMs, including StarVec-
+tor [41], OmniSVG [59] and InternSVG [50].
+CTRL-
+S [49] and RefineSVG [26] further improve generation
+with reinforcement learning. For characters, Vector Callig-
+rapher [72] studies clean Chinese character vectorization,
+while LVGM [67] encodes complete stroke as learned code-
+book for stroke-sequence continuation, without addressing
+localized stroke damage. Unlike these works, our ReDraw
+instead uses image vectorization to repair damaged strokes
+in real-world ancient Chinese character.
+3. Methodology
+3.1. Task Definition
+Due to the fragility of unearthed materials, historical doc-
+ument conservation has long valued preserving its original
+state, often expressed as restoring ‘old’ as ‘old’, together
+with the principle of minimal intervention [11, 15, 48].
+Such principle reduces the risk of losing historical evi-
+dence through repeated physical treatment, while limiting
+the possibility of making full use of ancient character. Dig-
+ital restoration offers a more flexible way to revitalize an-
+cient characters: candidate reconstructions can be gener-
+ated, compared, and revised without altering the physical
+
+
+Vision-Language Model
+Image Tokenizer
+Text Tokenizer
+SVG Tokenizer
+M
+L
+C
+A
+M
+L
+...
+Task instructions
+O2O/O2N/N2F with
+Character name ‘派’
+Start of Seq
+End of Seq
+Start of Path
+End of Path
+M
+Move to
+L
+Line to
+C
+Cubic Bezier
+A
+Arc
+Path End
+Cmd1
+M
+L
+C
+L
+...
+Z
+Z
+Start of Skeleton
+End of Skeleton
+Start of Contour
+End of Contour
+Output Token Sequence
+Cmd2
+Cmd3
+Cmd4
+Image Patch
+Text Token
++
+O2O
+O2N
+N2F
+Append
+▨ 
+▲
+ 
+◆
+ ▦
+ 
+▨ 
+▲
+ 
+◆
+ 
+▦
+ 
+Figure 3. Overview of ReDraw. A shared VLM generates SVGs for faithful vectorization or conservative tracing first, and then predicts
+interleaved skeleton–contour paths for stroke completion, appending only contours while preserving existing paths.
+originals. To accommodate these restoration requirements,
+we define three subtasks: faithful vectorization, conserva-
+tive tracing, and stroke completion. The first two constitute
+stage one, which generates SVG representations from de-
+graded images; the third constitutes stage two, which com-
+pletes damaged strokes through SVG editing with known
+class identities.
+In stage one, an ancient Chinese character image I is
+converted into an SVG under either of two subtasks. Faith-
+ful vectorization, termed restoring ‘old’ as ‘old’ (O2O),
+maps I to Vj, which extracts the observed strokes geom-
+etry while retaining its degradation traces, including worn
+contours, small holes, and broken stroke et al. Conser-
+vative tracing, termed restoring ‘old’ as ‘new’ (O2N),
+maps the same I to Vd, which additionally repairs mild
+geometric degradation, such as local contour erosion and
+small holes, while leaving severely incomplete strokes un-
+resolved. Thus, ‘new’ denotes a cleaned but damaged char-
+acter with incomplete glyph, and the two objectives dif-
+fer in the geometric degradation retained in their targets.
+Stage two performs stroke completion, termed restoring
+‘new’ as ‘full’ (N2F). Given an incomplete SVG Vd from
+O2N and its raster image Sd, this subtask predicts a code
+patch P = {Vs, Vc} containing additional paths for missing
+stroke segments, denoted by (Vd, Sd) 7→P. Skeleton pre-
+dictions Vs guide the generation of their contours Vc. Here,
+‘full’ denotes structural completion; the added paths remain
+editable candidate reconstructions, not verified original his-
+torical appearance.
+3.2. Multi-layer Data Synthesis Pipeline
+Annotating real ancient character images requires labor-
+intensive manual tracing with image editing tools to recover
+clean characters from degraded observations. Inspired by
+this practice, we reverse the process, automatically compos-
+ing ink, material, and degradation layers from clean char-
+acters to approximate the appearance of real manuscripts
+while retaining paired supervision (See Fig. 2).
+Ink layer. To capture the variation associated with li-
+bian, the evolution from seal to clerical forms reflected in
+Hanjian writing [24, 70], we collect 120k seal and cleri-
+cal script vector character from web resources. These char-
+acters cover 6,924 character classes, with around 17 glyph
+variants per class. For each glyph, we generate ten vari-
+ants through random geometric and stroke-width variation,
+yielding 1.2M clean raster references Se.
+Material layer. We collect 400 character-free slip im-
+ages from the DeepJiandu dataset [29] and group them into
+four material categories: pine, Euphrates poplar, Chinese
+fir, and tamarisk. We randomly select a category and crop
+the texture to match the ink-layer dimensions, and use it to
+fill the transparent background layer B.
+Degradation layer. We simulate two levels of stroke
+damage followed by color and opacity degradation.
+For
+severe damage, we randomly erase local stroke segments
+along their skeletons or remove all ink within a longitudinal
+strip to simulate damage along the wood grain, producing
+incomplete glyphs Sd from Se. For mild damage, we fur-
+ther apply edge perturbation and small-hole corruption to
+Sd, yielding Sj. Subsequent color and opacity variations
+produce ink layers Sf, which are composited with B into
+observations I at 448 × 448 resolution. Since these opera-
+tions take place in pixel space, we use VTracer1 to vector-
+ize Sd and Sj into Vd and Vj. Each I is paired with Vj for
+O2O and Vd for O2N. For N2F, the difference between Se
+and Sd gives a mask for missing stroke, which we vectorize
+with VTracer to obtain contour paths Vc. We apply Zhang–
+Suen thinning [66] to this mask and encode the resulting
+skeletons as paths Vs, forming the patch P = {Vs, Vc}.
+1https://github.com/visioncortex/vtracer
+
+
+Table 1. Comparison of current vectorization models and our ReDraw on 600 synthetic test samples. Time and token counts are measured
+only for O2O. Best and second-best performance are marked in bold and underlined, respectively.
+Method
+Avg. Efficiency
+Restoring ’old’ as ’old’
+Restoring ’old’ as ’new’
+Restoring ’new’ as ’full’
+Time/s
+Tokens
+SSIM↑
+LPIPS↓
+MSE↓
+SSIM↑
+LPIPS↓
+MSE↓
+SSIM↑
+LPIPS↓
+MSE↓
+General-purpose VLMs
+GPT-6 Astra [36]
+50.3
+2169
+0.8546
+0.1768
+0.0334
+0.8814
+0.1072
+0.0247
+0.8983
+0.1396
+0.0456
+Claude Opus 5.5 [1]
+16.6
+1305
+0.6737
+0.5651
+0.1482
+0.8155
+0.1823
+0.0558
+0.8413
+0.2125
+0.0751
+DeepSeek-V4.1-Flash [9]
+34.0
+3643
+0.7241
+0.3697
+0.1059
+0.7260
+0.3248
+0.1151
+0.8958
+0.1677
+0.0579
+Kimi K3 [34]
+58.1
+1054
+0.7256
+0.3985
+0.1070
+0.7036
+0.3398
+0.1288
+0.8897
+0.1671
+0.0565
+GLM-5.3-Flash [62]
+7.5
+631
+0.7167
+0.4225
+0.1135
+0.7168
+0.3581
+0.1209
+0.8610
+0.1869
+0.0654
+Existing Image-to-SVG Models
+DiffVG [23]
+84.7
+15949
+0.6230
+0.3958
+0.0920
+—
+—
+—
+—
+—
+—
+OmniSVG [59]
+164.0
+5228
+0.4519
+0.7484
+0.2799
+—
+—
+—
+—
+—
+—
+CTRL-S [49]
+272.8
+7237
+0.6852
+0.5865
+0.1362
+—
+—
+—
+—
+—
+—
+RefineSVG [26]
+64.4
+2909
+0.5792
+0.6616
+0.1283
+—
+—
+—
+—
+—
+—
+Our model: ReDraw
+98.8
+4813
+0.9375
+0.0609
+0.0145
+0.9196
+0.0869
+0.0259
+0.9860
+0.0374
+0.0110
+3.3. Model Construction
+Model architecture.
+ReDraw builds on Qwen2.5-VL-
+3B [4], combining its visual encoder and autoregressive
+language decoder with an extended SVG tokenizer.
+As
+shwon in Fig. 3, a SVG tokenizer serializes SVG paths
+into command and coordinate tokens, whose embeddings
+map SVG geometry into the VLM’s unified representation
+space. The j-th command in the i-th path is represented as
+Cij = (Uij, Vij), where Uij ∈{M, L, C, A, Z} denotes
+its type and Vij its geometric arguments. Following Icon-
+Shop [58] and OmniSVG [59], we encode each coordinate
+pair as a single token, using a 200 × 200 quantization grid
+in our implementation. For O2O and O2N, the input prefix
+combines a task instruction with I to generate Vj and Vd,
+respectively. For N2F, the prefix combines a task instruc-
+tion with character class, the raster image Sd, and tokens
+of the incomplete SVG Vd. Special delimiters serialize the
+predicted patch P into interleaved skeleton–contour pairs
+(V (1)
+s
+, V (1)
+c
+, . . . , V (K)
+s
+, V (K)
+c
+), where K is the number of
+completion patches. Each contour is conditioned on its pre-
+ceding skeleton and previously generated patches, making
+skeleton CoT an explicit geometric intermediate. At infer-
+ence, N2F receives the predicted O2N SVG and its raster-
+ization from stage one. Post-processing appends only con-
+tour paths, preserving the input SVG paths at the code level.
+Geometric fidelity still depends on first-stage tracing errors
+and the placement of added paths.
+Training objectives.
+Supervised fine-tuning (SFT)
+learns
+vectorization
+and
+skeleton-guided
+completion
+through the same next-token objective:
+LSFT = −E(x,y)
+1
+T
+T
+X
+t=1
+log πθ(yt | x, y<t),
+(1)
+where x is the task-specific input and y the target SVG se-
+quence of length T. Only output tokens, including skeleton
+and contour delimiters, contribute to the loss.
+To align generated geometry beyond token matching, we
+further refine N2F with group relative policy optimization
+(GRPO) [44]. Rewards use masks rendered at 256 × 256.
+Skeleton reward rs compares dilated line masks with the
+target skeleton; contour reward rc compares filled masks
+with the target contour, both using IoU. The consistency
+reward compares the predicted skeleton with the skeleton
+extracted from its predicted contour:
+rsc = IoU
+
+D[R(bVs)], D[S(R(bVc))]
+
+,
+(2)
+where R renders skeleton paths as thin strokes and con-
+tour paths as filled regions, S extracts skeleton from contour
+mask, and D dilates it. The merge reward rm measures the
+IoU between the masks obtained by adding the predicted
+and target patches, respectively. These rewards aggregate
+paths across completion segments. Invalid outputs receive
+−1; valid outputs receive format reward rf = 1 and total
+reward is denoted as:
+R = clip[−1,1]
+
+gs
+ w⊤r −λopo −λapa
+
+,
+(3)
+where r
+=
+(rf, rs, rc, rsc, rm).
+We set w
+=
+(0.1, 0.3, 0.2, 0.3, 0.1), λo = 0.1, and λa = 0.05. Here po
+is the IoU between the predicted patch and existing ink, and
+pa = min(1, | log((ba + ϵ)/(a + ϵ))|) penalizes patch-area
+mismatch, with ba and a denoting predicted and target areas.
+The gate gs is 0.1 when the predicted skeleton is empty de-
+spite a nonempty target, and 1 otherwise. For each input,
+GRPO samples a group of COT complete sequences and
+computes advantages by normalizing their rewards within
+the group. These advantages guide a single policy update
+
+
+Input
+CharFormer
+DocDiff
+DocRes
+GSDM
+R2R
+StarIR
+LWTformer
+CoT
+ReDraw
+GT
+(a)
+(b)
+(c)
+(d)
+(e)
+(f)
+Figure 4. Qualitative comparison on synthetic character restoration. These examples compare image-to-image baselines with Re-
+Draw’s completed results and clean references (GT). ReDraw restore incompleted stroke segments while retaining observed strokes.
+Table 2. Comparison with Image-to-image restoration on the syn-
+thetic test set. All methods use the same degraded inputs and clean,
+complete character references. Best and second-best performance
+are marked in bold and underlined, respectively.
+Method
+Venue
+SSIM↑
+LPIPS↓
+MSE↓
+SwinIR [25]
+ICCVW’21
+0.8458
+0.1747
+0.04781
+Uformer-B [55]
+CVPR’22
+0.8375
+0.1438
+0.03580
+CharFormer [45]
+ACM MM’22
+0.8033
+0.2145
+0.05164
+PromptIR [38]
+NeurIPS’23
+0.8707
+0.1321
+0.03224
+DocDiff [60]
+ACM MM’23
+0.6260
+0.3771
+0.17152
+DocRes [64]
+CVPR’24
+0.8732
+0.1367
+0.02813
+GSDM [73]
+AAAI’24
+0.8581
+0.1472
+0.03435
+AFM [43]
+CVPR’24
+0.5850
+0.3101
+0.04675
+MambaIRv2 [14]
+CVPR’25
+0.8468
+0.1694
+0.04683
+AdaIR [7]
+ICLR’25
+0.8664
+0.1380
+0.03329
+SFIR [13]
+PR’26
+0.8250
+0.2046
+0.02795
+R2R [47]
+CVPR’26
+0.8459
+0.1863
+0.02498
+StarIR [8]
+TPAMI’26
+0.8706
+0.1647
+0.01960
+LWTformer [42]
+CVPR’26
+0.8575
+0.1389
+0.03241
+Our ReDraw
+-
+0.9225
+0.0850
+0.02832
+without probability-ratio clipping, with a KL penalty limit-
+ing deviation from the fixed SFT reference model.
+4. Experiments
+To validate the effectiveness of our method, we first evalu-
+ate ReDraw on synthetic character redrawing across O2O,
+O2N, and N2F, compare it with image-to-image restora-
+tion methods, and then examine few-shot adaptation to real
+Hanjian glyphs. We rasterize generated SVGs and com-
+pare them with task-specific references using SSIM [54]
+for structural similarity, LPIPS [65] for perceptual fidelity,
+and MSE for pixel-wise error.
+Higher SSIM and lower
+LPIPS/MSE indicate better results. For N2F, we evaluate
+the completed glyph after appending predicted contours to
+the incomplete SVG.
+4.1. Implementation Details
+We train ReDraw on two NVIDIA A800 GPUs in bfloat16
+precision with four-step gradient accumulation. We adopt
+the AdamW optimizer with an initial learning rate of 1 ×
+10−4, cosine learning-rate decay, and a weight decay of 0.1
+for both supervised stages, training each for three epochs. In
+practice, we initialize ReDraw from Qwen2.5-VL-3B and
+initialize the newly added SVG embeddings from scratch,
+with input images resized to 448×448. For the main results,
+GRPO reuses the 1.2M-sample SFT data pool for 10,000
+additional updates at a learning rate of 1 × 10−5; the 60K-
+data ablation uses 1,000 additional GRPO updates. Unless
+otherwise specified, we generate SVGs using top-k and top-
+p sampling with k = 50, p = 0.90, a temperature of 0.3,
+and a repetition penalty of 1.05. More experimental details
+can be obtained in the supplementary materials.
+
+
+夫
+官
+火
+負
+黃
+黑
+Real Hanjian
+character
+(stage-1 input)
+O2N result
+(stage-2 input)
+GT
+Remaining ink
+Correct completion / GT missing strokes
+Wrongly added
+Missed
+0-shot
+(unseen)
+1-shot
+(unseen)
+2-shot
+(unseen)
+3-shot
+(unseen)
+Figure 5. Qualitative results of synthetic-to-real adaptation on
+unseen character glyphs.
+Black denotes observed stroke ink,
+green represents correctly completed regions (missing strokes in
+GT), red represents incorrect additions, and blue shows missed re-
+gions. As the number of shots increases, the green areas gradually
+expand, while the red and blue areas gradually decrease.
+4.2. Main Results
+4.2.1. Synthetic Domain Evaluation
+Comparison with image vectorization models. We eval-
+uate on 600 synthetic samples sharing source glyphs with
+training but differing in damage pattern and backgrounds,
+testing general restoration capacity rather than unseen
+glyphs. In Tab. 1, baselines receive no task-specific train-
+ing. General-purpose VLMs are evaluated on all three tasks;
+specialized image-to-SVG methods use their default set-
+tings and vectorization instructions for O2O only. Inference
+time and token counts are measured only for O2O; addi-
+tional visual comparisons appear in Supplementary Mate-
+rial 1. Among general-purpose VLMs, GPT-6 Astra stands
+out from the other evaluated models, particularly on O2O:
+its LPIPS is 0.1768, compared with 0.3697 for the second-
+best general-purpose model. The specialized SVG models
+even underperform GPT-6 Astra on O2O, indicating that ex-
+isting image-to-SVG model does not ensure generalization
+to ancient character images or degraded image background.
+ReDraw, well trained on the same data distribution with
+the test set, leads on all quality metrics except O2N MSE
+(0.0259 versus GPT-6 Astra’s 0.0247), supporting its effec-
+tiveness within this synthetic setting.
+Table 3. Synthetic-to-real adaptation: Seen/unseen refer to glyphs
+within the same characters; their subsets vary with k. The 0-shot
+row covers all 80 character classes(correspond to 320 real glyphs).
+Setting
+Seen glyphs
+Unseen glyphs
+SSIM↑
+LPIPS↓
+MSE↓
+SSIM↑
+LPIPS↓
+MSE↓
+0-shot
+—
+—
+—
+0.9508
+0.0642
+0.02387
+1-shot
+0.9769
+0.0330
+0.01032
+0.9721
+0.0389
+0.01042
+2-shot
+0.9779
+0.0349
+0.00802
+0.9767
+0.0311
+0.00933
+3-shot
+0.9810
+0.0283
+0.00664
+0.9760
+0.0274
+0.00783
+4-shot
+0.9812
+0.0261
+0.00717
+—
+—
+—
+Comparison with image-to-image restoration.
+We
+compare ReDraw with open-source document and general
+image restoration networks in Tab. 2 and Fig. 4. For fair
+comparison, we re-train these models and ReDraw on the
+same 60k synthetic samples for 10,000 steps. All meth-
+ods receive the same degraded observations and are evalu-
+ated against clean, complete character references. ReDraw
+achieves the best SSIM (0.9225) and LPIPS (0.0850), im-
+proving SSIM by 0.0493 over DocRes and reducing LPIPS
+by 35.7% relative to PromptIR. Fig. 4 provides a more in-
+tuitive comparison. We selected several models with bet-
+ter performance from Tab. 2. Our ReDraw produces more
+complete strokes while better retaining existing geometry
+than baselines exhibiting missed completions, blur, or al-
+tered strokes. Local shape and connection errors remain in
+rows (b), (d), and (f), potentially contributing to its higher
+MSE than StarIR (0.02832 versus 0.01960).
+4.2.2. Synthetic-to-Real Adaptation
+We further investigate whether our ReDraw model with
+synthetic data can adapt to real ancient Chinese character
+and generalize across different glyphs of the same character
+class. These adaptation focus on N2F task. At inference
+time, its partial SVG and raster input are obtained from pre-
+dicted O2N outputs from stage one. We collect 80 character
+classes with four real glyphs each, totaling 320 glyphs. We
+apply super-resolution to the collected images as a prepro-
+cessing step before manual completion. Then, we employ
+four volunteers and spent around 200 working hours man-
+ually completing these images and seeking experts to re-
+view. For k-shot adaptation, we select k annotated glyphs
+per character and generate 20 training variants per glyph,
+yielding 1,600k pairs (up to 6,400). Thus, each shot denotes
+a distinct glyph, rather than an augmented training pair.
+Seen glyphs share their source glyph with adaptation data
+but have independently sampled damage; unseen glyphs
+are excluded from adaptation data while belonging to the
+same character class. As shown in Tab. 3, without adapta-
+tion, the pretrained ReDraw model underperforms for real
+character. Even after one-shot adaptation, Unseen glyphs
+achieve SSIM/LPIPS/MSE of 0.9721/0.0389/0.01042, sug-
+
+
+SFT
+GRPO 
+0.00
+0.01
+0.02
+0.03
+0.04
+0.0388
+0.0283
+MSE (lower is better)
+change -27.1%
+SFT
+GRPO
+0.88
+0.89
+0.90
+0.91
+0.92
+0.93
+0.9055
+0.9225
+SSIM (higher is better)
+change +1.9%
+SFT
+GRPO 
+0.00
+0.02
+0.04
+0.06
+0.08
+0.10
+0.12
+0.1120
+0.0850
+LPIPS (lower is better)
+change -24.0%
+Figure 6. Quantitative comparison of SFT and GRPO. Error
+bars indicate the standard error of the mean (SEM).
+Table 4. Ablation of stage decomposition for character restoration.
+Single-stage redrawing directly generates the complete SVG; two-
+stage redrawing uses the full O2N–N2F pipeline.
+Pipeline Setting
+SSIM↑
+LPIPS↓
+MSE↓
+Single-stage complement
+0.8916
+0.1210
+0.04153
+Two-stage complement
+0.9055
+0.1120
+0.03881
+gesting that adaptation benefits can extend beyond the train-
+ing glyphs. The qualitative comparisons in Fig. 5 comple-
+ment these results: adaptation reduces incorrect additions
+and missed stroke regions on the illustrated unseen glyphs,
+while some local completion errors persist. These results
+support inter-class glyph adaptation; changing test subsets
+across shot counts prevents a controlled comparison of the
+effect of additional shots.
+4.3. Ablation Study
+Effectiveness of stage decomposition.
+Our two-stage
+pipeline decouples the learning process: conservative trac-
+ing recovers existing stroke geometry under complex degra-
+dation, while stroke completion infers reasonable missing
+strokes. We compare single-stage and two-stage SFT on
+the same 60K synthetic samples, with 10,000 steps for each
+setting. The single-stage setting directly predicts a com-
+plete SVG from the degraded image. The two-stage setting
+uses model-predicted O2N outputs as inputs to N2F during
+evaluation. As shown in Tab. 4, two-stage SFT improves
+SSIM from 0.8916 to 0.9055, reduces LPIPS from 0.1210
+to 0.1120, and lowers MSE from 0.04153 to 0.03881. These
+consistent improvements indicates our two-stage pipeline
+design is effective under the evaluated training setting. Ad-
+ditional visual comparisons are provided in the supplemen-
+tary material 2.
+Effectiveness of skeleton-guided reinforcement learn-
+ing. Using the SFT model trained by 60K synthetic data, we
+evaluate 1,000 additional GRPO updates on N2F task. Note
+that both variants retain skeleton CoT. As shown in Fig. 6,
+GRPO reduces MSE and LPIPS by approximately 27%
+and 24%, respectively, and increases SSIM from 0.9055
+to 0.9225. The examples in Fig. 7 show fewer incorrect
+connections and redundant additions overlapping existing
+strokes after GRPO refinement. The model after GRPO has
+Input (partial)
+GT
+LPIPS 0.226
+SFT
+LPIPS 0.040
+GRPO
+LPIPS 0.193
+LPIPS 0.092
+LPIPS 0.106
+LPIPS 0.049
+Figure 7. Qualitative comparison of SFT and GRPO. Both vari-
+ants receive model-predicted O2N partial SVGs as input.
+The
+model trained by GRPO can output cleaner and more compliant
+SVG code for stroke complement.
+greatly alleviated these issues. We believe these results are
+consistent with the goals of our multiple structure-aware re-
+wards and overlap penalty.
+5. Limitations and Future Work
+ReDraw has several limitations. First, context windows re-
+strict output sequences at 8k tokens, limiting support for
+highly complex character. Second, our restoration remains
+unreliable when more than 50% of strokes are missing or
+ink degradation is more diverse (see Supplementary Ma-
+terial 3 for failure cases).
+Third, ReDraw restores only
+foreground characters, excluding backgrounds that contain
+valuable paleographic evidence. Future work will integrate
+ReDraw into a full-page document restoration agent, using
+contextual evidence and an agentic verifier for iterative re-
+finement. Since generated paths are candidate reconstruc-
+tions rather than verified historical forms, we will explore
+multiple completion hypotheses with interactive expert as-
+sessment to support scholarly use.
+6. Conclusion
+We present ReDraw, a two-stage VLM for restoring ancient
+Chinese characters through SVG generation and editing. To
+meet diverse restoration requirements, ReDraw integrates
+vectorization and tracing into the first stage while placing
+stroke completion in the second stage. Such a framework
+alleviates the issues that the previous image restoration
+model was prone to altering the observed strokes and lead-
+ing morphological inconsistencies. We also design multiple
+structure-aware reward functions to achieve GRPO refine-
+ment, improving the issue of redundant strokes. A multi-
+layer synthesis pipeline is developed for Hanjian characters,
+
+
+with the potential to extend to other ancient Chinese charac-
+ter. Extensive experimental results demonstrate ReDraw’s
+outstanding performance in both synthetic and real Hanjian
+character. We anticipate this work will represents a signif-
+icant advancement in ancient Chinese character restoration
+and contributes substantially to computational paleography
+and digital archaeology.
+References
+[1] Anthropic. Introducing Claude Opus 5.5. Anthropic, 2026.
+Official model announcement. 5
+[2] Yannis Assael, Thea Sommerschield, and Jonathan Prag.
+Restoring ancient text using deep learning: A case study on
+Greek epigraphy. In Conf. Empir. Methods Nat. Lang. Pro-
+cess. Int. Joint Conf. Nat. Lang. Process., pages 6368–6375.
+Association for Computational Linguistics, 2019. 2
+[3] Yannis Assael, Thea Sommerschield, Brendan Shillingford,
+Mahyar Bordbar, John Pavlopoulos, Marita Chatzipana-
+giotou, Ion Androutsopoulos, Jonathan Prag, and Nando de
+Freitas. Restoring and attributing ancient texts using deep
+neural networks. Nature, 603:280–283, 2022. 2
+[4] Shuai Bai, Keqin Chen, Xuejing Liu, et al. Qwen2.5-VL
+technical report, 2025. 5
+[5] David Bamman and Patrick J. Burns. Latin BERT: A con-
+textual language model for classical philology, 2020. 2
+[6] Yang Chi, Fausto Giunchiglia, Daqian Shi, Xiaolei Diao,
+Chuntao Li, and Hao Xu. ZiNet: Linking chinese characters
+spanning three thousand years. In Findings Assoc. Comput.
+Linguist.: ACL, pages 3061–3070, 2022. 1
+[7] Yuning Cui, Syed Waqas Zamir, Salman Khan, Alois Knoll,
+Mubarak Shah, and Fahad Khan. AdaIR: Adaptive All-in-
+One Image Restoration via Frequency Mining and Modula-
+tion. In Int. Conf. Learn. Represent., pages 101306–101327,
+2025. 6
+[8] Yuning Cui, Syed Waqas Zamir, Ming-Hsuan Yang, Alois
+Knoll, Fahad Shahbaz Khan, and Salman Khan. StarIR: Con-
+volutional Image Restoration With Spatial-Frequency Fu-
+sion. IEEE Trans. Pattern Anal. Mach. Intell., 48(7):8216–
+8233, 2026. 6
+[9] DeepSeek-AI. DeepSeek-V4.1 technical report, 2026. Offi-
+cial technical report for the DeepSeek-V4.1 family. 5
+[10] Xiaolei Diao, Daqian Shi, Wei Cao, Ting Wang, Ruihua Qi,
+Chuntao Li, and Hao Xu.
+Oracle bone inscription image
+restoration via glyph extraction. npj Heritage Science, 13
+(1):321, 2025. 1, 2, 3
+[11] Wei-Sheng Du. “restoration as old” and “restoration as new”
+in the repair of ancient books. Journal of Beijing Library,
+(4):99–102, 1999. In Chinese. 3
+[12] Ethan Fetaya, Yonatan Lifshitz, Elad Aaron, and Shai
+Gordin. Restoration of fragmentary babylonian texts using
+recurrent neural networks. Proc. Natl. Acad. Sci. U.S.A., 117
+(37):22743–22751, 2020. 2
+[13] Yubin Gu, Yuan Meng, Siting Chen, Jiayi Ji, Xiaoshuai Sun,
+Weijian Ruan, and Rongrong Ji. SFIR: Optimizing spatial
+and frequency domains for image restoration. Pattern Recog-
+nition, 171:112188, 2026. 6
+[14] Hang Guo, Yong Guo, Yaohua Zha, Yulun Zhang, Wenbo Li,
+Tao Dai, Shu-Tao Xia, and Yawei Li. MambaIRv2: Attentive
+State Space Restoration. In IEEE Conf. Comput. Vis. Pattern
+Recog., pages 28124–28133, 2025. 6
+[15] ICOMOS.
+International charter for the conservation and
+restoration of monuments and sites (The Venice Charter
+1964), 1964.
+Articles 9 and 12; adopted by ICOMOS in
+1965. 3
+[16] Ajay Jain, Amber Xie, and Pieter Abbeel.
+VectorFusion:
+Text-to-SVG by Abstracting Pixel-Based Diffusion Models.
+In IEEE Conf. Comput. Vis. Pattern Recog., pages 1911–
+1920, 2023. 3
+[17] Junjun Jiang, Zengyuan Zuo, Gang Wu, Kui Jiang, and Xi-
+anming Liu. A survey on all-in-one image restoration: Tax-
+onomy, evaluation and future trends. IEEE Trans. Pattern
+Anal. Mach. Intell., 47(12):11892–11911, 2025. 2
+[18] Nanfeng Jiang, Ziyu Li, Liqun Lin, Ting Zhang, Shunzhou
+Wang, Xu-Yao Zhang, Yun Wu, and Da-Han Wang. Histori-
+cal document restoration via an adversarial frequency-aware
+guidance network. Pattern Recognition, 183:114828, 2027.
+2, 3
+[19] Koren Lazar, Benny Saret, Asaf Yehudai, Wayne Horowitz,
+Nathan Wasserman, and Gabriel Stanovsky. Filling the gaps
+in ancient akkadian texts: A masked language modelling
+approach.
+In Conf. Empir. Methods Nat. Lang. Process.,
+pages 4682–4691. Association for Computational Linguis-
+tics, 2021. 2
+[20] Caoshuo Li, Zengmao Ding, Xiaobin Hu, Bang Li, Dong-
+hao Luo, AndyPian Wu, Chaoyang Wang, Chengjie Wang,
+Taisong Jin, Seven Shu, Yunsheng Wu, Yongge Liu, and
+Rongrong Ji. OracleFusion: Assisting the decipherment of
+oracle bone script with structurally constrained semantic ty-
+pography. In Int. Conf. Comput. Vis., pages 19893–19902,
+2025. 3
+[21] Haolong Li, Chenghao Du, Ziheng Jiang, Yifan Zhang, Ji-
+awei Ma, and Chen Ye. Towards automated chinese ancient
+character restoration: A diffusion-based method with a new
+dataset. In Proc. AAAI Conf. Artif. Intell., pages 3073–3081,
+2024. 3
+[22] Jincheng Li, Jinpeng Wu, Shaocong Tan, Lin Du, Yu Zhang,
+Chaofan Yang, Jiadi Zhang, Rebecca Ruige Xu, Rui Shi, Lu
+Bai, and Xiaoru Yuan.
+Calli-VA: A visual analytics sys-
+tem for analyzing and comparing chinese calligraphic styles.
+IEEE Trans. Vis. Comput. Graph., 32(1):955–965, 2026. 1
+[23] Tzu-Mao Li, Michal Lukáˇc, Michaël Gharbi, and Jonathan
+Ragan-Kelley.
+Differentiable vector graphics rasterization
+for editing and learning. ACM Trans. Graph., 39(6):193:1–
+193:15, 2020. 3, 5
+[24] Yifeng Li.
+Shishi yu Qubian: Dunhuang Hanjian Shuxie
+Yanjiu [Adaptation and Change: A Study of Writing on the
+Dunhuang Han Slips]. Zhonghua Book Company, 2025. In
+Chinese. 4
+[25] Jingyun Liang, Jiezhang Cao, Guolei Sun, Kai Zhang, Luc
+Van Gool, and Radu Timofte. SwinIR: Image Restoration
+Using Swin Transformer. In Int. Conf. Comput. Vis. Worksh.,
+pages 1833–1844, 2021. 2, 6
+[26] Shaobo Liu, Feiqiao Mao, Shuaishuai Zhou, Yan Zhan,
+Weiqi Tan, Zhiqiong Lu, and Zhengping Liang. RefineSVG:
+
+
+Visual feedback-driven reinforcement learning for image-to-
+SVG generation. In ACM Int. Conf. Multimedia, 2026. 3,
+5
+[27] Yitian Liu and Zhouhui Lian. DeepCalliFont: Few-shot chi-
+nese calligraphy font synthesis by integrating dual-modality
+generative models. In Proc. AAAI Conf. Artif. Intell., pages
+3774–3782, 2024. 1
+[28] Yunjing Liu, Erhu Zhang, Guangfeng Lin, and Jinghong
+Duan. A structural information-guided cross-modal method
+for damaged inscription inpainting via vision-language mod-
+els. npj Heritage Science, 13:485, 2025. 2, 3
+[29] Yiran Liu, Qiang Zhang, Ying Qi, Teng Wan, Defang Zhang,
+Yutong Li, Xin Zhang, Longbin Ma, Qiuyue Ruan, Huanting
+Guo, Yingchun Li, Xinyue Miao, Wenjun Xiao, Yongbo Li,
+Jiang Yuan, and Shanxiong Chen. DeepJiandu dataset for
+character detection and recognition on Jiandu manuscript.
+Scientific Data, 12:398, 2025. 4
+[30] Yuliang Liu, Haisu Guan, Pengjie Wang, Xinyu Wang, Jin-
+peng Wan, Kaile Zhang, Handong Zheng, Xingchen Liu,
+Zhebin Kuang, Huanxin Yang, Bang Li, Yongge Liu, Lian-
+wen Jin, and Xiang Bai. AlphaOracle: Oracle bone script de-
+cipherment via human-workflow-inspired deep learning. The
+Innovation, 7(11):101462, 2026. 1
+[31] Ruijie Lu, Yiyang Ma, Xiaokang Chen, Lingxiao Luo, Zhiyu
+Wu, Zizheng Pan, Xingchao Liu, Yutong Lin, Hao Li, Wen
+Liu, Zhewen Hao, Xi Gao, Shaoheng Nie, Yixuan Wei,
+Zhenda Xie, Ting Chen, and Gang Zeng. Thinking with vi-
+sual primitives. Technical Report, 2026. 2
+[32] Dongjian Ma, Silin Chen, Yufei Yang, Yuling Shi, Yanfu
+Yan, and Xiaodong Gu. LLM agents can see code reposi-
+tories. In IEEE/ACM Int. Conf. Autom. Softw. Eng., 2026.
+2
+[33] Xu Ma, Yuqian Zhou, Xingqian Xu, Bin Sun, Valerii Filev,
+Nikita Orlov, Yun Fu, and Humphrey Shi. Towards Layer-
+wise Image Vectorization. In IEEE Conf. Comput. Vis. Pat-
+tern Recog., pages 16293–16302, 2022. 3
+[34] Moonshot AI. Kimi K3 technical report, 2026. Official tech-
+nical report. 5
+[35] Ke Niu, Yuwen Chen, Haiyang Yu, Zhuofan Chen, Xianghui
+Que, Bin Li, and Xiangyang Xue. PHT-CAD: Efficient CAD
+parametric primitive analysis with progressive hierarchical
+tuning. arXiv preprint arXiv:2503.18147, 2025. 3
+[36] OpenAI. GPT-6 Astra: A new generation of intelligence.
+OpenAI, 2026. Official model announcement. 5
+[37] ShengYun Peng, Aishwarya Chakravarthy, Seongmin Lee,
+Xiaojing Wang,
+Rajarajeswari Balasubramaniyan,
+and
+Duen Horng Chau. UniTable: Towards a unified framework
+for table recognition via self-supervised pretraining. arXiv
+preprint arXiv:2403.04822, 2024. 3
+[38] Vaishnav Potlapalli, Syed Waqas Zamir, Salman Khan, and
+Fahad Shahbaz Khan. PromptIR: Prompting for All-in-One
+Image Restoration. In Adv. Neural Inform. Process. Syst.,
+pages 71275–71293, 2023. 6
+[39] Dacheng Qi, Chenyu Wang, Jingwei Xu, Tianzhe Chu, Zibo
+Zhao, Wen Liu, Wenrui Ding, Yi Ma, and Shenghua Gao.
+Pointer-CAD: Unifying B-Rep and command sequences via
+pointer-based edges & faces selection. In IEEE Conf. Com-
+put. Vis. Pattern Recog., 2026. 3
+[40] Yujie Qian, Jiang Guo, Zhengkai Tu, Zhening Li, Connor W.
+Coley, and Regina Barzilay.
+MolScribe: Robust molecu-
+lar structure recognition with image-to-graph generation. J.
+Chem. Inf. Model., 2023. 3
+[41] Juan A. Rodriguez, Abhay Puri, Shubham Agarwal, Issam H.
+Laradji, Pau Rodriguez, Sai Rajeswar, David Vazquez,
+Christopher Pal, and Marco Pedersoli. StarVector: Gener-
+ating scalable vector graphics code from images and text.
+In IEEE Conf. Comput. Vis. Pattern Recog., pages 16175–
+16186, 2025. 3
+[42] Wentao Ruan, Xinhui Li, Zhan Cheng, Cunhang Fan, Libao
+Tian, and Zhao Lv.
+LWTformer: A detail-aware, learn-
+able wavelet-transformer for ancient chinese character im-
+age restoration. In IEEE Conf. Comput. Vis. Pattern Recog.
+Findings, pages 4971–4981, 2026. 2, 3, 6
+[43] Donghun Ryou, Inju Ha, Hyewon Yoo, Dongwan Kim, and
+Bohyung Han. Robust Image Denoising through Adversar-
+ial Frequency Mixup. In IEEE Conf. Comput. Vis. Pattern
+Recog., pages 2723–2732, 2024. 6
+[44] Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao
+Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, Y. K. Li,
+Y. Wu, and Daya Guo. DeepSeekMath: Pushing the limits of
+mathematical reasoning in open language models, 2024. 2, 5
+[45] Daqian Shi, Xiaolei Diao, Lida Shi, Hao Tang, Yang Chi,
+Chuntao Li, and Hao Xu.
+CharFormer: A Glyph Fusion
+based Attentive Framework for High-precision Character
+Image Denoising.
+In ACM Int. Conf. Multimedia, pages
+1147–1155, 2022. 2, 6
+[46] Jiayin Sun, Caixia Sun, Boyu Yang, Hailin Li, Xiao Chen, Yi
+Zhang, Errui Ding, Liang Li, Chao Deng, and Junlan Feng.
+Geotikzbridge: Advancing multimodal code generation for
+geometric perception and reasoning. In IEEE Conf. Comput.
+Vis. Pattern Recog., pages 9593–9603, 2026. 2, 3
+[47] Chenxu Wang, Kai Zhang, and Jian Yang.
+Retrieve-to-
+Restore:
+Efficient All-in-One Image Restoration with a
+Retrieval-Based Degradation Bank. In IEEE Conf. Comput.
+Vis. Pattern Recog., pages 1277–1287, 2026. 6
+[48] Guo-Qiang Wang.
+Minimal intervention principle for an-
+cient book conservation in China: Techniques and applica-
+tion strategy. Library Forum, 41(7):141–148, 2021. In Chi-
+nese. 3
+[49] Haomin Wang, Qi Wei, Qianli Ma, Shengyuan Ding, Jin-
+hui Yin, Kai Chen, and Hongjie Zhang.
+Reliable reason-
+ing in SVG-LLMs via multi-task multi-reward reinforcement
+learning. In Eur. Conf. Comput. Vis., 2026. 3, 5
+[50] Haomin Wang, Jinhui Yin, Qi Wei, Wenguang Zeng, Lixin
+Gu, Shenglong Ye, Zhangwei Gao, Yaohui Wang, Yanting
+Zhang, Yuanqi Li, Yanwen Guo, Wenhai Wang, Kai Chen,
+Yu Qiao, and Hongjie Zhang. InternSVG: Towards unified
+SVG tasks with multimodal large language models. In Int.
+Conf. Learn. Represent., 2026. 2, 3
+[51] Shibin Wang, Wenjie Guo, Yubo Xu, Dong Liu, and Xueshan
+Li. Coarse-to-fine generative model for oracle bone inscrip-
+tions inpainting. In Worksh. Mach. Learn. Ancient Lang.,
+pages 107–114. Association for Computational Linguistics,
+2024. 2
+[52] Yizhi Wang and Zhouhui Lian. DeepVecFont: Synthesizing
+
+
+high-quality vector fonts via dual-modality learning. ACM
+Trans. Graph., 2021. 3
+[53] Yuqing Wang, Yizhi Wang, Longhui Yu, Yuesheng Zhu, and
+Zhouhui Lian. DeepVecFont-v2: Exploiting Transformers to
+Synthesize Vector Fonts with Higher Quality. In IEEE Conf.
+Comput. Vis. Pattern Recog., pages 18320–18328, 2023. 3
+[54] Zhou Wang, Alan C. Bovik, Hamid R. Sheikh, and Eero P.
+Simoncelli. Image quality assessment: From error visibility
+to structural similarity. IEEE Trans. Image Process., 13(4):
+600–612, 2004. 6
+[55] Zhendong Wang, Xiaodong Cun, Jianmin Bao, Wengang
+Zhou, Jianzhuang Liu, and Houqiang Li. Uformer: A Gen-
+eral U-Shaped Transformer for Image Restoration. In IEEE
+Conf. Comput. Vis. Pattern Recog., pages 17683–17693,
+2022. 2, 6
+[56] Jason Wei, Xuezhi Wang, Dale Schuurmans, Maarten
+Bosma, Brian Ichter, Fei Xia, Ed Chi, Quoc V. Le, and
+Denny Zhou. Chain-of-thought prompting elicits reasoning
+in large language models. In Adv. Neural Inform. Process.
+Syst., pages 24824–24837, 2022. 2
+[57] Junfei Wu, Jian Guan, Kaituo Feng, Qiang Liu, Shu Wu,
+Liang Wang, Wei Wu, and Tieniu Tan. Reinforcing spatial
+reasoning in vision-language models with interwoven think-
+ing and visual drawing.
+In Adv. Neural Inform. Process.
+Syst., 2025. 2
+[58] Ronghuan Wu, Wanchao Su, Kede Ma, and Jing Liao. Icon-
+Shop: Text-guided vector icon synthesis with autoregres-
+sive transformers. ACM Trans. Graph., 42(6):230:1–230:14,
+2023. 5
+[59] Yiying Yang, Wei Cheng, Sijin Chen, Xianfang Zeng, Jiaxu
+Zhang, Liao Wang, Gang Yu, Xingjun Ma, and Yu-Gang
+Jiang. OmniSVG: A unified scalable vector graphics gen-
+eration model. In Adv. Neural Inform. Process. Syst., 2025.
+3, 5
+[60] Zongyuan Yang, Baolin Liu, Yongping Xxiong, Lan Yi,
+Guibin Wu, Xiaojun Tang, Ziqi Liu, Junjie Zhou, and Xing
+Zhang. DocDiff: Document Enhancement via Residual Dif-
+fusion Models. In ACM Int. Conf. Multimedia, pages 2795–
+2806, 2023. 3, 6
+[61] Zhenhua Yang, Dezhi Peng, Yongxin Shi, Yuyi Zhang,
+Chongyu Liu, and Lianwen Jin. Predicting the original ap-
+pearance of damaged historical documents. In Proc. AAAI
+Conf. Artif. Intell., pages 9382–9390, 2025. 2, 3
+[62] Z.ai. GLM-5.3-Flash. Model documentation, 2026. Pro-
+visional reference; verify the official model documentation
+before submission. 5
+[63] Chongsheng Zhang, Junchao Ma, Wenhao Zhang, Kamel
+Aouaidjia, Qilong Li, Gaojuan Fan, and Christian Heumann.
+Ink enhancement for ancient bamboo manuscripts using it-
+erative restoration-degradation adversarial learning. In Brit.
+Mach. Vis. Conf., 2025. 2, 3
+[64] Jiaxin Zhang, Dezhi Peng, Chongyu Liu, Peirong Zhang, and
+Lianwen Jin. DocRes: A Generalist Model Toward Unifying
+Document Image Restoration Tasks. In IEEE Conf. Comput.
+Vis. Pattern Recog., pages 15654–15664, 2024. 2, 6
+[65] Richard Zhang, Phillip Isola, Alexei A. Efros, Eli Shecht-
+man, and Oliver Wang. The unreasonable effectiveness of
+deep features as a perceptual metric. In IEEE Conf. Comput.
+Vis. Pattern Recog., 2018. 6
+[66] T. Y. Zhang and C. Y. Suen. A fast parallel algorithm for
+thinning digital patterns. Communications of the ACM, 27
+(3):236–239, 1984. 4
+[67] Xinyue Zhang, Haolong Li, Jiawei Ma, and Chen Ye.
+Stroke Modeling Enables Vectorized Character Genera-
+tion with Large Vectorized Glyph Model.
+arXiv preprint
+arXiv:2511.11119, 2025. 3
+[68] Yuyi Zhang, Peirong Zhang, Zhenhua Yang, Pengyu Yan,
+Yongxin Shi, Pengwei Liu, Fengjun Guo, and Lianwen Jin.
+Reviving cultural heritage: A novel approach for comprehen-
+sive historical document restoration. In Annu. Meet. Assoc.
+Comput. Linguist., pages 28876–28892, 2025. 3
+[69] Yuyi Zhang, Junle Liu, Peirong Zhang, Jianliang Liu,
+Zhenhua Yang, and Lianwen Jin.
+Draft, verify, restore:
+Self-refining historical inscription restoration with a unified
+MLLM.
+In Annu. Meet. Assoc. Comput. Linguist., pages
+27216–27231. Association for Computational Linguistics,
+2026. 3
+[70] Ping’an Zhao. Libian Yanjiu [A Study of the Transition to
+Clerical Script]. Shanghai Guji Publishing House, revised
+edition, 2020. In Chinese. 4
+[71] Xuanle Zhao, Xianzhen Luo, Qi Shi, Chi Chen, Shuo Wang,
+Zhiyuan Liu, and Maosong Sun. ChartCoder: Advancing
+multimodal large language model for chart-to-code genera-
+tion. In Annu. Meet. Assoc. Comput. Linguist., 2025. 3
+[72] Bo Zhou, Xikang Chen, Yan Gong, and Yin Zhang. Vector
+Calligrapher: Generating scalable vector graphics via struc-
+tured linguistic supervision. In Annu. Meet. Assoc. Comput.
+Linguist., pages 11152–11168, 2026. 3
+[73] Shipeng Zhu, Pengfei Fang, Chenjie Zhu, Zuoyan Zhao,
+Qiang Xu, and Hui Xue. Text image inpainting via global
+structure-guided diffusion models. In Proc. AAAI Conf. Ar-
+tif. Intell., pages 7775–7783, 2024. 2, 6
+[74] Shipeng Zhu, Hui Xue, Na Nie, Chenjie Zhu, Haiyue Liu,
+and Pengfei Fang.
+Reproducing the past: A dataset for
+benchmarking inscription restoration.
+In ACM Int. Conf.
+Multimedia, pages 7714–7723, 2024. 3
+[75] Shipeng Zhu, Ang Chen, Na Nie, Pengfei Fang, Min-Ling
+Zhang, and Hui Xue. EpiAgent: An agent-centric system for
+ancient inscription restoration. In IEEE Conf. Comput. Vis.
+Pattern Recog., pages 39304–39313, 2026. 3

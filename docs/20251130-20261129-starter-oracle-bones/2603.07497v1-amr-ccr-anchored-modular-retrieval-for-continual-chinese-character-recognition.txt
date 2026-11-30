@@ -1,0 +1,418 @@
+Title: AMR-CCR: Anchored Modular Retrieval for Continual Chinese Character Recognition
+
+URL Source: https://arxiv.org/pdf/2603.07497v1
+
+Published Time: Tue, 10 Mar 2026 01:08:49 GMT
+
+Number of Pages: 17
+
+Markdown Content:
+# AMR-CCR: Anchored Modular Retrieval for Continual Chinese Character Recognition 
+
+Yuchuan Wu, Yinglian Zhu, Haiyang Yu, Ke Niu, Bin Li *, and Xiangyang Xue 
+
+Fudan University, Shanghai, China 
+
+{ycwu24, ylzhu22, kniu22}@m.fudan.edu.cn {hyyu20, libin, xyxue}@fudan.edu.cn 
+
+Abstract. Ancient Chinese character recognition is a core capability for cultural heritage digitization, yet real-world workflows are inherently non-stationary: newly excavated materials are continuously onboarded, bringing new classes in different scripts, and expanding the class space over time. We formalize this process as Continual Chinese Character Recognition (Continual CCR), a script-staged, class-incremental setting that couples two challenges: (i) scalable learning under continual class growth with subtle inter-class differences and scarce incremental data, and (ii) pronounced intra-class diversity caused by writing-style vari-ations across writers and carrier conditions. To overcome the limita-tions of conventional closed-set classification, we propose AMR-CCR ,an anchored modular retrieval framework that performs recognition via embedding-based dictionary matching in a shared multimodal space, al-lowing new classes to be added by simply extending the dictionary. AMR-CCR further introduces a lightweight script-conditioned injection module (SIA+SAR) to calibrate newly onboarded scripts while preserving cross-stage embedding compatibility, and an image-derived multi-prototype dictionary that clusters within-class embeddings to better cover diverse style modes. To support systematic evaluation, we build EvoCON , a six-stage benchmark for continual script onboarding, covering six scripts (OBC, BI, SS, SAC, WSC, CS), augmented with meaning/shape descrip-tions and an explicit zero-shot split for unseen characters without image exemplars. 
+
+Keywords: Continual learning · Chinese Character Recognition · Dictionary-based Retrieval 
+
+## 1 Introduction 
+
+Ancient character recognition [4, 6, 19] aims to automatically identify character forms from historical documents, rubbings of steles, and excavated materials, transforming massive collections of glyph images into structured resources that are searchable and analyzable. This capability serves as a fundamental build-ing block for cultural heritage digitization and digital humanities research. In 
+
+* Corresponding author. 
+
+> arXiv:2603.07497v1 [cs.CV] 8 Mar 2026
+
+2 Y. Wu et al. OBC BI SS SAC WSC CS   
+
+> Style 1 Style 2 Style 3
+> (a) A single modern character across multiple scripts. (b) One character within a single script under diverse writing styles.
+
+Fig. 1: Embedding distribution and glyph examples for a modern character. 
+
+this paper, we focus on a highly representative branch—ancient Chinese Char-acter Recognition (CCR)—where the task is distinguished by rich cross-script variations, long evolutionary trajectories, and a large character set. Most existing studies on ancient CCR [20,22] adopt an offline closed-set clas-sification setting: a classifier is trained on a fixed set of categories, assuming that training and test share the same label space. In contrast, real-world digitization workflows do not follow a one-shot closed-set construction. Newly excavated ma-terials are continuously incorporated, introducing not only new scripts but also new character classes within existing scripts, causing the label space to expand over time [16]. To reflect this workflow, we formalize the problem as Contin-ual Chinese Character Recognition (Continual CCR): data are onboarded in stages by script, and the class set is expanded in a class-incremental manner at each stage. Under this setting, continual onboarding brings two tightly coupled challenges (Fig. 1): (i) the number of classes keeps growing, while inter-class differences can be extremely subtle, and the incremental process often comes with scarce samples; and (ii) a single class may exhibit diverse writing styles across different writers and carrier conditions, leading to a highly intra-class distribution. In this setting, the conventional classification paradigm is inadequate. As the class space grows, the classifier head must be continually expanded and its de-cision boundaries re-calibrated: sequential fine-tuning can easily distort regions of old classes and cause forgetting, while full retraining becomes prohibitively expensive. Moreover, conventional classification enforces single-center class com-pactness, which conflicts with classes that exhibit diverse styles and yields fragile decision margins under continual updates. To address the scalability challenge posed by a continually expanding class space, we move from closed-set classification to an embedding-based dictio-nary retrieval paradigm and propose AMR-CCR, an anchored modular retrieval framework. AMR-CCR represents characters in a shared multimodal embedding space and formulates recognition as similarity-based matching. Class knowledge is explicitly stored as dictionary entries, so new classes can be incorporated simply by adding them into the dictionary. Moreover, the multimodal embed-dings can align visual features with textual features such as meaning and shape Abbreviated paper title 3
+
+descriptions, enabling the model to leverage external knowledge for stronger dis-criminative power. We further introduce our designs to tackle the two challenges above: 
+
+– To cope with distribution shift induced by continual class onboarding and the representation drift, we introduce a script-conditioned injection module (SIA +SAR ) that performs lightweight, script-specific calibration for newly onboarded scripts while keeping the shared embedding space globally con-sistent. 
+
+– To address the intra-class distribution, we construct an image-derived multi-prototype dictionary. Concretely, we automatically cluster embeddings within each class and use multiple prototypes to cover distinct writing-style modes. To enable systematic and reproducible evaluation of Continual CCR, we in-troduce EvoCON, a six-stage benchmark extended from EVOBC [8]. Following a continual-learning protocol, data are onboarded by script, covering Oracle Bone (OBC), Bronze Inscriptions (BI), Seal Script (SS), Spring-and-Autumn Charac-ters (SAC), Warring States Characters (WSC), and Clerical Script (CS), with the stage order specified in the benchmark protocol. In addition, EvoCON in-cludes an explicit zero-shot task to assess the model’s ability to handle unseen characters when no image exemplars are available. Our main contributions are: 
+
+– Problem formulation. Motivated by real-world digitization workflows, we formulate Ancient CCR as a script-staged, class-incremental problem. We further analyze the key challenges arising in this setting. 
+
+– Framework. We propose AMR-CCR , an anchored modular retrieval frame-work built on a shared multimodal embedding space. It maintains cross-stage embedding compatibility via script-conditioned injection ( SIA+SAR ), and models multiple styles in one class with an multi-prototype dictionary, en-abling scalable continual onboarding and robust retrieval. 
+
+– Benchmark. We build EvoCON , a six-stage continual script-onboarding benchmark. EvoCON augments each sample with meaning/shape descrip-tions and provides an explicit zero-shot split, supporting systematic and reproducible evaluation of continual learning and zero-shot task. 
+
+## 2 Related Work 
+
+2.1 Ancient Character Recognition 
+
+Progress in ancient CCR has been driven by both new datasets and improved models [10, 13, 21, 24]. EVOBC [8] organizes oracle-bone character evolution across historical stages, making it possible to study extreme cross-script variation under a unified taxonomy; complementary resources further support recognition and decipherment, including collections of undeciphered oracle characters that emphasize open-world analysis beyond a fixed vocabulary [23]. On the modeling side, most methods remain closed-set and classifier-centric under static training, 4 Y. Wu et al. 
+
+typically improving robustness via stronger backbones and task-specific induc-tive biases such as component-aware modeling or noise-robust learning [20,22,26]. A few works explore continual learning in this domain to accommodate newly arriving scripts/samples/categories [28], but they are usually studied within clas-sifier pipelines and do not explicitly target dictionary-based recognition where long-term similarity structure and evidence retrieval are central. In contrast, our setting requires a unified protocol that supports continual onboarding under extreme shifts while preserving similarity relations for retrieval. 
+
+2.2 Continual Learning for Recognition and Retrieval 
+
+Classic continual learning is mainly studied in class-incremental recognition, with representative families including rehearsal, regularization/distillation, and exemplar-based methods [2,3,12,18]. While effective at stabilizing classifier out-puts and preserving decision boundaries, such methods do not explicitly enforce the cross-stage similarity geometry required by dictionary-based recognition, where predictions rely on nearest neighbors and prototype compatibility. A related line of research considers continual learning for retrieval embed-dings, emphasizing representation drift as a key challenge: encoder updates may render previously stored prototypes or indexed features less compatible with the current embedding space, degrading nearest-neighbor retrieval. Represen-tative directions include drift-aware compensation and feature-consistency reg-ularization to maintain cross-stage compatibility [7, 29]. Different from these general-purpose formulations, we focus on a script-staged continual onboarding scenario with highly confusable near-duplicate classes and strong within-class glyph variation, and design a modular, anchor-based adaptation scheme tailored to preserving retrieval compatibility under such domain-specific shifts. 
+
+2.3 Vision–Language Embeddings for Multimodal Retrieval 
+
+Vision–language contrastive pretraining (e.g., CLIP [17], ALIGN [11]) learns shared image–text embeddings that support cross-modal retrieval and text-prototype zero-shot recognition. Such models provide a strong foundation for retrieval-style recognition, since they naturally output ranked candidates with interpretable visual/textual evidence and allow injecting priors via the choice of textual prototypes. Building on this line, Qwen3-VL [1] and Qwen3-VL-Embedding [14] provide retrieval-oriented multimodal embeddings with a unified vector space for similarity search. However, most VLM embeddings are evalu-ated in static settings with fixed encoders and indexes. Although continual VLM training has only recently been explored [5, 30], maintaining dictionary compat-ibility under continual onboarding remains challenging: drift can invalidate pre-viously stored prototypes or indexes and break similarity comparability across stages [7]. This gap motivates designing drift-aware mechanisms that preserve cross-stage compatibility for dictionary-based matching in Continual CCR. Abbreviated paper title 5                                                                       
+
+> Table 1: Statistics of splits across scripts. Img: number of images; Cls: number of classes; MCL: mean length of meaning captions; SCL: mean length of shape captions. Train Test Zero-shot Script Img Cls MCL SCL Img Cls MCL SCL Img Cls MCL SCL OBC 67755 1632 284.0 47.2 7139 1555 298.4 46.8 413 104 314.8 -BI 40448 2427 289.0 46.9 1886 883 319.6 45.7 379 134 271.7 -SS 3881 3250 260.1 45.8 1561 1561 287.1 48.1 405 280 289.5 -SAC 6961 1358 303.3 47.5 909 738 292.9 47.1 135 75 281.0 -WSC 65136 3378 302.2 48.7 1239 937 287.1 48.1 442 180 324.3 -CS 1885 1772 331.5 46.6 299 299 366.6 46.3 353 280 282.7 -Total 186066 13817 295.0 47.1 13033 5973 308.6 47.0 2127 1053 294.0 -
+
+## 3 Dataset and Benchmark Protocol 
+
+This section describes the dataset construction and benchmark protocol of Evo-CON . Built on EVOBC [8], EvoCON is a multi-modal resource with images, script-aware labels, character-level meaning descriptions, and instance-level shape descriptions. We define two evaluation tracks: (i) a six-stage continual onboard-ing protocol for Continual CCR, evaluated with AA1–AA6 and FGT, and (ii) a strict zero-shot task evaluated with ZS. 
+
+3.1 Dataset Construction 
+
+Built on EVOBC (images + labels only) across six scripts (OBC, BI, SS, SAC, WSC, CS), EvoCON augments each sample with shape and meaning descriptions to address cross-script class confusability and support multimodal learning in a shared vision–text space. 
+
+Description augmentation. Image-only labels provide limited supervision for Continual CCR when many scripts are involved. To inject richer semantic (meaning) and structural (shape) priors beyond image-only signals, we augment EvoCON with two complementary Simplified Chinese textual descriptions: (i) 
+
+meaning descriptions , built at the character level by extracting meanings from an open-source Chinese lexicon and then performing manual normalization to ensure consistency and coverage, and shared across scripts for the same mod-ern character label; and (ii) shape descriptions , built at the image-instance level by prompting Qwen3-VL-Plus [1] to describe discriminative glyph structures (e.g., layout, components, and stroke configurations) and subsequently applying human verification for correctness, capturing cross-script and intra-script vari-ations [25]. Further details on data sources, prompting templates, and quality control are provided in Suppl. Sec. A. 
+
+Data partitioning for continual and zero-shot tracks. Since EVOBC does not provide an official train/test split, we construct script-wise splits for each stage. For the continual onboarding track, we partition images within each 6 Y. Wu et al.      
+
+> Fig. 2: An EvoCON example with image, scr (script label), char (modern character label), and paired captions (meaning and shape descriptions).
+
+script under a closed-set constraint, i.e., every class appearing in the test set also appears in the corresponding training set. Due to the highly imbalanced data availability and class distributions across scripts, the resulting train/test ratio is not uniform (overall ∼14:1); detailed statistics are reported in Table 1. For the zero-shot deciphering track, we additionally hold out low-resource characters (fewer than 5 images in total across the six scripts) entirely from training and evaluate only on their images. 
+
+Dataset statistics. Table 1 summarizes the data statistics across scripts for the continual onboarding and zero-shot tracks. EvoCON is highly imbalanced in image volume: OBC, BI, and WSC contribute most training images, whereas SS and CS are much smaller, reflecting naturally skewed availability in cultural-heritage digitization. Meanwhile, class coverage follows a different trend: some scripts (e.g., SS) have many classes but few images, producing a pronounced long tail and making continual onboarding harder due to highly confusable near-duplicate classes with limited per-class evidence. EvoCON also provides two Simplified Chinese captions per sample. Meaning captions are relatively long and stable across splits (MCL ≈ 260–330), serving as script-shared semantic priors, while shape captions are short and structure-oriented (SCL ≈ 46–49 in Train/Test), describing discriminative glyph patterns. Figure 2 illustrates examples; additional statistics are provided in Suppl. Sec. B. 
+
+3.2 Continual Onboarding Protocol 
+
+To simulate real-world deployment that requires unified recognition across mul-tiple scripts arriving over time, we adopt a script-staged continual onboarding protocol in a class-incremental setting, where the label space expands stage by stage. We use script-aware labels: a modern character is treated as a different class when it appears in different scripts. This avoids collapsing systematic cross-script glyph transformations into within-class variation, and better matches the near-duplicate class confusability in continual onboarding. Abbreviated paper title 7Cosine Similarity Top K  
+
+> AMR-CCR
+> LLM
+> ❄
+> Vision
+> Encoder
+> ❄
+> SAR
+> 🔥
+> Vision
+> Encoder
+> Phase-I: New-script Adaptation Phase-II: Buffered Replay
+> Vision
+> Encoder
+> ❄
+> SIA i
+> 🔥
+> LayerNorm SiLU
+
+⊙Dropout 
+
+⊕     
+
+> Tokenize
+> Inference and Dictionary Construction for Continual Onboarding
+> Dictionary
+> AMR-CCR
+> Avg Avg
+> Val 1 Val k
+> SAR SIA 0 SIA 1 SIA i LLM
+> Train Data
+> Test Data
+> Buffer
+> LLM
+> ❄
+> SIA 0 🔥
+> SIA 1 🔥
+> SIA i 🔥
+> Data i
+> M-Desc
+> G-Desc
+
+Fig. 3: Overview of AMR-CCR. 
+
+Stage ordering. We define a canonical 6-stage script-onboarding sequence for reproducibility: CS → WSC → SAC → SS → BI → OBC. This reverse-chronological order is chosen to better reflect practical digitization pipelines, where more standardized and easier-to-annotate scripts are typically integrated first, while earlier and more irregular scripts are incorporated later as data col-lection and expert annotations accumulate. 
+
+Training stream. At stage t, the learner is trained only on the training split of the current script Dtr t . By default, data from previous stages is not accessible, while continual-learning methods may optionally retain a limited memory buffer of samples from earlier stages (following standard rehearsal protocols). Access to any data from future stages is strictly prohibited during training. 
+
+Evaluation schedule. After training stage t, we evaluate the model on the union of test splits from all observed stages, i.e., Sti=1 Dte i . This produces a stage-wise trajectory of performance that supports standard continual-learning analysis, including final accuracy and forgetting. 
+
+3.3 Zero-shot Task 
+
+To extend the practical scope of CCR beyond closed-set classification of known classes to assisting the decipherment of previously unseen characters, we formu-late a strict zero-shot task based on the zero-shot split defined in Section 3.1. At inference, the model receives an image-only query whose class is unseen during training (i.e., no image examples/prototypes of the target class are available). The model is provided with auxiliary textual descriptions associated with can-didate classes (e.g., meaning glosses), and is expected to leverage both visual evidence and this side information to identify the correct class. We evaluate by ranking candidate classes and report ZS@1 and ZS@20 (Top-1/Top-20). 8 Y. Wu et al. 
+
+## 4 Methodology 
+
+We address Continual CCR using a retrieval-centric embedding framework (Fig. 3). Our method, AMR-CCR, performs recognition via dictionary-based matching in a shared vision–language embedding space, returning ranked candidates with visual/textual evidence and supporting an expandable label space. To remain re-liable under continual onboarding with highly confusable near-duplicate classes, AMR-CCR preserves cross-stage embedding compatibility by freezing a strong vision–language backbone as a stability anchor and adapting through lightweight script-conditioned modules(SIA and SAR). It further handles high within-class writing variation with an image-derived multi-prototype dictionary, and enables strict zero-shot deciphering by retrieving against a text dictionary of meaning descriptions when no image prototypes exist. 
+
+4.1 Training Data Preparation 
+
+At continual stage t, we prepare two training sets for the two training phases: a new-script set for Phase-I and a buffered replay set for Phase-II. 
+
+Phase-I (new script set). For the newly onboarded script at stage t, we generate multiple training pairs per anchor image by repeatedly sampling a single positive for each training instance. Specifically, each image serves as an anchor, and for every instance we sample one positive from three sources: (i) another image from the same class, (ii) the meaning description, or (iii) the shape description associated. Importantly, each instance uses exactly one source (no concatenation), we draw positives with a ratio of 8:1:1 for visual, meaning, and shape sources, respectively, and place the resulting training pairs into the same mini-batches for joint image–image and image–text training. 
+
+Phase-II (buffered replay set). We maintain a fixed-size memory buffer of 10,000 images, updated after each stage to store an approximately script-balanced subset from all observed scripts up to stage t (images only). Each buffered image retains its script sid for training-time supervision, while sid is not assumed at inference. During replay, each buffered image serves as an anchor and a positive image is sampled from the same script-aware class within the buffer to form contrastive training pairs. 
+
+4.2 Model Architecture 
+
+We adopt Qwen3-VL-Embedding [14] as the shared vision–language embedding backbone, which provides a strong unified image–text embedding space for mul-timodal retrieval. On top of this frozen backbone, we build lightweight script-conditioned modules (SIA and SAR) to support script-specific calibration while maintaining a shared embedding space across stages (Fig. 3). 
+
+Script-Interface Adapter (SIA). Given a frozen visual embedding e ∈ RD ,SIA extracts script-specific cues and performs a lightweight, script-conditioned calibration while preserving the shared embedding space. Abbreviated paper title 9
+
+To ensure stable behavior across scripts, the embedding is first normalized: 
+
+h = LN( e). (1) A pair of script-conditioned low-rank projections ( r ≪ D) then produces compact offset candidates: 
+
+a = W (1)  
+
+> t
+
+h, b = W (2)  
+
+> t
+
+h, W (1)  
+
+> t
+
+, W (2)  
+
+> t
+
+: RD → Rr . (2) The two offsets are fused with a SwiGLU-style gate, lifted back to RD , and applied as a scaled residual correction: 
+
+z = σ(a) ⊙ b ∈ Rr , (3) 
+
+∆e = W up  
+
+> t
+
+z, e′ = e + αt∆e, W up  
+
+> t
+
+: Rr → RD . (4) 
+
+Script-Aware Routing (SAR). At inference time, the script identity is un-known, while SIAs are script-specific. SAR therefore introduces a lightweight MLP router that selects the most suitable adapter directly from the frozen visual embedding. We adopt hard routing so that each query activates exactly one SIA, avoiding the feature dilution that may arise from softly mixing multiple adapters and keeping inference cost constant as the number of scripts grows. Note that SAR does not predict character classes; it only chooses a script-conditioned cali-bration prior to dictionary retrieval, and the final recognition is still determined by similarity matching in the shared embedding space. 
+
+(1) Router prediction. Given a frozen embedding e, the router g(·) produces a distribution over the adapters available up to stage t:
+
+p = g(e) ∈ Rt,
+
+> t
+
+X
+
+> j=1
+
+pj = 1 . (5) The router is trained with script labels using cross-entropy, encouraging it to capture script cues that help disambiguate near-duplicate classes. 
+
+(2) Hard routing. At inference, a single adapter is selected as 
+
+k = arg max  
+
+> j
+
+pj , (6) and only SIA k is applied to obtain the adapted embedding for retrieval. 
+
+4.3 Training Recipe 
+
+We optimize AMR-CCR stage by stage. Throughout training, the Qwen3-VL-Embedding backbone is kept frozen as the Stability Anchor (SA) to preserve a shared embedding space across stages. At each stage t, we use a two-phase training procedure with complementary goals: (i) new-script adaptation , where 10 Y. Wu et al. 
+
+we train the stage-t SIA using only the current script to capture script-specific calibration offsets without drifting the shared space; and (ii) buffered replay ,where we train on a script-balanced memory buffer (images only) to interleave previously seen scripts, thereby maintaining cross-stage compatibility and re-ducing forgetting (and providing supervision for SAR when applicable). 
+
+Phase-I: new-script adaptation. At stage t, we freeze the Stability Anchor (SA), the router g(·), and all previously learned adapters {SIA 1, . . . , SIA t−1},and optimize only the newly introduced SIA t using the Phase-I data in Sec. 4.1. For each anchor image xi, the final retrieval embedding is computed by inserting the adapter at the interface of the frozen backbone: 
+
+ˆei = Eemb 
+
+
+
+SIA t
+
+ Evis (xi)
+
+, (7) where Eemb (·) denotes all frozen modules after the SIA insertion point in Qwen3-VL-Embedding. We contrast ˆei against a sampled positive embedding ui under a unified InfoNCE objective with in-batch negatives: 
+
+L(I)InfoNCE = − log exp(sim(ˆ ei, ui)/τ )
+
+PBj=1 exp(sim(ˆ ei, uj )/τ ) . (8) Here sim( ·, ·) is cosine similarity on ℓ2-normalized embeddings, B is the number of candidates in the mini-batch, and τ is a temperature. The positive ui is the embedding of exactly one sampled positive (Sec. 4.1). All other candidate embeddings {uj } in the mini-batch (images and texts) act as in-batch negatives for anchor i except the matched positive. 
+
+Phase-II: buffered replay. After Phase-I, we perform buffered replay using 
+
+only the memory buffer (10,000 images; Sec. 4.1) to (i) align the SIA bank across scripts and mitigate forgetting, and (ii) train the Script-Aware Routing (SAR) module for adapter selection at inference. 
+
+(a) Replay loss for SIA alignment. For each buffered pair (xi, x + 
+
+> i
+
+) from the same script-aware class, we compute their embeddings using the SIA corresponding to the image script sid and minimize an image–image InfoNCE loss with in-batch negatives: 
+
+L(buf )InfoNCE = − log exp(sim(ˆ ei, ˆe+ 
+
+> i
+
+)/τ )
+
+PBj=1 exp(sim(ˆ ei, ˆej )/τ ) . (9) 
+
+(b) Routing loss for SAR. In parallel, we train the router g(·) to predict the SIA index from the frozen visual embedding v = Evis (x):
+
+p = g(v) ∈ Rt, LCE = − log psid . (10) During Phase-II, L(buf )InfoNCE updates only the SIA bank {SIA 1, . . . , SIA t}, while 
+
+LCE updates only the router g(·); the stability anchor (SA) remains frozen. At inference, ground-truth script identifiers are unavailable and the SIA is selected by SAR (Sec. 4.2). Abbreviated paper title 11 
+
+Algorithm 1: Auto-K Multi-Prototype Dictionary Construction 
+
+Input: Train embeddings {(ei, y i)}Ni=1 with script-aware labels yi
+
+(embeddings computed via SAR routing), Kmax =32 , sample cap 
+
+S=256 
+
+Output: Prototype bank P (flattened), pointer array π
+
+Group embeddings by class: Ey ← { ei : yi=y}.; Initialize P ← [ ] , π ← [0] ;
+
+foreach class y do 
+
+Kmax  
+
+> y
+
+← min( Kmax , ⌊p|Ey |⌋ );
+
+if Kmax  
+
+> y
+
+< 2 then 
+
+Ky ← 1;
+
+else 
+
+Sample ˜Ey ⊆ Ey with | ˜Ey | = min( |Ey |, S );
+
+Ky ← arg max k∈[2 ,K max   
+
+> y]
+
+Silhouette cos ( ˜Ey , SphKMeans( ˜Ey , k )) ;
+
+Cy ← SphKMeans( Ey , K y );Append Cy to P; append new prefix sum to π;
+
+4.4 Inference 
+
+We adopt a unified retrieval-based inference protocol. Given an image-only query, the model first computes a script-conditioned embedding via SAR and SIA, and then ranks candidate classes by cosine similarity against a pre-built dictionary. The two tasks differ only in dictionary construction: image prototypes for con-tinual onboarding and text embeddings of meaning descriptions for zero-shot deciphering. 
+
+Inference protocol. Given a query image x, we compute its script-conditioned embedding by routing to the most suitable SIA: 
+
+k = arg max  
+
+> j
+
+g(Evis (x)) j , q = norm 
+
+
+
+Eemb 
+
+
+
+SIA k
+
+ Evis (x) 
+
+. (11) Recognition is performed by cosine similarity between the query embedding and dictionary prototypes, and classes are ranked to produce Top-K predictions. 
+
+Dictionary for continual onboarding. For the continual track, we build an expandable multi-prototype dictionary from training embeddings of all ob-served scripts, representing each script-aware class y with Ky spherical k-means prototypes (Auto-K) to capture within-class variation. Embeddings are com-puted using the same SAR-based routing as inference (i.e., selecting the pre-dicted SIA). Algorithm 1 provides the full construction and retrieval details. 
+
+Dictionary for zero-shot task. For the zero-shot track, the dictionary contains only text embeddings of candidate meaning descriptions. Since meaning texts provide no script identity, we first use SAR to predict the query script and select the corresponding SIA for image embedding extraction. The resulting image embedding is then matched against the meaning-text dictionary by cosine similarity to produce ZS@1 and ZS@20 results. 12 Y. Wu et al. 
+
+Table 2: Results under the continual onboarding protocol. Seq FT and Joint FT denote fine-tuning performed sequentially over six tasks and jointly on data from all six tasks, respectively. Pretraining and joint training yield a single model weight set, hence only AA6 performance is shown. Method AA1 ↑ AA2 ↑ AA3 ↑ AA4 ↑ AA5 ↑ AA6 ↑ FGT ↓                                                                               
+
+> Resnet-50 [9] Based
+> Seq FT 0.00/3.34 8.64/20.37 1.98/57.57 0.73/1.40 12.17/13.04 14.69/16.34 16.81/27.89 Joint FT –––––42.38/62.67 –
+> Qwen3-VL-Embedding-8B [14] Based
+> Frozen –––––36.68/55.83 –Joint FT –––––41.14/66.93 –Seq FT 67.22/87.62 24.13/43.73 21.63/48.34 22.91/49.06 16.53/38.10 28.68/55.25 9.52/9.70 ER [27] 66.88/86.62 36.01/54.45 29.40/50.55 27.74/52.40 26.29/49.51 34.74/59.09 3.09/4.44 LwF [15] 68.18/88.20 38.50/56.95 31.04/53.17 30.32/54.98 28.78/52.00 36.82/61.13 2.81/3.65 EWC [12] 68.43/88.79 38.85/56.85 32.03/52.93 30.65/55.15 29.10/52.28 37.26/61.49 2.94/3.71 iCaRL [18] 66.22/86.28 36.46/52.24 30.64/49.69 28.35/51.26 25.84/49.10 31.74/56.15 2.97/3.34 DER++ [2] 68.67 /88.43 40.40/64.11 35.51/59.13 40.80/64.39 42.05/64.80 45.85/68.01 2.54/3.15 Ours (2B) 57.86/84.95 39.52/65.97 37.61/63.56 46.12/70.62 46.87/70.37 50.43/72.86 1.16 /1.70
+> Ours (8B) 68.40/ 90.02 55.49 /84.60 50.67 /80.29 56.12 /83.61 57.06 /81.82 58.59 /83.09 1.85/2.66
+
+## 5 Experiments 
+
+5.1 Datasets and Metrics 
+
+All experiments are conducted on EvoCON following the benchmark protocol. We report two tracks. Continual onboarding (6 stages): after each stage t, we evaluate on all observed scripts and summarize Top-1/Top-10 performance with stage-wise average accuracy (AA1–AA6) and final-stage forgetting (FGT). Zero-shot task: we rank unseen-class queries against a meaning-text dictionary and report ZS@1 and ZS@20. Formal metric definitions are provided in Suppl. Sec. C. 
+
+5.2 Implementation Details 
+
+All methods are implemented in PyTorch with mixed precision, using Qwen3-VL-Embedding-2B and 8B [14] as the frozen backbone. We set the SIA bottleneck rank to r=64 and initialize the residual scale as α=0 .5; the replay memory stores 10,000 images (images only) with approximately balanced script sampling. Unless otherwise stated, we train with AdamW (learning rate 1e −4, weight decay 
+
+0.1) using a cosine learning-rate scheduler with a warmup ratio of 0.01 , batch size 128 , for 6/5 epochs (Phase-I/II); InfoNCE uses in-batch negatives with temperature τ =0 .1. For dictionary-based inference, we use ℓ2 normalization and cosine retrieval with an auto-K multi-prototype dictionary, setting Kmax =32 
+
+and per-class sample cap S=256 . We focus on widely used continual-learning baselines; many recent methods do not align with our pipeline, making faithful reproduction and fair comparison non-trivial, so we leave them for future work. Details for reproducing other baselines are provided in Suppl. Sec. D. Abbreviated paper title 13 
+
+Table 3: Ablation results under the continual protocol and the zero-shot (ZS) task. All values are percentages ( ×100 ) with one decimal. Gold denotes using ground-truth routing, RS denotes random sampling. Variant AA1 ↑ AA2 ↑ AA3 ↑ AA4 ↑ AA5 ↑ AA6 ↑ FGT ↓ ZS ↑                
+
+> MS 2B 57.9/85.0 39.5/66.0 37.6/63.6 46.1/70.6 46.9/70.4 50.4/72.9 1.2/1.7 20.9/38.6
+> Modules w/o SIA & SAR 67.2/87.6 24.1/43.7 21.6/48.3 22.9/49.1 16.5/38.1 28.7/55.3 9.5/9.7 –/– w/o SAR (Gold) 68.9/90.3 56.2/85.7 52.4/83.4 57.5/85.8 59.3/85.3 61.2/86.8 0.9/1.7 15.9/48.8
+> BufS 5k 68.2/80.8 55.1/84.2 49.2/79.9 54.3/81.5 55.1/82.8 57.2/80.8 2.8/3.6 14.3/43.9 15k 68.4/90.1 55.7/84.9 50.7/80.4 56.3/83.9 57.9/82.2 59.1/83.8 1.7/2.4 15.2/47.0
+> PC Mean 67.6/87.9 41.0/58.1 40.9/61.9 48.8/69.0 47.1/68.1 48.5/70.2 1.6/2.2 –/– RS(M=8) 68.2/88.0 42.2/59.1 40.6/61.8 48.5/69.0 45.1/63.2 46.4/65.4 1.6/2.1 –/–
+> Data-S1 Image-only 20.7/46.5 16.9/40.0 25.7/49.7 35.5/59.5 37.1/61.1 43.4/65.8 1.1/1.9 9.9/25.9 Ours (8B) 68.4/90.0 55.5/84.6 50.7/80.3 56.1/83.6 57.1/81.8 58.6/83.1 1.9/2.7 15.2/46.8
+
+5.3 Benchmark Results 
+
+As the zero-shot task is not applicable to the baselines, we report zero-shot re-sults in Section 5.4. Qualitative retrieval examples and failure-cases are provided in Suppl. Sec. E. Table 2 shows that under the six-stage continual onboarding setting of Continual CCR, the closed-set classification paradigm is prone to in-stability and severe forgetting. With ResNet-50, sequential fine-tuning reaches only 14.69/16.34 on AA6 with severe forgetting, while joint training improves to 42.38/62.67. As an oracle upper bound, this gap indicates that the backbone alone is insufficient for Continual CCR. On Qwen3-VL-Embedding-8B, Joint FT consistently outperforms the Frozen model on AA6, indicating that the pretrained embeddings are fairly robust but still benefit from task-specific adaptation. However, naive sequential fine-tuning (Seq FT) drops to 28.68/55.25 at AA6, with FGT as high as 9.52/9.70, showing that continual updates can break cross-stage embedding compatibility. After in-corporating continual learning strategies such as ER/LwF/EWC/iCaRL/DER++, forgetting is significantly reduced to around 2.5–3.1 (Top-1). DER++ performs best among them (AA6 45.85/68.01, FGT 2.54/3.15), yet its accuracy remains limited, indicating that the bottleneck is not only forgetting but also fine-grained confusion caused by dense near-duplicate classes and intra-class multi-modality. In contrast, AMR-CCR achieves the best trade-off between accuracy and stability. Ours (8B) reaches 58.59/83.09 at AA6, outperforming DER++ by +12.74/+15.08, while keeping forgetting low at 1.85/2.66. This gain stems from two components: SIA+SAR preserves cross-stage embedding compatibility while enabling script-specific calibration, preventing new scripts from disrupting pre-viously learned similarity structures; and the multi-prototype dictionary covers diverse writing styles and media within each class, mitigating the averaging bias of a single mean prototype, thereby substantially reducing confusion among near-duplicate classes and improving the quality of Top-1/Top-10 retrieval rankings. 14 Y. Wu et al. 
+
+5.4 Ablation Results 
+
+Table 3 validates the effectiveness of AMR-CCR from five aspects—model size, key components, buffer size, prototype construction, and training data—while evaluating both the continual protocol (AA/FGT) and the zero-shot task (ZS). 
+
+(1) Model size (MS). The 2B model achieves 50.4/72.9 at AA6, substan-tially lower than the 8B model (58.6/83.1), indicating that larger capacity is more critical for fine-grained discrimination among dense near-duplicate classes. Meanwhile, the 2B model exhibits lower forgetting (FGT 1.2/1.7 vs. 1.9/2.7), re-flecting a typical capacity–stability trade-off. ZS shows a similar tendency (2B: 20.9/38.6; 8B: 15.2/46.8), suggesting complementary strengths between Top-1 accuracy and Top-20 recall. 
+
+(2) Modules. Removing both SIA and SAR drops AA6 to 28.7/55.3 and in-creases forgetting to 9.5/9.7, consistent with naive sequential fine-tuning. There-fore, script-conditioned injection and routing are required to preserve cross-stage embedding compatibility. Gold script routing (w/o SAR (Gold)) achieves AA6 61.2/86.8, forgetting 0.9/1.7, and ZS 15.9/48.8, which we treat as an oracle upper bound. The full model is close to this bound, implying that the learned router attains near-oracle script selection in this setting. 
+
+(3) Buffer size (BufS). Increasing the buffer from 5k to 15k raises AA6 from 57.2/80.8 to 59.1/83.8, while lowering forgetting from 2.8/3.6 to 1.7/2.4. ZS also improves from 14.3/43.9 to 15.2/47.0, suggesting that stronger cross-stage replay better stabilizes the similarity structure and reduces boundary drift caused by near-duplicate classes. Notably, the gain from 10k to 15k is marginal (+0.5/+0.7), whereas reducing the buffer to 5k leads to a clear drop (-1.4/-2.3), supporting 10k as a good trade-off between performance and memory cost. 
+
+(4) Prototype construction (PC). Using a single mean prototype ( Mean )or random sampling ( RS , M =8 ) substantially degrades AA6 (48.5/70.2 and 46.4/65.4, respectively), while forgetting remains similar ( ∼1.6/2.1). This sug-gests that the primary bottleneck lies in insufficient coverage of diverse writing styles and resulting confusion with neighboring (near-duplicate) classes, rather than forgetting alone—supporting the importance of more structured and rep-resentative prototype construction for retrieval-based recognition. 
+
+(5) Training data (Data-S1). Without textual supervision in Phase-I, AA6 drops to 43.4/65.8 and ZS to 9.9/25.9, demonstrating that vision–language align-ment with meaning/shape descriptions not only improves standard retrieval dis-crimination but also directly determines text-only dictionary matching in the zero-shot setting. 
+
+## 6 Conclusion 
+
+We formalized ancient Chinese character recognition in real-world digitization as Continual CCR, a script-staged, class-incremental setting with continual class growth and strong style diversity. To move beyond closed-set classification, we Abbreviated paper title 15 
+
+proposed AMR-CCR , a multimodal retrieval framework that performs dictionary-based matching, supports plug-in class addition, and maintains cross-stage com-patibility via script-conditioned injection (SIA+SAR) and an image-derived multi-prototype dictionary. We further introduced EvoCON , a six-stage benchmark with meaning/shape descriptions and a zero-shot split for systematic evaluation. 
+
+## References 
+
+1. Bai, S., Cai, Y., Chen, R., Chen, K., Chen, X., Cheng, Z., Deng, L., Ding, W., Gao, C., Ge, C., et al.: Qwen3-vl technical report. arXiv preprint arXiv:2511.21631 (2025) 2. Buzzega, P., Boschini, M., Porrello, A., Abati, D., Calderara, S.: Dark experience for general continual learning: a strong, simple baseline (2020), https://arxiv. org/abs/2004.07211 
+
+3. Chaudhry, A., Rohrbach, M., Elhoseiny, M., Ajanthan, T., Dokania, P.K., Torr, P.H.S., Ranzato, M.: On tiny episodic memories in continual learning (2019), 
+
+https://arxiv.org/abs/1902.10486 
+
+4. Fuentes-Ferrer, R., Duque-Domingo, J., Herrera, P.J.: Recognition of egyptian hi-eroglyphic texts through focused generic segmentation and cross-validation voting. Applied Soft Computing 171 , 112793 (2025) 5. Garg, S., Farajtabar, M., Pouransari, H., Vemulapalli, R., Mehta, S., Tuzel, O., Shankar, V., Faghri, F.: Tic-clip: Continual training of clip models. arXiv preprint arXiv:2310.16226 (2023) 6. Gordin, S., Alper, M., Romach, A., Santos, L.S., Yochai, N., Lalazar, R.: Cured: Deep learning optical character recognition for cuneiform text editions and legacy materials. In: Proceedings of the 1st Workshop on Machine Learning for Ancient Languages (ML4AL 2024). pp. 130–140 (2024) 7. Goswami, D., Wang, L., Twardowski, B., van de Weijer, J., et al.: Query drift compensation: Enabling compatibility in continual learning of retrieval embedding models. arXiv preprint arXiv:2506.00037 (2025) 8. Guan, H., Wan, J., Liu, Y., Wang, P., Zhang, K., Kuang, Z., Wang, X., Bai, X., Jin, L.: An open dataset for the evolution of oracle bone characters: Evobc (2024), 
+
+https://arxiv.org/abs/2401.12467 
+
+9. He, K., Zhang, X., Ren, S., Sun, J.: Deep residual learning for image recognition. In: Proceedings of the IEEE conference on computer vision and pattern recognition. pp. 770–778 (2016) 10. Huang, S., Wang, H., Liu, Y., Shi, X., Jin, L.: Obc306: A large-scale oracle bone character recognition dataset. In: 2019 International Conference on Document Analysis and Recognition (ICDAR). pp. 681–688. IEEE (2019) 11. Jia, C., Yang, Y., Xia, Y., Chen, Y.T., Parekh, Z., Pham, H., Le, Q., Sung, Y.H., Li, Z., Duerig, T.: Scaling up visual and vision-language representation learning with noisy text supervision. In: International conference on machine learning. pp. 4904–4916. PMLR (2021) 12. Kirkpatrick, J., Pascanu, R., Rabinowitz, N., Veness, J., Desjardins, G., Rusu, A.A., Milan, K., Quan, J., Ramalho, T., Grabska-Barwinska, A., Hassabis, D., Clopath, C., Kumaran, D., Hadsell, R.: Overcoming catastrophic forgetting in neu-ral networks. Proceedings of the National Academy of Sciences 114 (13), 3521–3526 (Mar 2017). https://doi.org/10.1073/pnas.1611835114 , http://dx.doi.org/ 10.1073/pnas.1611835114 16 Y. Wu et al. 13. Li, J., Chi, X., Wang, Q., Wang, D., Huang, K., Liu, Y., lin Liu, C.: A comprehen-sive survey of oracle character recognition: challenges, benchmarks, and beyond (2024), https://arxiv.org/abs/2411.11354 
+
+14. Li, M., Zhang, Y., Long, D., Chen, K., Song, S., Bai, S., Yang, Z., Xie, P., Yang, A., Liu, D., Zhou, J., Lin, J.: Qwen3-vl-embedding and qwen3-vl-reranker: A unified framework for state-of-the-art multimodal retrieval and ranking. arXiv (2026) 15. Li, Z., Hoiem, D.: Learning without forgetting (2017), https://arxiv.org/abs/ 1606.09282 
+
+16. Mejías, N.H.: Technical guidelines for digitizing cultural heritage materials [guía técnica para la digitalización de materiales de herencia cultural. Acceso. Revista Puertorriqueña de Bibliotecología y Documentación (2025) 17. Radford, A., Kim, J.W., Hallacy, C., Ramesh, A., Goh, G., Agarwal, S., Sastry, G., Askell, A., Mishkin, P., Clark, J., et al.: Learning transferable visual models from natural language supervision. In: International conference on machine learning. pp. 8748–8763. PmLR (2021) 18. Rebuffi, S.A., Kolesnikov, A., Sperl, G., Lampert, C.H.: icarl: Incremental classifier and representation learning (2017), https://arxiv.org/abs/1611.07725 
+
+19. Swindall, M.I., Croisdale, G., Hunter, C.C., Keener, B., Williams, A.C., Brusuelas, J.H., Krevans, N., Sellew, M., Fortson, L., Wallin, J.F.: Exploring learning ap-proaches for ancient greek character recognition with citizen science data. In: 2021 IEEE 17th International conference on eScience (eScience). pp. 128–137. IEEE (2021) 20. Wang, K., Wu, T., Shi, Y., Chen, C.: Attgraph disentangling confusable ancient chi-nese characters via component-correlation synergy. npj Heritage Science 14 (2026), 
+
+https://api.semanticscholar.org/CorpusID:284553809 
+
+21. Wang, M., Deng, W.: Oracle-mnist: a dataset of oracle characters for benchmarking machine learning algorithms. arXiv preprint arXiv:2205.09442 (2022) 22. Wang, N., Wang, W., Li, B., Zhang, H., Jiao, Q., Liu, C.: Multi-modal ancient scripts recognition via deep learning with data homogenization and augmentation. npj Heritage Science 13 (1), 522 (2025) 23. Wang, P., Zhang, K., Wang, X., Han, S., Liu, Y., Wan, J., Guan, H., Kuang, Z., Jin, L., Bai, X., Liu, Y.: An open dataset for oracle bone script recognition and decipherment (2024), https://arxiv.org/abs/2401.15365 
+
+24. Wang, P., Zhang, K., Wang, X., Han, S., Liu, Y., Wan, J., Guan, H., Kuang, Z., Jin, L., Bai, X., et al.: An open dataset for oracle bone character recognition and decipherment. Scientific Data 11 (1), 976 (2024) 25. Wang, X., Kim, H., Rahman, S., Mitra, K., Miao, Z.: Human-llm collaborative annotation through effective verification of llm labels. In: Proceedings of the 2024 CHI conference on human factors in computing systems. pp. 1–21 (2024) 26. Wang, X., Wu, K., Zhang, Y., Xiao, Y., Xu, P.: A gan-based denoising method for chinese stele and rubbing calligraphic image. The visual computer 39 (4), 1351– 1362 (2023) 27. Wu, C., Herranz, L., Liu, X., Wang, Y., van de Weijer, J., Raducanu, B.: Memory replay gans: learning to generate images from new categories without forgetting (2019), https://arxiv.org/abs/1809.02058 
+
+28. Xu, Y., Zhang, X.Y., Zhang, Z., Liu, C.L.: Large-scale continual learning for ancient chinese character recognition. Pattern Recognition 150 , 110283 (2024). https: //doi.org/https://doi.org/10.1016/j.patcog.2024.110283 , https://www. sciencedirect.com/science/article/pii/S0031320324000347 Abbreviated paper title 17 29. Yu, L., Twardowski, B., Liu, X., Herranz, L., Wang, K., Cheng, Y., Jui, S., van de Weijer, J.: Semantic drift compensation for class-incremental learning (2020), 
+
+https://arxiv.org/abs/2004.00440 
+
+30. Zhu, H., Wei, Y., Liang, X., Zhang, C., Zhao, Y.: Ctp: Towards vision-language continual pretraining via compatible momentum contrast and topology preserva-tion. In: Proceedings of the IEEE/CVF International Conference on Computer Vision. pp. 22257–22267 (2023)

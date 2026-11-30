@@ -1,0 +1,635 @@
+Title: Enabling Stroke-Level Structural Analysis of Hieroglyphic Scripts without Language-Specific Priors
+
+URL Source: https://arxiv.org/pdf/2601.05508v2
+
+Published Time: Tue, 21 Apr 2026 00:33:45 GMT
+
+Number of Pages: 15
+
+Markdown Content:
+RESEARCH ARTICLE 
+
+# Enabling Stroke-Level Structural Analysis of Hieroglyphic Scripts without Language-Specific Priors 
+
+Fuwen Luo 1 Zihao Wan 1 Ziyue Wang 1 Yaluo Liu 3 Pau Tong Lin Xu 1 Xuanjia Qiao 4
+
+Xiaolong Wang 1 Peng Li 2, † Yang Liu 1,2, †
+
+> 1
+
+Dept. of Comp. Sci. & Tech., Institute for AI, Tsinghua University 
+
+> 2
+
+Institute for AI Industry Research (AIR), Tsinghua University 
+
+> 3
+
+Rixin College, Tsinghua University 
+
+> 4
+
+Department of Foreign Languages and Literatures, Tsinghua University 
+
+lfw23@mails.tsinghua.edu.cn , lipeng@air.tsinghua.edu.cn , liuyang2011@tsinghua.edu.cn .April 2026 
+
+Abstract Hieroglyphs, as logographic writing systems, encode rich semantic and cultural information within their internal structural composition. Yet, current advanced Large Language Models (LLMs) and Multimodal LLMs (MLLMs) usually remain structurally blind to this information. LLMs process characters as textual tokens, while MLLMs additionally view them as raw pixel grids. Both fall short to model the underlying logic of character strokes. Furthermore, existing structural analysis methods are often script-specific and labor-intensive. In this paper, we propose Hiero glyphic Stroke Analyzer (HieroSA), a novel and generalizable framework that enables MLLMs to automatically derive stroke-level structures from character bitmaps without handcrafted data. It transforms modern logographic and ancient hieroglyphs character images into explicit, interpretable line-segment representations in a normalized coordinate space, allowing for cross-lingual generalization. Extensive experiments demonstrate that HieroSA effectively captures character-internal structures and semantics, bypassing the need for language-specific priors. Experimental results highlight the potential of our work as a graphematics analysis tool for a deeper understanding of hieroglyphic scripts. a 
+
+> aCode: https://github.com/THUNLP-MT/HieroSA .
+
+## 1 Introduction 
+
+Hieroglyphs are among the earliest known writing systems in human history, originating as visually motivated symbols that depict objects, actions, or abstract concepts through rec-ognizable forms [1, 2, 3]. As a foundational medium of written communication, hieroglyphic scripts preserve rich in-formation about early human cognition, cultural practices, and systems of knowledge representation [4, 5, 6, 7, 8]. Moreover, some modern writing systems continue to exhibit hieroglyphic properties, such as Chinese characters [9, 10] and Japanese Kanji [11], whose logographic characters possess intrinsic linguistic and cultural significance [12, 13]. Unlike phonetic scripts, hieroglyphs integrate imagery and language, in which logographic forms are carriers of meaning rather than phonetic placeholders. Semantic information is encoded in the internal structure of characters, particularly in the configuration and combination of strokes. Systematic variations in these patterns reflect semantic relationships between characters. Structural organization of characters plays a central role in understanding hieroglyphic writing systems, motivating computational approaches that aim to      
+
+> †Corresponding author. 00.2 0.4 0.6 0.8
+> 1
+> 00.2 0.4 0.6 0.8 1
+
+Figure 1: Given a bitmap image of a hieroglyphic character (for example, the Oracle Bone Script character on the left), our proposed HieroSA infers stroke-level structure and converts the image into explicit line-segment representations in a normalized coordinate space (right). model character-internal structure [14]. However, capturing stroke-level structure remains challeng-ing, despite the rapid development of large language models (LLMs) and multimodal large language models (MLLMs). LLMs usually encode text into unified symbolic representa-tions [15, 16, 17, 18], where characters or tokens are mapped to discrete indices and processed as abstract sequences, dis-1
+
+> arXiv:2601.05508v2 [cs.CV] 18 Apr 2026
+
+carding character-internal structural information. As a com-plement to textual tokens, MLLMs additionally operate on visual inputs and process characters as images composed of pixels [19, 20, 21, 22]. While such pixel-level representa-tions allow models to incorporate visual appearance, they do not effectively model the structural relationships among strokes or the underlying compositional principles of character formation, limiting the ability of current models to achieve generalizable understanding of hieroglyphic characters. Other existing methods for structural analysis are largely confined to specific writing systems and often rely on language-dependent assumptions [23, 24, 25]. Moreover, existing approaches typically rely on substantial amounts of labor-intensive annotation or external linguistic knowledge, such as predefined stroke inventories or decomposition rules [26, 27]. As a result, their applicability is limited to well-studied scripts, and extending them to other hieroglyphic or pictographic writing systems requires significant additional effort, which constrains their scalability and generalization. Computer-vision-based methods inspired by sketch learning provide a more general alternative by modeling characters as line drawings or skeletal patterns [28, 29]. However, they are less effective at capturing compositional roles and symbolic func-tions of strokes within characters. These limitations motivate the need for a stroke-centric framework that can infer charac-ter structure directly from visual patterns, without relying on script-specific stroke definitions or manual annotations. In this work, we propose Hiero glyphic Stroke Analyzer (HieroSA ), a novel and generalizable approach for automat-ically deriving stroke-level structure from bitmap images of hieroglyphic characters without annotated training data. Specifically, our method enables MLLMs to transform charac-ter images into explicit line-segment representations, yielding a compact and interpretable representation of stroke structure, as shown in Figure 1. It does not rely on manual annota-tions or prior knowledge of language-specific stroke systems, allowing the method to generalize naturally across diverse hieroglyphic and logographic writing systems. Extensive ex-periments demonstrate that HieroSA effectively models stroke representations, and presents the potential as a scalable tool for computational graphematics analysis and further exploration of hieroglyphic scripts. Our contributions are threefold: 
+
+• We introduce a novel training framework that enables MLLMs to effectively capture and model stroke-level structures in hieroglyphic characters, providing explicit access to character-internal structural information. 
+
+• Extensive experimental results verify that our proposed 
+
+HieroSA consistently generalizes across multiple pic-tographic writing systems, without relying on external linguistic expertise or annotations. 
+
+• We show that incorporating stroke representations gen-erated by HieroSA benefits downstream task of glyph recognition, and demonstrates potential as a scalable tool for broader graphematics analysis and further exploration of hieroglyphic scripts. 
+
+## 2 Method 
+
+We design an approach based on reinforcement learning (RL) that enables a flexible and expressive representation of strokes as line segments. The supervision signals are derived solely from bitmap images, which frees the training process from reliance on predefined stroke definitions, external linguistic expertise, or additional annotations. We introduce the stroke representation, the corresponding reward design, and the overall training paradigm in Sections 2.1, 2.2, and 2.3, respectively. 
+
+2.1 Stroke Representation 
+
+As illustrated in Figure 2(a), our method maps a binarized character image, with black strokes as the foreground against a white background, to an geometric representation in a normalized coordinate space. A character is modeled as a set of line segments, each specified by coordinates of its two endpoints. Formally, the stroke structure is represented as 
+
+S =
+
+n 
+
+p𝑘 𝑠 , p𝑘 𝑒 
+
+o 𝑛 𝑘 =1 , p𝑘 𝑠 , p𝑘 𝑒 ∈ R2, (1) where 𝑛 denotes the number of strokes. This coordinate-based representation allows the model to learn stroke structures directly from bitmap images, without relying on language-specific or rule-based stroke definitions. In particular, curved or complex stroke shapes are not explicitly parameterized; instead, the model learns to approximate such structures through flexible decompositions into multiple line segments that best explain the observed visual evidence. We note that the automatically inferred stroke decomposi-tions may not always align with human-intuitive or convention-ally defined stroke segmentations. However, this flexibility enables the model to learn more adaptive and generalizable representations, particularly for scripts where standard stroke definitions are ambiguous or absent. For example, for the oracle bone script character shown in Figure 1, to the best of our knowledge, no standard stroke decomposition is available; nevertheless, our model produces a set of line segments that effectively capture its structural characteristics. 
+
+2.2 Reward Design for Stroke Representation 
+
+We use bitmap images as the sole source of supervision. Our training objectives involve maximizing the overlap between generated strokes and black pixels in the bitmap image, in-creasing coverage over black-pixel regions, and decreasing the number of strokes outside black pixels. Our reward com-putation consists of three steps: identifying valid strokes, estimating stroke coverage, and aggregating the reward. 
+
+2.2.1 Valid Stroke Identification 
+
+Our first step is to identify valid strokes by examining whether each stroke lies within the black-pixel regions. For each pre-200.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 10 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1
+
+(b)  (c) 
+
+HieroSA 
+
+<stroke>[ 
+
+[0.415,0.271], 
+
+[0.422,0.488] 
+
+]</stroke> …… 
+
+(a)  
+
+> Valid Strokes
+> In valid Strokes
+> Predicted Stroke
+> Extensions
+> Overlong Extensions
+> Estimated Coverage Region
+
+Figure 2: Overview of HieroSA . (a) HieroSA takes a binarized character image as input and outputs a structured stroke representation, where strokes are represented as a set of line segments in a normalized coordinate space. (b) Illustration of the training objective: the predicted stroke segments are optimized to maximize their overlap with the black pixels in the binarized character image. (c) Geometric estimation of black-pixel coverage for a single stroke. dicted stroke defined by its endpoints (p𝑠 , p𝑒 ), we uniformly sample points along the line segment: 
+
+p𝑖 = 𝑖 p𝑠 + ( 𝑚 + 1 − 𝑖 ) p𝑒 
+
+𝑚 + 1 , 𝑖 = 1, · · · , 𝑚, (2) where 𝑚 is the minimum value such that the distance between neighboring sampled points is smaller than a threshold 𝐷 . We then check whether all sampled points {p𝑖 }𝑚 𝑖 =1 and endpoints 
+
+p𝑠 and p𝑒 lie within the black-pixel region of the binarized image. If any point falls outside the black-pixel area, the corresponding stroke is marked as invalid. For example, as illustrated in Figure 2(b), the two red strokes are identified as invalid under this criterion. By filtering out such strokes, the model is encouraged to generate stroke segments that closely follow the foreground structure of the character. 
+
+2.2.2 Single-Stroke Coverage Estimation 
+
+Given a stroke represented by a line segment, we estimate its coverage region by extending the segment along both tangential and normal directions within the black-pixel region, as shown in Figure 2 (c). To avoid over-extension that may intrude into neighboring strokes, excessively long extensions are truncated, yielding a polygonal region that approximates the spatial coverage of the stroke. Specifically, given endpoints (p𝑠 , p𝑒 ) of a stroke and sam-pled points {p𝑖 }𝑚 𝑖 =1 obtained in the previous step, we define 
+
+t = p𝑒 − p𝑠 
+
+∥p𝑒 − p𝑠 ∥ (3) to denote the unit tangent direction of the stroke, and let n
+
+be the corresponding counterclockwise unit normal direction, defined as n = (− t𝑦 , t𝑥 ), (4) where (t𝑥 , t𝑦 ) are the coordinates of t. For each point 
+
+p 𝑗 ∈ { p𝑠 , p1, · · · , p𝑚 , p𝑒 }, we extend rays along both nor-mal directions until reaching the black-white boundary: 
+
+𝑑 + 
+
+> 𝑗
+
+= max 𝑑 > 0 p 𝑗 , p 𝑗 + 𝑑 n ⊂ Ω𝐵 ,𝑑 − 
+
+> 𝑗
+
+= max 𝑑 > 0 p 𝑗 , p 𝑗 − 𝑑 n ⊂ Ω𝐵 , (5) where Ω𝐵 denotes the set of black pixels in the binarized image. We first compute the mean normal extension length: ¯𝑑 = 12(𝑚 + 2)∑︁ 𝑗 
+
+
+
+𝑑 + 
+
+> 𝑗
+
++ 𝑑 −
+
+> 𝑗
+
+
+
+. (6) Then, excessively large extension lengths are regarded as abnormal and excluded: 
+
+A =
+
+n
+
+𝑗 max (𝑑 + 
+
+> 𝑗
+
+, 𝑑 − 
+
+> 𝑗
+
+) > 𝜆 ¯𝑑 
+
+o
+
+, (7) where 𝜆 is the threshold for identifying abnormal extensions. Using the remaining samples, we compute a refined mean: ˜𝑑 = 12|I| ∑︁ 𝑗 ∈ I 
+
+
+
+𝑑 + 
+
+> 𝑗
+
++ 𝑑 −
+
+> 𝑗
+
+
+
+, (8) where I = {𝑠, 1, . . . , 𝑚, 𝑒 } \ A . Extension lengths are then truncated as ˆ𝑑 ± 
+
+> 𝑗
+
+= min 
+
+
+
+𝑑 ± 
+
+> 𝑗
+
+, 𝜆 ˜𝑑 
+
+
+
+, (9) For the endpoints p𝑠 and p𝑒 , we further extend along the tangent direction. The tangential extension length is 
+
+
+
+ℓ𝑠 = ˆ𝑑 + 
+
+> 𝑠
+
++ ˆ𝑑 −
+
+> 𝑠
+
+2 ,ℓ𝑒 = ˆ𝑑 + 
+
+> 𝑒
+
++ ˆ𝑑 −
+
+> 𝑒
+
+2 .
+
+(10) 3The endpoints are thus extended to 
+
+p′ 
+
+> 𝑠
+
+= p𝑠 − ℓ𝑠 t,
+
+p′ 
+
+> 𝑒
+
+= p𝑒 + ℓ𝑒 t.
+
+(11) Finally, the set of offset vertices Q computes as 
+
+Q = {𝑞 ± 
+
+> 𝑗
+
+| 𝑞 ± 
+
+> 𝑗
+
+= 𝑝 𝑗 ± 𝑑 ± 
+
+> 𝑗
+
+n, 𝑗 = 1, · · · , 𝑚 }, (12) together with the tangentially extended endpoints p′ 
+
+> 𝑠
+
+and p′
+
+> 𝑒
+
+define a polygonal coverage region C for the stroke. Examples of the polygonal coverage regions estimated by our method are provided in Appendix A. The region is subsequently used for reward computation in the Section 2.2.3. 
+
+2.2.3 Reward Aggregation 
+
+Given the coverage regions {C 𝑘 }𝑛 𝑘 =1 estimated for individual strokes, we aggregate them sequentially to compute the final reward, while penalizing invalid strokes. Let 
+
+U𝑘 =
+
+Ø
+
+> 𝑖 ∈ V 𝑘
+
+C𝑖 (13) where V𝑘 denotes the set of previously accepted valid strokes. For the 𝑘 -th stroke, we examine whether its coverage region 
+
+C𝑘 provides sufficient novel contribution. Specifically, the stroke is marked as invalid if 
+
+| (C 𝑘 \ U 𝑘 ) ∩ Ω𝐵 ||Ω𝐵 | < 𝜏, (14) where 𝜏 is the overlap ratio threshold. This encourages the model to cover new foreground regions with each stroke while penalizing redundant strokes, thereby preventing solutions that repeatedly exploit the same local areas. All invalid strokes, including those identified in Sec-tion 2.2.1 as well as those identified during aggregation, are discarded. Let V denote the index set of remaining valid strokes, and let Cfinal =
+
+Ø 
+
+> 𝑘 ∈ V
+
+C𝑘 (15) be the final aggregated coverage region. The overall reward is then defined as 
+
+𝑟 𝑠 = |C final ∩ Ω𝐵 ||Ω𝐵 | · ( 1 − 𝛼 𝑁 invalid ) , (16) where 𝑁 invalid denotes the number of invalid strokes and 𝛼 is a penalty coefficient. This formulation provides a compact training signal that balances foreground coverage promotion with penalties on invalid strokes. 
+
+2.3 Training Paradigm 
+
+We adopt Group Relative Policy Optimization (GRPO) [30], a reinforcement learning (RL) algorithm that has been widely used to improve the reasoning abilities of LLMs, as our training method. Prior studies commonly apply GRPO together with a rule-based answer reward and a format reward, leading to strong and reliable model performance. Following this established setting, we integrate our stroke-representation reward 𝑟 𝑠 with a format reward 𝑟 𝑓 , encouraging the model to generate outputs that conform to the structured format as exemplified in Figure 2(a), thereby facilitating reliable parsing. The final reward is 
+
+𝑟 = 𝑟 𝑠 + 𝛽 𝑟 𝑓 , (17) where 𝛽 is a hyperparameter that balances the contribution of the format reward. 
+
+## 3 Experiments 
+
+3.1 Implementations 
+
+The training data is curated from two sources: bitmap im-ages generated from SVG glyphs in font files, and publicly available datasets of hieroglyphic character images, without requiring any additional annotations. Our training dataset covers three writing systems: contemporary Chinese charac-ters (Chinese; CH), Japanese Kanji (Japanese; JA), and Oracle Bone Scripts (OBS), an ancient Chinese hieroglyphic writing system with distinctive pictographic forms. We adopt Qwen3-VL-4B-Instruct [31] as the base model and train a separate model for each script for two epochs. During training, each image is augmented with an overlaid coordinate system to enhance coordinate prediction accuracy and spatial localization capability. Details of data curation are provided in Appendix B.1, with training configurations described in Appendix C. Effectiveness of the coordinate system is further validated through ablation studies in Appendix E. 
+
+3.2 Baselines and Evaluation Metrics 
+
+We compare our method with current strong MLLMs, GPT-5 (gpt-5-2025-08-07) and Claude Sonnet 4 (claude-sonnet-4-20250514). In addition, we report the performance of Qwen3-VL-4B (Qwen3-VL-4B-Instruct), which serves as the base model of HieroSA. Furthermore, to compare against computer vision approaches for line segmentation, we also include ELSED [28] and DeepLSD [29] as supplementary baselines. For evaluation, we consider three metrics reported in Ta-ble 1: RE (reward), CO (coverage), and IS (invalid strokes). RE is the reward score computed on the test set using the same reward function adopted during training, and serves as an over-all measure of how well the predicted stroke decomposition aligns with the training objective. CO evaluates structural completeness by measuring the percentage of the black-pixel region Ω𝐵 that is covered by the predicted strokes, reflecting whether the full character structure is adequately captured. IS denotes the percentage of invalid strokes among all predicted strokes, quantifying incorrect, redundant, or structurally im-plausible outputs. Higher RE and CO, together with lower IS, indicate better overall performance. 
+
+3.3 Main Results 
+
+We evaluate the stroke-structure parsing performance of our model on Chinese, Japanese, and OBS characters. Given an input character image, the model predicts a set of stroke segments that represent the underlying stroke structure of the 4Model Chinese (ZH) Japanese (JA) Oracle Bone Script (OBS) AVG RE ↑ CO (%) ↑ IS (%) ↓ RE ↑ CO (%) ↑ IS (%) ↓ RE ↑ CO (%) ↑ IS (%) ↓ RE ↑ CO (%) ↑ IS (%) ↓                                                                                                
+
+> GPT-5 0.133 3.6 88.2 0.129 1.5 92.8 0.139 3.8 92.0 0.134 3.0 91.0 Claude Sonnet 4 0.137 11.9 86.9 0.131 10.1 89.9 0.129 6.3 93.4 0.132 9.4 90.1 Qwen3-VL-4B 0.032 0.5 97.9 0.028 0.5 98.0 0.063 0.7 98.5 0.041 0.6 98.1 ELSED 0.026 0.4 83.8 0.014 0.3 80.3 0.100 0.8 73.9 0.047 0.5 79.3 DeepLSD 0.092 1.1 85.2 0.086 2.7 71.1 0.064 0.3 72.4 0.081 1.4 76.2 HieroSA (ZH) 0.837 78.5 6.1 0.591 60.9 19.7 0.522 50.5 17.6 0.650 63.3 14.5
+> HieroSA (JA) 0.756 72.2 10.2 0.584 59.4 19.1 0.455 45.0 23.9 0.598 58.9 17.7 HieroSA (OBS) 0.446 64.6 23.1 0.295 52.2 33.9 0.344 53.3 25.2 0.362 56.7 27.4
+
+Table 1: Results on the stroke structure parsing task.                                                       
+
+> Model RE ↑CO ↑IS ↓CD ↓MD ↓LD ↓
+> GPT-5 0.118 194.9 9.5 0.56 0.244 Claude Sonnet 4 0.012 0.3 96.8 11.4 0.705 0.303 Qwen3-VL-4B 0.023 0.2 98.8 11.4 0.656 0.285 ELSED 0.003 092.2 12.4 0.759 0.323 DeepLSD 0.063 0.6 91 21.5 0.439 0.288 HieroSA (ZH) 0.719 68.2 7.6 5.5 0.069 0.175 HieroSA (JA) 0.586 57.5 13.1 4.3 0.07 0.166 HieroSA (OBS) 0.386 55.1 25.2 10.7 0.077 0.205
+
+Table 2: Results on Make Me A Hanzi dataset. character. To assess the stroke parsing quality, we measure the spatial overlap between the polygonal coverage induced by the predicted strokes and the foreground region of the original character image. Results are reported in Table 1. Details of the test set are provided in Appendix B.2. 
+
+Quantitative results. Models trained with HieroSA con-sistently outperform all baselines, including both powerful existing MLLMs (GPT-5 and Claude Sonnet 4) and specialized line-segmentation methods (ELSED and DeepLSD). They achieve higher reward (RE), indicating a better alignment with the training objective, while simultaneously yielding higher coverage (CO) and substantially lower invalid-stroke rates (IS). Improvements are evident in not only intra-script experiments, but also cross-script evaluation settings. To have a more balanced view of model performance be-yond the training-related metrics RE, CO, and IS, we further adopt the Make Me A Hanzi 1 dataset as an additional test set, since it provides stroke median-line annotations that en-able finer geometric evaluation. Based on these stroke-level ground-truth annotations, we introduce three complementary metrics: CD (stroke count difference), MD (mean distance between stroke centers), and LD (stroke length difference). These metrics respectively measure structural quantity, spatial alignment, and geometric proportion, thereby covering multi-ple fundamental aspects of stroke-level fidelity. As shown in Table 2, HieroSA consistently achieves better CD, MD, and LD than other methods, which is consistent with its advan-tages under RE, CO, and IS. The qualitative results in Table 2 of our paper further demonstrate that our model generates 
+
+> 1https://github.com/skishore/makemeahanzi
+
+a b c
+
+Model Chinese (ZH) Japanese (JA) OBS 
+
+Input Bitmap Image 
+
+1 HieroSA (ZH) 
+
+2 HieroSA (JA) 
+
+3 HieroSA (OBS) 
+
+Table 3: Qualitative visualization of stroke-structure parsing results across scripts and training settings. Rows correspond to models trained on different scripts, and columns correspond to evaluation scripts. structurally reasonable strokes. 
+
+Qualitative results. Qualitative results further illustrate the effectiveness of our approach. As shown in Table 3, the predicted stroke structures align with the core stroke composition of the input characters across scripts. The models capture the main structural skeletons while preserving essential stroke connectivity, yielding visually coherent stroke-structure decompositions. These observations are consistent with the quantitative results. 
+
+Performance differences across training languages. We observe noticeable performance differences among models trained on different writing systems. To better understand this behavior, we analyze structural statistics of the corresponding training datasets (Table 4), including the number of eight-connected components, foreground boundary length and area, and the boundary-to-area ratio. From Chinese to Japanese to OBS, the number of connected components, boundary length, and area decrease monotonically, indicating progressively simpler glyph structures. In contrast, the boundary-to-area ratio increases, suggesting more less smooth stroke boundaries. 5Training Set CC FB FA BAR             
+
+> Chinese 7.466 8.670 0.178 49.827 Japanese 4.389 7.371 0.138 55.566 OBS 2.680 6.154 0.098 63.922
+
+Table 4: Structural statistics of binarized images across train-ing sets in different languages, including the average connected components (CC), foreground boundary length (FB), fore-ground area (FA), and boundary-to-area ratio (BAR).             
+
+> OCR Setting Chinese Japanese AVG
+> Zero-shot 66.4 63.2 64.8 Trained w/o Stroke Rep 88.9 75.8 82.4 Trained w/ Stroke Rep 89.7 77.3 83.5
+
+Table 5: OCR accuracy under different training settings. Stroke representations are generated by HieroSA (Chinese) and are consistently applied to OCR training and test sets. These suggest a plausible reason for the observed perfor-mance gap: overly simple structures reduce structural diversity and weaken stroke-structure priors, whereas excessive bound-ary curvature introduces geometric noise during training. The Chinese characters, with more complex yet cleaner structures, enables models to learn more robust and transferable repre-sentations, leading to superior cross-script generalization. 
+
+3.4 Results on Downstream Tasks 
+
+We further demonstrate the practical utility of HieroSA on downstream tasks, structure-guided hieroglyphic character exploration and optical character recognition, showing that the learned underlying logic of strokes can be effectively leveraged in practical character-related tasks. 
+
+3.4.1 Optical Character Recognition 
+
+Optical Character Recognition (OCR) is a common task that aims to recognize characters from visual inputs. For this task, we examine whether stroke-structure representations parsed by HieroSA can improve OCR performance. We curate datasets using the same font families as those in the Chinese and Japanese test sets. We select 1,000 charac-ters rendered from JinNianYeYaoJiaYouYa (Chinese) and 
+
+As Winter Comes (Japanese) for OCR training. For evalua-tion, we use the same 1,000 character identities rendered from Source Han Sans (Chinese) and BIZ UDPGothic 
+
+(Japanese). We ensure that the characters used for OCR are disjoint from those used for HieroSA training. The OCR task uses paired image-character supervision, and the model outputs the corresponding character sequence in text form. We fine-tune Qwen3-VL-4B for the OCR task under differ-ent settings, with or without additional stroke representations. All OCR models are trained for two epochs under the same configuration for fair comparison. Quantitative results are reported in Table 5. As shown in the table, fine-tuning substantially improves OCR perfor-mance over the zero-shot setting. Furthermore, incorporating stroke-structure representations consistently leads to additional performance gains on both Chinese and Japanese datasets, indicating that the parsed stroke information provides comple-mentary structural cues beyond raw visual features. 
+
+3.4.2 Structure-guided Character Exploration 
+
+We demonstrate that the stroke-structure representations pro-duced by HieroSA enable the exploration of relationships among hieroglyphic characters by facilitating the matching of structurally similar characters with different identities. We conduct structure-guided exploration on three writing systems that are generally unfamiliar to contemporary readers: Oracle Bone Script (OBS), Dongba pictographs, an indigenous writing system traditionally used by Naxi priests in southern China, and Egyptian hieroglyphs, an ancient Egyptian writing system (see Appendix H). We compare a structure-guided matching strategy using masks derived from predicted strokes with a direct image-based matching baseline. Specifically, given a query character image with detected stroke segments from HieroSA, we randomly select a local region and probabilistically mask nearby strokes, producing structure-aware perturbations of the character. We then gener-ate multiple masked variants of the query and compute their visual similarity to all candidate characters using CLIP image embeddings. For each candidate, the maximum similarity score across masking trials is retained, and the top-5 matches are returned. As a baseline, we directly rank candidates using CLIP similarity on the original unmasked query image. See ad-ditional experimental details in Appendix I.2. Representative examples are shown in Table 6. Overall, we observe that structure-guided exploration yields a richer set of structurally related characters compared to image-based matching baseline. In addition, many of the identified characters exhibit not only stroke-level structural similarity but also semantic resemblance to the query character, enabling more informative character-level analysis. 
+
+OBS character analysis. 2 The OBS characters at positions (1a) and (1j) share a common structural component in the central part of the glyph, which is illustrated in (1l). It depicts human feet, which reflects a pictographic origin related to foot movement or stepping actions. The character at position (1a) conveys the meaning of “arrival” or “reaching a destination”, where the foot component directly encodes the act of movement. In contrast, the character at position (1j) denotes a small landform within water (the three surrounding dots),  
+
+> 2For OBS characters, we mainly refer to Yinxu Jiagu Wen Shiyong Zidian
+> (A Practical Dictionary of Yinxu Oracle Bone Script) by Rusen Ma (2008).
+
+6a b c d e f g h i j k lQuery Direct Image-based Matching Results Stroke-Derived Masked Image Matching Results Overlap Oracle Bone Scripts 
+
+> 1
+> 2
+> Dongba Pictographs
+> 3
+> 4
+> Egyptian Hieroglyphs
+> 5
+> 6
+
+Table 6: Illustrative cases of structure-guided character exploration. We aim to find characters that differ in identity but share structural similarity with queries . For each query, we show top-5 results with and without stroke-guided masking; red boxes highlight cases where the characters are structurally similar to the queries while clearly differing in identity ; gray characters are the identical ones that discourage exploration. The “Overlap” column ( for illustration only ) visualizes shared structures between queries and selected results. See more cases in Appendix J. where the same foot-related component can be interpreted as indicating a place of standing or stable footing within the surrounding environment. 
+
+Dongba pictographs analysis. 3 A similar pattern is observed for Dongba pictographs. The characters at positions (3a), (3c), (3h), and (3j) exhibit a shared structural pattern centered on the depiction of a book-like object. Characters at positions (3a), (3c), and (3h) represent variant forms of a pictograph denoting the act of writing records, whereas the character at position (3j) denotes the book itself as an object. Despite these semantic distinctions, the shared pictographic structure reveals a common conceptual grounding in writing practices. 
+
+Egyptian hieroglyphs analysis. 4 Consistent evidence is also found in Egyptian hieroglyphs. Stroke-guided masking identi-fies alternative character variants, such as the pair at positions (5a) and (5h), both of which convey meanings related to “night”. In addition, the method links multiple variants of   
+
+> 3For Dongba pictographs, we mainly refer to Naxi Xiangxing Wenzi Pu
+> (A Corpus of Naxi Pictographic Script) by Guoyu Fang (2017).
+> 4For Egyptian hieroglyphs, we mainly refer to the Egyptian Hieroglyphs block (U+13000–U+1342F) in the Unicode Explorer, based on Gardiner’s sign list; see https://unicode-explorer.com/b/13000 .
+
+the same phonemogram, as illustrated by the correspondence between characters at positions (6a), (6g), and (6i), as well as a closely related phonemogram at position (6j). Finally, even for characters with undocumented meanings, such as positions (2a) and (4a), stroke-guided masking re-mains effective in identifying structurally related forms. Our proposed method surfaces plausible structurally related char-acters. Notably, character (2j) corresponds to a deciphered OBS character meaning “the outer city wall”. Taken together, these qualitative results suggest that 
+
+structure-guided exploration provides a principled way to uncover latent structural and semantic relationships across diverse, under-documented writing systems. 
+
+## 4 Analyses 
+
+4.1 Effect of Penalty for Invalid Strokes 
+
+We analyze the effect of the penalty coefficient 𝛼 in the reward aggregation described in Section 2.2.3, with results summarized in Table 7. When 𝛼 = 0, no penalty is applied to invalid strokes, re-sulting in excessive stroke generation, low average coverage per stroke, and a high proportion of invalid strokes. Although 7𝛼 CO (%) ↑ IS (%) ↓ CS(%) ↑ TS                 
+
+> 0.00 41.7 64.6 1.8 26.6 0.01 21.7 46.0 4.8 4.8 0.10 22.0 45.2 4.8 4.8 0.50 2.7 75.7 1.4 2.0
+
+Table 7: Results under different values of the penalty coeffi-cient 𝛼 in the reward function. Experiments are conducted on the Chinese training set for 100 training steps. CO measures black pixel region coverage, CS indicates the average cover-age per stroke, IS denotes the percentage of invalid strokes, and TS indicates the total number of generated strokes. The definitions of CO and IS follow those in Table 1.             
+
+> Number of Points RE ↑CO (%) ↑IS (%) ↓
+> 20.311 22.0 45.2 30.237 13.8 51.2 40.230 13.6 52.1
+
+Table 8: Effect of the number of points used to represent a single stroke. Experiments are conducted on the Chinese training set for 100 training steps. Metric definitions follow those used in Table 1. overall coverage remains relatively high, the generated charac-ters lack coherent and structurally valid shapes, indicating the necessity of the penalty term. As 𝛼 increases, both the total number of strokes and the proportion of invalid strokes decrease, demonstrating that the penalty effectively suppresses invalid stroke generation. How-ever, overly large values of 𝛼 (e.g., 𝛼 = 0.5) impose excessive constraints, reducing coverage and degrading performance. A moderate penalty coefficient provides a good balance between suppressing invalid strokes and preserving sufficient coverage. In our experiments, 𝛼 = 0.1 yields reasonable stroke counts, low invalid-stroke ratios, and sufficient coverage, and is therefore adopted. 
+
+4.2 Effect of Number of Stroke Points 
+
+We study the effect of stroke representation granularity on model performance. In the main experiments, each stroke is represented by two points corresponding to its start and end locations. We vary the number of points per stroke to evaluate whether a finer representation is beneficial. Results in Table 8 show that using two points consistently achieves the best performance in terms of reward and coverage, while yielding fewer invalid strokes. Increasing the number of points degrades performance across all metrics. Qualitative inspection indicates that representing a stroke with more points does not improve geometric modeling , but instead increases the difficulty of learning stable and valid stroke structures. Therefore, we adopt the two-point represen-tation and model complex characters through the composition of multiple strokes rather than increasing the complexity of individual strokes. 
+
+## 5 Related Work 
+
+5.1 Computational Analysis of Hieroglyphs 
+
+Hieroglyphs, such as OBS and Dongba, encode meaning primarily through structural composition, distinguishing them from purely phonetic characters (see Appendix H for details). Early computational approaches often treated them as discrete text via standardized codes [32, 33], while more recent work shifts towards visual-centric methods that often formulate the problem as image classification to address pixel-level patterns via Convolutional Neural Networks (CNNs) [34, 35, 36] or Vision Transformers (ViT) [37, 38]. The emphasis on structures naturally aligns hieroglyph anal-ysis with sketch learning, which models abstract line drawings and skeleton patterns [39, 40, 41, 28, 29]. In both domains, semantic context is primarily conveyed by compositional lay-outs and positioning of strokes, driving methods to prioritize line-based input over texture or appearance [42, 43]. These motivate us to further explore stroke-structure representations for hieroglyph and logograph analysis. 
+
+5.2 Stroke-based Language Modeling 
+
+Stroke-based modeling captures internal character structures in hieroglyphic and logographic writing systems to provide structural and compositional inductive biases for language modeling [44, 45]. Previous work encodes characters as stroke sequences or sub-character embeddings via neural encoders [23, 24], demonstrating advantages over purely sym-bolic representations, and proving effective for downstream tasks such as Named Entity Recognition (NER) [23, 46], char-acter recognition [47, 48], and Neural Machine Translation (NMT) [49]. Building on these, recent work further inte-grates stroke-related visual features with MLLMs for ancient hieroglyph recognition [25]. However, these methods largely depend on handcrafted stroke annotations and predefined stroke labels [26, 27], lim-iting scalability and generalization across diverse writing systems. Contrastly, our HieroSA is annotation-free, scalable, and generalizable across languages. 
+
+## 6 Conclusion 
+
+In this paper, we propose HieroSA , a novel and generalizable framework that enables MLLMs to autonomously derive stroke-level structures from character bitmaps without manual annotations. We conduct extensive experiments on modern logographic and ancient hieroglyphic writing systems and demonstrate that HieroSA robustly generalizes across diverse writing systems without linguistic priors. It also achieves consistent advancements in downstream tasks such as OCR and structure-based character exploration. Results and case study highlight the potential of HieroSA as a scalable tool for the computational linguistic analysis and decipherment of hieroglyphic scripts. 8Limitations 
+
+While our framework demonstrates strong performance across multiple hieroglyphic scripts, several limitations remain. First, the quality of the learned stroke-level representations can be affected by variability in structural complexity and geometric noise in the training data. Developing more effective data curation and structure-aware denoising strategies could further improve robustness. Second, due to computational constraints, our experiments are conducted with moderate-scale models and datasets. Training larger models with more diverse data may further enhance representation quality and generalization. Third, our current framework adopts a single-model setting; incorporating ensemble-based strategies could help stabilize predictions and improve overall performance. Finally, while our method enables structure-guided character exploration, the identification of the most informative exploration results still relies on a limited degree of manual inspection. Future work could investigate automatic filtering or ranking mechanisms to streamline exploration and improve usability. 
+
+## Acknowledgements 
+
+This work is supported by Fundamental and Interdisciplinary Disciplines Breakthrough Plan of the Ministry of Education of China (No. JYB2025XDXM101), the National Natural Science Foundation of China (No. 62276152, 62236011), Key Laboratory of Ethnic Language Intelligent Analysis and Security Governance of MOE, Minzu University of China, Beijing, China, and funding from Wuxi Research Institute of Applied Technologies, Tsinghua University under Grant 20242001120. 
+
+## References 
+
+[1] W. G. Boltz, “Early chinese writing,” World Archaeology ,vol. 17, no. 3, pp. 420–436, 1986. [2] W. V. Davies, “Egyptian hieroglyphs,” JT Hooker et al., Reading the Past , pp. 75–135, 1990. [3] J. S. Henderson, The World of the Ancient Maya . Cornell University Press, 1997. [4] J. P. Allen, Middle Egyptian: An introduction to the lan-guage and culture of hieroglyphs . Cambridge University Press, 2000. [5] M. B. Woods and M. Woods, Ancient Communication Technology: From Hieroglyphics to Scrolls . Twenty-First Century Books, 2011. [6] H.-M. Zhang and Y.-M. Mao, “An Overview of Ancient Chinese Character Inscriptions of National Minorities,” 
+
+Journal of Chinese Writing Systems , vol. 1, no. 1, pp. 19– 28, 2017. [7] A. W.-K. Wong, “Ancient Chinese hieroglyphs: Archetypes of transformation,” Jung Journal , vol. 12, no. 3, pp. 54–74, 2018. [8] H. Qi, H. Yang, Z. Wang, J. Ye, Q. Xin, C. Zhang, and Q. Lang, “AncientGlyphNet: an advanced deep learning framework for detecting ancient Chinese characters in complex scene,” Artificial Intelligence Review , vol. 58, no. 3, p. 88, 2025. [9] S. Zhao, “Chinese Character Modernisation in the Dig-ital Era: A Historical Perspective,” Current Issues in Language Planning , vol. 6, no. 3, pp. 315–378, 2005. [10] D. Liu, K. Yang, Q. Qu, and J. Lv, “Ancient–Modern Chinese Translation with a New Large Training Dataset,” 
+
+ACM Transactions on Asian and Low-Resource Lan-guage Information Processing (TALLIP) , vol. 19, no. 1, pp. 1–13, 2019. [11] J. W. Heisig, Remembering the Kanji: A systematic guide to reading the japanese characters , vol. 2. University of Hawaii Press, 2008. [12] T. Joyce, “The significance of the morphographic prin-ciple for the classification of writing systems,” Written Language & Literacy , vol. 14, no. 1, pp. 58–81, 2011. [13] J. Fan, A Study of Characters in Chinese and Japanese, including Semantic Shift . PhD thesis, University of Canterbury, 2014. [14] R. Muñoz Sánchez, “When Hieroglyphs Meet Tech-nology: A Linguistic Journey through Ancient Egypt Using Natural Language Processing,” in Proceedings of the Third Workshop on Language Technologies for Historical and Ancient Languages (LT4HALA) @ LREC-COLING-2024 (R. Sprugnoli and M. Passarotti, eds.), (Torino, Italia), pp. 156–169, ELRA and ICCL, May 2024. [15] G. Bouma, “Normalized (pointwise) mutual information in collocation extraction,” Proceedings of GSCL , vol. 30, pp. 31–40, 2009. [16] R. Sennrich, B. Haddow, and A. Birch, “Neural machine translation of rare words with subword units,” in Pro-ceedings of the 54th annual meeting of the association for computational linguistics (volume 1: long papers) ,pp. 1715–1725, 2016. [17] T. Kudo and J. Richardson, “SentencePiece: A simple and language independent subword tokenizer and detok-enizer for neural text processing,” in Proceedings of the 2018 Conference on Empirical Methods in Natural Lan-guage Processing: System Demonstrations , pp. 66–71, 2018. 9[18] S. Land and M. Bartolo, “Fishing for Magikarp: Au-tomatically Detecting Under-trained Tokens in Large Language Models,” in Proceedings of the 2024 Con-ference on Empirical Methods in Natural Language Processing , pp. 11631–11646, 2024. [19] A. Dosovitskiy, “An image is worth 16x16 words: Trans-formers for image recognition at scale,” arXiv preprint arXiv:2010.11929 , 2020. [20] H. Fei, S. Wu, H. Zhang, T.-S. Chua, and S. Yan, “Vit-ron: A unified pixel-level vision llm for understanding, generating, segmenting, editing,” Advances in neural in-formation processing systems , vol. 37, pp. 57207–57239, 2024. [21] M. Tschannen, A. Gritsenko, X. Wang, M. F. Naeem, I. Alabdulmohsin, N. Parthasarathy, T. Evans, L. Beyer, Y. Xia, B. Mustafa, et al. , “SigLIP 2: Multilingual Vision-Language Encoders with Improved Semantic Understanding, Localization, and Dense Features,” arXiv preprint arXiv:2502.14786 , 2025. [22] X. Wu, K. Stratos, and W. Xu, “The impact of visual in-formation in chinese characters: Evaluating large models’ ability to recognize and utilize radicals,” in Proceedings of the 2025 Conference of the Nations of the Americas Chapter of the Association for Computational Linguis-tics: Human Language Technologies (Volume 1: Long Papers) , pp. 331–350, 2025. [23] S. Cao, W. Lu, J. Zhou, and X. Li, “cw2vec: Learning chinese word embeddings with stroke n-gram informa-tion,” in Proceedings of the AAAI conference on artificial intelligence , vol. 32, 2018. [24] Z. Xiong, K. Qin, H. Yang, and G. Luo, “Learning chinese word representation better by cascade morpho-logical n-gram,” Neural Computing and Applications ,vol. 33, no. 8, pp. 3757–3768, 2021. [25] Y. Chen, C. Hu, C. Feng, C. Song, S. Yu, X. Han, Z. Liu, and M. Sun, “Multi-modal multi-granularity tokenizer for chu bamboo slips,” in Proceedings of the 31st International Conference on Computational Linguistics (O. Rambow, L. Wanner, M. Apidianaki, H. Al-Khalifa, B. D. Eugenio, and S. Schockaert, eds.), (Abu Dhabi, UAE), pp. 6201–6211, Association for Computational Linguistics, Jan. 2025. [26] Y. Assael, T. Sommerschield, B. Shillingford, M. Bor-dbar, J. Pavlopoulos, M. Chatzipanagiotou, I. Androut-sopoulos, J. Prag, and N. De Freitas, “Restoring and attributing ancient texts using deep neural networks,” 
+
+Nature , vol. 603, no. 7900, pp. 280–283, 2022. [27] T. Sommerschield, Y. Assael, J. Pavlopoulos, V. Stefanak, A. Senior, C. Dyer, J. Bodel, J. Prag, I. Androutsopoulos, and N. De Freitas, “Machine learning for ancient lan-guages: A survey,” Computational Linguistics , vol. 49, no. 3, pp. 703–747, 2023. [28] I. Suárez, J. M. Buenaposada, and L. Baumela, “ELSED: Enhanced Line Segment Drawing,” Pattern Recognition ,vol. 127, p. 108619, 2022. [29] R. Pautrat, D. Barath, V. Larsson, M. R. Oswald, and M. Pollefeys, “DeepLSD: Line Segment Detection and Refinement with Deep Image Gradients,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pp. 17327–17336, 2023. [30] Z. Shao, P. Wang, Q. Zhu, R. Xu, J. Song, X. Bi, H. Zhang, M. Zhang, Y. K. Li, Y. Wu, and D. Guo, “DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models,” arXiv preprint arXiv:2402.03300 , 2024. [31] S. Bai, Y. Cai, R. Chen, K. Chen, X. Chen, Z. Cheng, L. Deng, W. Ding, C. Gao, C. Ge, et al. , “Qwen3-vl technical report,” 2025. [32] T. Morioka, “Multiple-policy Character Annotation Based on CHISE,” Journal of the Japanese Associa-tion for Digital Humanities , vol. 1, no. 1, pp. 86–106, 2015. [33] Q. Lu, “Computers and Chinese Writing Systems,” in 
+
+The Routledge handbook of Chinese applied linguistics ,pp. 461–482, Routledge, 2019. [34] M. Liu, G. Liu, Y. Liu, and Q. Jiao, “Oracle bone inscriptions recognition based on deep convolutional neural network,” Journal of image and graphics , vol. 8, no. 4, pp. 114–119, 2020. [35] X. Liu, X. Han, S. Chen, W. Dai, and Q. Ruan, “Ancient Yi Script Handwriting Sample Repository,” Scientific Data , vol. 11, no. 1, p. 1183, 2024. [36] S. Zhou, X. Wang, J. Qiu, W. Bu, and H. Wang, “Or-acleNet: Enhancing Oracle Bone Script Recognition with Adaptive Deformation and Texture-Structure De-coupling,” npj Heritage Science , vol. 13, no. 1, p. 273, 2025. [37] P. Rust, J. F. Lotz, E. Bugliarello, E. Salesky, M. de Lhoneux, and D. Elliott, “Language Modelling with Pixels,” in The Eleventh International Conference on Learning Representations , 2023. [38] I. Kesen, J. F. Lotz, I. Ziegler, P. Rust, and D. Elliott, “Multilingual Pretraining for Pixel Language Models,” in Proceedings of the 2025 Conference on Empirical 
+
+10 Methods in Natural Language Processing , pp. 29582– 29599, 2025. [39] D. Ha and D. Eck, “A neural representation of sketch drawings,” arXiv preprint arXiv:1704.03477 , 2017. [40] J. Singer, K. Seeliger, and M. N. Hebart, “The Rep-resentation of Object Drawings and Sketches in Deep Convolutional Neural Networks,” in NeurIPS 2020 Work-shop SVRHM , 2020. [41] E. Aksan, T. Deselaers, A. Tagliasacchi, and O. Hilliges, “Cose: Compositional stroke embeddings,” Advances in Neural Information Processing Systems , vol. 33, pp. 10041–10052, 2020. [42] Q. Yu, Y. Yang, F. Liu, Y.-Z. Song, T. Xiang, and T. M. Hospedales, “Sketch-a-Net: A Deep Neural Network that Beats Humans,” International journal of computer vision , vol. 122, no. 3, pp. 411–425, 2017. [43] Q. Jia, X. Fan, M. Yu, Y. Liu, D. Wang, and L. J. Latecki, “Coupling Deep Textural and Shape Features for Sketch Recognition,” in Proceedings of the 28th ACM International Conference on Multimedia , pp. 421–429, 2020. [44] M. Nguyen, G. H. Ngo, and N. F. Chen, “Hierarchi-cal character embeddings: Learning phonological and semantic representations in languages of logographic origin using recursive neural networks,” IEEE/ACM Transactions on Audio, Speech, and Language Process-ing , vol. 28, pp. 461–473, 2020. [45] G. Jiang, M. Hofer, J. Mao, L. Wong, J. B. Tenen-baum, and R. P. Levy, “Finding Structure in Logo-graphic Writing with Library Learning,” arXiv preprint arXiv:2405.06906 , 2024. [46] F. Yi, H. Liu, Y. Wang, S. Wu, C. Sun, P. Feng, and J. Zhang, “Medical named entity recognition fusing part-of-speech and stroke features,” Applied Sciences , vol. 13, no. 15, p. 8913, 2023. [47] Z. Chen, W. Yang, and X. Li, “Stroke-based autoen-coders: Self-supervised learners for efficient zero-shot chinese character recognition,” Applied Sciences , vol. 13, no. 3, p. 1750, 2023. [48] Y. Huang, S. She, Z. Wei, J. Lin, M. Yang, and W. Liu, “StrokeNet: Unveiling How to Learn Fine-Grained In-teractions in Online Handwritten Stroke Classification,” in International Conference on Document Analysis and Recognition , pp. 200–217, Springer, 2025. [49] Z. Wang, X. Liu, and M. Zhang, “Breaking the rep-resentation bottleneck of Chinese characters: Neural machine translation with stroke sequence modeling,” in Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing (Y. Goldberg, Z. Kozareva, and Y. Zhang, eds.), (Abu Dhabi, United Arab Emirates), pp. 6473–6484, Association for Com-putational Linguistics, Dec. 2022. [50] P. Wang, K. Zhang, X. Wang, S. Han, Y. Liu, J. Wan, H. Guan, Z. Kuang, L. Jin, X. Bai, et al. , “An Open Dataset for Oracle Oone Script Recognition and Deci-pherment,” arXiv preprint arXiv:2401.15365 , 2024. [51] H. Guan, H. Yang, X. Wang, S. Han, Y. Liu, L. Jin, X. Bai, and Y. Liu, “Deciphering oracle bone language with diffusion models,” in Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pp. 15554–15567, 2024. [52] F. Yang, Living Hieroglyphics and Dongba Culture .Yunnan Education Press, 2012. [53] T. G. Allen, “Egyptian grammar, being an introduction to the study of hieroglyphs,” 1951. [54] X. Bi, S. Li, J. Xing, Z. Wang, F. Luo, W. Qiao, L. Han, Z. Sun, P. Li, and Y. Liu, “DongbaMIE: A Multimodal Information Extraction Dataset for Evaluating Semantic Understanding of Dongba Pictograms,” in Findings of the Association for Computational Linguistics: EMNLP 2025 , (Suzhou, China), Association for Computational Linguistics, Nov. 2025. [55] A. Radford, J. W. Kim, C. Hallacy, A. Ramesh, G. Goh, S. Agarwal, G. Sastry, A. Askell, P. Mishkin, J. Clark, 
+
+et al. , “Learning Transferable Visual Models from Natu-ral Language Supervision,” in International conference on machine learning , pp. 8748–8763, PmLR, 2021. 11 A Examples of Stroke Coverage Estimation 
+
+Table 9 presents examples of polygonal coverage regions estimated for individual strokes. Across Chinese, Japanese, and Oracle Bone Script characters, the estimated regions accurately reflect the spatial extent of individual strokes. The results indicate that the proposed method remains effective even in the presence of complex stroke geometries, such as curved strokes and stroke intersections. 
+
+## B Data Curation 
+
+Our datasets consist solely of bitmap images generated from SVG glyphs in font files, as well as publicly available datasets of hieroglyphic character images. No additional annotations are used. In this section, we describe the construction of the training set and the test set. 
+
+B.1 Training Set Curation 
+
+Our training dataset includes Chinese characters, Japanese Kanji, and OBS. For Chinese, we select 2,000 char-acters. For each character, bitmap images are ren-dered from SVG glyphs of six Chinese font families: 
+
+SimHei , KaiTi , SimLi , Microsoft YaHei , SimYou , and 
+
+SimSun , resulting in a total of 12,000 images. For Japanese Kanji, we follow the same procedure using six Japanese font families: M PLUS 1p , Zen Maru Gothic ,
+
+Klee One , Zen Kurenaido , Noto Sans Japanese , and 
+
+Noto Serif Japanese . For OBS, we collect images from the undeciphered subset of the HUST-OBC dataset [50]. 
+
+B.2 Test Set Curation 
+
+Our test set is curated following the same procedure as the training set, with all font families and character identities disjoint from those used for training. For Chinese, test im-ages are rendered from SVG glyphs of two font families, 
+
+JinNianYeYaoJiaYouYa and Source Han Sans , with 500 characters sampled from each font, resulting in a total of 1,000 test images. For Japanese Kanji, we follow the same setting, using As Winter Comes and BIZ UDPGothic , with 500 characters per font and 1,000 images in total. For OBS, the test set consists of 1,000 images collected from the deciphered subset of the HUST-OBC dataset [50]. 
+
+## C Training Details 
+
+We train models with a batch size of 32, a rollout size of 8, and a learning rate of 1 × 10 −6. The training hyperparameters are fixed to 𝐷 = 0.05, 𝜆 = 1.3, 𝛼 = 0.1, and 𝛽 = 0.125. All models are trained on each training set for approximately 22 hours using 8 × NVIDIA A800 (80GB) GPUs. Ablation studies for 𝛼 and 𝛽 are presented in Section 4.1 and Appendix D, respectively. Ablations for 𝐷 and 𝜆 are omitted due to the lack of directly comparable quantitative metrics, while qualitative examples are provided in Appendix A. 
+
+Examples of Estimated Coverages of Strokes 
+
+ZH 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 
+
+JA 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 0.0 0.2 0.4 0.6 0.8 1.0 
+
+OBS 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 0.0 0.2 0.4 0.6 0.8 1.0 
+
+Table 9: Examples of estimated polygonal coverage regions for individual strokes across Chinese (ZH), Japanese (JA), and Oracle Bone Script (OBS) characters. For visualization clarity, the original images are cropped to highlight the target regions. Blue curves indicate the strokes, while green polygons denote the corresponding estimated coverage regions. 
+
+𝛽 𝑟 𝑠 ↑ CO (%) ↑ IS (%) ↓
+
+0.0625 0.172 19.3 34.3 0.1250 0.186 22.0 45.2 0.2500 0.166 19.4 42.6 0.5000 0.158 17.8 47.1 1.0000 0.130 14.8 60.6 
+
+Table 10: Effect of the format reward coefficient 𝛽 . Exper-iments are conducted on the Chinese training set for 100 training steps. 𝑟 𝑠 denotes the stroke representation reward defined in Section 2.2.3. Other metrics follow the definitions used in Table 1. 
+
+## D Effect of Format Reward Coefficient 
+
+We analyze the effect of the format reward coefficient 𝛽 in GRPO training, as described in Section 2.3. Results under different values of 𝛽 are reported in Table 10. As shown in the table, both overly small and large values of 𝛽 lead to degraded training performance. In practice, we select 𝛽 = 0.125, which achieves the highest stroke representation reward 𝑟 𝑠 .
+
+## E Effect of Overlaid Coordinate System 
+
+We analyze the effect of incorporating the overlaid coordinate system, as described in Section 3.1. The results are reported in Table 11. As shown in the table, introducing the coordinate system consistently improves performance across all metrics. 12 𝛽 RE ↑ CO (%) ↑ IS (%) ↓      
+
+> w/o Coordinate System 0.277 19.8 50.9 w/ Coordinate System 0.311 22.0 45.2
+
+Table 11: Effect of the overlaid coordinate system. Exper-iments are conducted on the Chinese training set for 100 training steps. Metric definitions follow those used in Table 1.                                
+
+> Model Chinese (ZH) Rotation (RO) RE ↑CO (%) ↑IS (%) ↓RE ↑CO (%) ↑IS (%) ↓
+> Qwen3-VL-4B 0.032 0.5 97.9 0.038 0.7 97.3 HieroSA (ZH) 0.837 78.5 6.1 0.830 78.2 6.6 HieroSA (JA) 0.756 72.2 10.2 0.760 72.9 10.3 HieroSA (OBS) 0.446 64.6 23.1 0.427 64.6 24.2
+
+Table 12: Performance comparison under random image rotations on the Chinese test set. 
+
+## F Robustness to Rotation 
+
+To further evaluate the generalization ability of the proposed method, we conduct an additional robustness experiment on the Chinese test set under random image rotations. Specifically, for each test image, a rotation angle is independently sampled from {0◦, 90 ◦, 180 ◦, 270 ◦ } , and the corresponding rotation is applied to generate a randomly rotated version of the test set. This setting simulates practical scenarios in which scanned documents or handwritten inputs may appear with inconsistent orientations. The quantitative results are reported in Table 12. Overall, HieroSA maintains highly consistent performance under random rotations without using any rotation-based data augmentation during training. This suggests that our method possesses strong robustness at test time. 
+
+## G Failure Modes 
+
+Although our method achieves strong overall performance, several failure modes can still be observed. Representative examples can also be found in Table 3. Repetitive strokes can be observed in (3a), (3b) and (3c), where visually similar stroke patterns are generated multiple times within a character. Abnormally short strokes are illustrated in (1a), suggesting inaccuracies in geometric length or endpoint control. Missing strokes appear in (1b), (2b) and (3b), where certain structural components are not fully generated. These examples indicate that further improvements are still needed in local stroke coor-dination, fine-grained geometric consistency, and complete structural composition. 
+
+## H Early Hieroglyphic Writing Systems 
+
+Early hieroglyphic writing systems vary widely in form and function across historical and cultural contexts. Compared to modern writing systems, these scripts preserve rich pic-tographic elements, making visual structure central to their interpretation. In this work, we focus on Oracle Bone Script, Dongba script, and Egyptian Hieroglyphs—three represen-tative writing systems originating from ancient Chinese and Egyptian civilizations (see Table 13 for a comparison). 
+
+H.1 Oracle Bone Script 
+
+Oracle Bone Script (OBS), dating back to the Shang Dynasty, is one of the earliest known writing systems in ancient China. OBS is characterized by a distinctive visual and topological structure, with symbols that closely reflect pictorial representa-tions of objects, actions, and concepts [51]. The script exhibits a high degree of visual variability and structural complexity, where meaning is often conveyed through the spatial arrange-ment and configuration of strokes. These properties make visual structure a fundamental component in the interpretation of OBS glyphs. 
+
+H.2 Dongba Script 
+
+The Dongba script, used by the Naxi people in Yunnan Province, China, is widely regarded as the only living picto-graphic writing system in the world [52]. Dongba manuscripts are organized as spatially structured visual compositions rather than strictly sequential inscriptions, with glyphs arranged across a two-dimensional plane to convey meaning. Interpre-tation therefore depends on the relative spatial placement and visual relationships among symbols, rather than on a fixed reading order. A defining property of Dongba is its visual compositionality, whereby semantic distinctions are expressed through graphic variation at the stroke level. Glyph meaning can be modified by adding, removing, or altering visual com-ponents, allowing related concepts to be represented through systematic pictorial transformations. 
+
+H.3 Egyptian Hieroglyphs 
+
+Egyptian hieroglyphs served as the formal writing system of ancient Egypt and constitute a complex logophonetic system [53], rather than a collection of simple drawings. Although hieroglyphs are organized under a standardized classification scheme known as Gardiner’s Sign List, this system primar-ily serves as a descriptive taxonomy of glyph forms. The interpretation of signs and inscriptions depends not only on categorical membership, but also on visual context, including shape, orientation, and spatial arrangement of glyphs. 
+
+## I Details for Structure-guided Character Explo-ration Experiment 
+
+I.1 Data Curation 
+
+We conduct character exploration experiments on Oracle Bone Script (OBS), Dongba script, and Egyptian hieroglyphs. For OBS, we use all images in the HUST-OBC dataset [50] sourced from HWOBC, which provides glyph images with high visual clarity. For the Dongba script, we render glyph images from the BabelStone Naxi 5 font and additionally include 100 images manually cropped from DongbaMIE [54]. DongbaMIE mainly provides paragraph-level images, from which we manually select and crop clear single-glyph instances, 
+
+> 5https://www.babelstone.co.uk/Fonts/Naxi.html
+
+13 Script Origin Region Type Status             
+
+> Oracle Bone Script ∼1600 BC China (Shang) Pictograph Extinct Dongba Script ∼7th Century China (Yunnan) Pictograph Living
+> Egyptian Hieroglyphs ∼3200 BC Egypt Logophonetic Extinct
+
+Table 13: Comparison of the early hieroglyphic writing systems used in our experiments. excluding samples that contain multiple overlapping glyphs. For Egyptian hieroglyphs, we render character images using the Noto Sans Egyptian Hieroglyphs 6 font. 
+
+I.2 Experimental Details 
+
+Our character exploration process consists of two stages: generating perturbed query images by masking strokes and matching characters based on cosine similarity of CLIP [55] image embeddings. Each query is defined by an image 𝐼 and a set of valid strokes 
+
+S =   p𝑘 𝑠 , p𝑘 𝑒 
+
+ 𝑛 𝑘 =1, where p𝑘 𝑠 , p𝑘 𝑒 ∈ R2 denote the start and end points of the 𝑘 -th stroke, generated by HieroSA (Chinese). We first compute the midpoint of each stroke as 
+
+p𝑘 𝑚 = p𝑘 𝑠 + p𝑘 𝑒 
+
+2 . (18) To generate a stochastic masking pattern, we sample a mask-ing center c uniformly from p𝑘 𝑚 
+
+> 𝑛 𝑘 =1
+
+. For each stroke, we compute its Euclidean distance to the center, 
+
+𝑑 𝑘 = p𝑘 𝑚 − c 2 , (19) and define a distance-decayed weight 
+
+𝑤 𝑘 = exp 
+
+
+
+− 𝑑 𝑘 
+
+𝜏 
+
+
+
+, (20) where 𝜏 > 0 is a temperature parameter controlling the spatial locality of masking. We set 𝜏 = 0.4 throughout our experiments. To normalize the overall masking strength, we rescale the weights by their mean, ˜𝑤 𝑘 = 𝑤 𝑘 / 1
+
+𝑛 
+
+> 𝑛
+
+∑︁ 
+
+> 𝑘 =1
+
+𝑤 𝑘 
+
+!
+
+, (21) and obtain the stroke-wise discard probability 
+
+𝑝 𝑘 = clip (𝜌 ˜𝑤 𝑘 , 0, 1) , (22) with base discard rate 𝜌 ∈ ( 0, 1). We set 𝜌 = 0.5 throughout our experiments. Each stroke is then independently masked according to 𝑧 𝑘 ∼ Bernoulli ( 𝑝 𝑘 ), where 𝑧 𝑘 = 1 indicates that the stroke  p𝑘 𝑠 , p𝑘 𝑒 
+
+ is masked. We mask the corresponding polygonal coverage regions of the selected strokes to obtain a perturbed image 𝐼 (z).
+
+> 6https://fonts.google.com/noto/specimen/Noto+Sans+ Egyptian+Hieroglyphs
+
+For a candidate pool of character images D = {𝐽 𝑚 }𝑀 𝑚 =1,which consists of all characters from the same writing system in our experiment, we compute cosine similarity between masked query and each candidate using CLIP image embeddings 7,
+
+𝑠 𝑡 𝑚 = sim  𝐼 (z𝑡 ), 𝐽 𝑚 
+
+ , (23) where 𝑡 indexes the masking trial. We repeat the masking-and-scoring process for 𝑇 = 3 independent trials and aggregate the similarities as ¯𝑠 𝑚 = max 
+
+𝑠 𝑡 𝑚 
+
+> 𝑇 𝑡 =1
+
+
+
+. (24) The final matched results are obtained by ranking candidates by ¯ 𝑠 𝑚 and selecting the top-5 matches. Our baseline ranks the candidate pool D = {𝐽 𝑚 }𝑀 𝑚 =1 by the CLIP cosine similarity sim (𝐼, 𝐽 𝑚 ) and selects the top-5 candidates. Compared to the baseline, our proposed stochas-tic masking procedure introduces localized, structure-aware perturbations at the stroke level. As a result, the matching process is biased toward identifying characters that differ in identity while sharing salient structural properties with the query, as observed in our experimental results. 
+
+## J More Cases of Structure-Guided Character Exploration 
+
+Additional examples of structure-guided character exploration are presented in Table 14. 
+
+## K LLM Usage Statement 
+
+Throughout the preparation of this manuscript, LLMs are used exclusively for spelling and grammatical error checking. They are not employed for any other purposes, including the generation of research ideas or the validation of the proposed methods or experimental results.  
+
+> 7We employ the version clip-vit-large-patch14-336 .
+
+14 a b c d e f g h i j kQuery Direct Image-based Matching Results Stroke-Derived Masked Image Matching Results Oracle Bone Scripts 
+
+> 1
+> 2
+> 3
+> Dongba Pictographs
+> 4
+> 5
+> 6
+> Egyptian Hieroglyphs
+> 7
+> 8
+> 9
+> Cuneiforms
+> 10
+> 11
+> 12
+
+Table 14: More cases of structure-guided character exploration. More cases of structure-guided character exploration. Here, we additionally include examples from Cuneiform, one of the earliest known writing systems, developed in ancient Mesopotamia and characterized by wedge-shaped impressions pressed into clay tablets. 15

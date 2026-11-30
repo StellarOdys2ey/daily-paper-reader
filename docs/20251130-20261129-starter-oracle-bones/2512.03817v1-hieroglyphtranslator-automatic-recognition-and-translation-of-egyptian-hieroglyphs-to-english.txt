@@ -1,0 +1,243 @@
+Title: HieroGlyphTranslator: Automatic Recognition and Translation of Egyptian Hieroglyphs to English
+
+URL Source: https://arxiv.org/pdf/2512.03817v1
+
+Published Time: Thu, 04 Dec 2025 01:55:22 GMT
+
+Number of Pages: 16
+
+Markdown Content:
+Springer Nature 2021 L ATEX template 
+
+# HieroGlyphTranslator: Automatic Recognition and Translation of Egyptian Hieroglyphs to English 
+
+## Ahmed Nasser 1, Marwan Mohamed 1, Alaa Sherif 1, Basmala Mahmoud 1, Shereen Yehia 1, Asmaa Saad 1, Mariam S. El-Rahmany 1 and Ensaf H. Mohamed 1,2* 
+
+> 1
+
+Computer Science Department, Faculty of Computers and Artificial Intelligence, Helwan University, Cairo, Egypt. 
+
+> 2
+
+School of Information Technology and Computer Science (ITCS), Nile University,Giza,Egypt. *Corresponding author(s). E-mail(s): enmohamed@nu.edu.eg; 
+
+Abstract 
+
+Egyptian hieroglyphs, the ancient Egyptian writing system, are com-posed entirely of drawings. Translating these glyphs into English poses various challenges, including the fact that a single glyph can have multiple meanings. Deep learning translation applications are evolv-ing rapidly, producing remarkable results that significantly impact our lives. In this research, we propose a method for the automatic recog-nition and translation of ancient Egyptian hieroglyphs from images to English. This study utilized two datasets for classification and translation: the Morris Franken dataset and the EgyptianTranslation dataset. Our approach is divided into three stages: segmentation (using Contour and Detectron2), mapping symbols to Gardiner codes, and translation (using the CNN model). The model achieved a BLEU score of 42.2, a significant result compared to previous research. 
+
+Keywords: Egyptian hieroglyphs, automatic recognition, deep learning, Gardiner code. 
+
+1
+
+> arXiv:2512.03817v1 [cs.CV] 3 Dec 2025
+
+Springer Nature 2021 L ATEX template 2 HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 
+
+# 1 Introduction 
+
+Nowadays, advancements in Artificial Intelligence (AI), particularly in machine and deep learning, give new potential to create tools that help the work of specialists in fields that appear to be unrelated to information technology. Ancient Egyptian hieroglyphic writing is one example of such a field. The automatic recognition and translation of Egyptian hieroglyphs is an innovative and interesting topic of study that integrates computer science, linguistics, and Egyptology. Egyptian hieroglyphs, which date back to 3000 BCE, are one of the world’s earliest writing systems. [Image of Ancient Egyptian Hieroglyphs on a wall] However, due to the complexity of the hieroglyphic character and a lack of experts in the field, translating ancient texts can be difficult and time-consuming. The creation of an automatic recognition and translation system for Egyptian hieroglyphs has the potential to transform Egyptology and make these ancient writings more accessible to a wider audience. A hieroglyph can represent any of the following (Figure 1). 
+
+Fig. 1 : Example of Egyptian literals [1] The Egyptian hieroglyph is a complicated symbol made up of two parts: an ideogram and a phonogram. An ideogram (Semagram) is a graphic symbol that represents a notion in relation to another. The phonogram can also play two roles: the proper phonogram, which can indicate the phonetic value of the sign as well as a phonetic sequence, and the phonetic complement, which is a specific series of signs that expresses the sound of the sign to which it relates in a redundant way (see Fig. 2). Given its complexity, the hieroglyphic symbol provides a rich ground for the application of a deep learning approach to its recognition and classification [2]. The proposed system in this research is an automatic recognition and translation system for Egyptian hieroglyphs named ”The Rosetta Transla-tion Application”, aimed to help scholars, researchers, and visitors interpret and evaluate ancient manuscripts. To recognize and translate hieroglyphs into Springer Nature 2021 L ATEX template 
+
+HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 3
+
+Fig. 2 : The structure of an Egyptian hieroglyph: (a) Semagram (Owl) and phonogram /m/; (b) Semagram (Nose), determinative (nose, face, and asso-ciated actions), and phonogram; (c) Semagram (Mouth), phonogram /r/ and phonetic complement (R). English, the application employs deep learning algorithms and a vast training sample of hieroglyphic texts and images. The system is available via a user-friendly interface, allowing users to capture images of hieroglyphic text and obtain an exact English translation in real-time. The main contributions of this paper are summarized as follows: 
+
+• Develop an automatic recognition and translation system for Egyptian hieroglyphs using a CNN model and computer vision techniques. 
+
+• Create and collect a large dataset of hieroglyphic texts and images to be used for training and evaluating the system. 
+
+• Evaluate the accuracy and effectiveness of the system in recognizing and translating hieroglyphic text using established benchmarks and metrics for performance. 
+
+• Address the technical challenges, such as handling variations in spelling and grammar, dealing with many symbols and their variations, and processing images of hieroglyphic inscriptions. Springer Nature 2021 L ATEX template 4 HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 
+
+This paper is structured as follows: Section 2 discusses related work. Section 3 describes our proposed model, techniques, datasets, and models. Section 4 presents the experimental work and results. Finally, Section 5 offers a conclusion and future work. 
+
+# 2 Related Work 
+
+In this section, we investigate the related work in the field of automatic recognition and translation of Egyptian hieroglyphs. Andrea Barucci et al. [2] utilized various Convolutional Neural Networks (CNNs) to address the problem of ancient Egyptian hieroglyphs classification. They faced challenges in classifying images of hieroglyphs from two differ-ent datasets. Three well-known CNN architectures (ResNet-50, Inception-v3, and Xception) were tested, in addition to a dedicated CNN named Glyphnet. Glyphnet demonstrated the best performance with 97.6% accuracy. Franken and Van Gemert [3] presented an automated transliteration system utilizing five popular image descriptors (HOG, HOOSC, HOOSS, ShapeContext, and Self Similarity) and three common matching schemes. They employed two language models (Lexicon and N-gram) to consider the context. The model achieved an average score of 74% with manually annotated hieroglyphs and 53% with automatically annotated hieroglyphs. Reham Elnabawy et al. [4] utilized the Optical Character Recognition (OCR) algorithm. They applied image segmentation and the HOG match-ing technique, linking Gardiner’s code to improve image recognition. Their method achieved an accuracy of 66.64%. Tommaso Guidi [5] utilized Detectron2, which includes different R-CNN models for image segmentation. Their system is composed of two modules: the Region Proposal Network (RPN) and a second module that classifies the proposed regions. ResNet, pre-trained on the COCO dataset, was employed as the backbone network. Ragaa Moustafa et al. [6] proposed a Flutter-based mobile application called Scriba that uses deep learning techniques to identify and translate hieroglyphic text. They tested different deep learning models and found that MobileNet and EfficientNet achieved higher accuracy. Asmaa Sobhy et al. [7] proposed a deep learning model applying image processing, NLP techniques, and the Siamese network. Their model detects glyphs with a mean Average Precision (mAP) of 95% and an Average Recall (AR) of 75%. Tang et al. [8] proposed a CNN-based transfer learning method for recog-nizing historical Chinese characters. Al-Noori et al. [9] proposed a model for extracting Sumerian characters using CNN and Region Splitting, achieving 100% accuracy in recognition for each extracted character. Asmaa Sobhy et al. [10] used a hierarchical classification approach with ResNet50 and a Siamese network, achieving a glyph detection accuracy of 95% and a translation BLEU score of 59.19. Springer Nature 2021 L ATEX template 
+
+HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 5
+
+Table 1 : Comparison between related work 
+
+Ref. Strengths Weakness 
+
+[2] High accuracy (97.6%) with multiple CNN architectures (Inception-v3, Xception, ResNet50) and Glyphnet model. Focused on single hieroglyphs. [3] Used HOG descriptor, spa-tial matching, and N-gram for context-aware recognition; achieved 53% average score. Manual descriptors outper-formed automatic approach. [4] Enhanced detection accuracy with HOG matching and Gar-diners code; achieved 66.64%. OCR limitations, e.g., ’rn’ mis-read as ’m’; poor English sen-tence construction. [5] High object detection accuracy (98.4%) using Mask R-CNN with bounding box and mask regres-sion. Small sample size; poor segmen-tation of low contrast glyphs. [6] Improved CNN accuracy with data augmentation. Limited dataset (316 images); some misclassifications. [7] High mAP (95%) and AR (75%) with Siamese network; BLEU score of 59.19 for translation. Missing characters require removal or expert interpretation; non-modern English corpus. [8] High accuracy (88.56%) using CNN-based transfer learning. Small dataset; misrecognition of similar forms and low-quality sources. [9] 100% accuracy in Sumerian char-acter recognition using CNN and region splitting technique. Small dataset. 
+
+# 3 Materials and Methods 
+
+In the following subsections, the datasets and proposed models are explained in detail. 
+
+## 3.1 Datasets 
+
+In this research, we utilized three datasets as follows: 1. 51 images from [11], [12] for segmentation (specifically for Detectron2 & Contour). Using the LabelMe tool, we annotated the photographs and saved the files in JSON format. 2. The Morris Franken dataset, commonly known as the Hieroglyphic Dataset Pyramid of Unas [13]. Both a visual set and a textual corpus are included. Ten plate images of hieroglyphs, totaling 4210 glyphs and 171 distinct hiero-glyphs, make up the visual collection. Figure 3 depicts a sample segment of the Unas pyramid. In this collection, each glyph is tagged with its Gar-diner’s code . A selection of the dataset’s 171 distinct Gardiner’s codes is displayed in Table 2. 3. In the Pyramid of Unas dataset, there are more than 700 distinct hiero-glyphic characters. We introduced 120 new classes with 1220 newly collected photographs. As a result, our final dataset, which is depicted in Figure 4, Springer Nature 2021 L ATEX template 6 HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 
+
+has 5430 samples spread among 291 classes. By applying data augmentation techniques, the dataset expanded to 102,401 images. 4. The Ancient Egyptian texts and their translations are included in the Egyp-tianTranslation dataset [14]. There are 150 texts in all (12,938 sentences) in the collection, divided into Funerary, Literary, and Historical texts. 
+
+Fig. 3 : Example piece of Unas pyramids wall 
+
+Table 2 : Sample of the Dataset     
+
+> Gardiner Code V31 Z1 M17 I9
+> Image
+
+## 3.2 The Proposed Pipeline Architecture 
+
+The proposed pipeline model consists of four main models: Segmentation, Classification, and Translation, in addition to Preprocessing as shown in main pipeline Figure 5. Springer Nature 2021 L ATEX template 
+
+HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 7
+
+> (a) Dataset distribution before image augmentation
+> (b) Dataset distribution after image augmentation
+
+Fig. 4 : Data distribution before and after augmentation 
+
+3.2.1 Preprocessing 
+
+In this study, we implemented several image processing techniques. The Hough transform [15] was utilized to separate the columns in the input images . 
+
+Problem 1: Detection of Irrelevant Lines The primary issue was the detection of multiple lines within an image, including irrelevant lines derived from hieroglyphic symbols as shown in Figure 6a. 
+
+Solution to Problem 1: Filtering Relevant Lines We developed a function to divide the image’s width by the number of rows/columns. Each line detected by the Hough transform was then compared to the lines derived from this function. 
+
+Problem 2: Detection of Incomplete Lines Another problem was the detection of incomplete lines that did not reach to the edges of the image as shown in Figure 6b. 
+
+Solution to Problem 2: Post-Processing Refinement We initialized variables for cropping limits based on the image size to ensure the Hough transform only identified lines within boundaries. 
+
+Problem 3: Unequal Columns or Rows We also encountered the issue of unequal columns (or rows), as shown in Fig. 6c. Springer Nature 2021 L ATEX template 8 HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 
+
+Fig. 5 : The proposed pipeline architecture 
+
+Solution to Problem 3: Equalizing Columns and Rows By devel-oping a function that divides the image’s width/height by the number of columns/rows, we ensured consistent separation. 
+
+3.2.2 Segmentation Module 
+
+We deployed a hybrid method combining contour detection and Detectron2. 
+
+• Contour Detection: [16] This technique is used to find boundaries or edges in an image by producing a binary image. 
+
+• Detectron2: [5] Detectron2 is a state-of-the-art framework for object recog-nition and image segmentation. We used the Roboflow tool to annotate our segmentation dataset. 
+
+• Hybrid Contour and Detectron2: To enhance our work, we combined Contour detection and Detectron2, as shown in Fig. 8b. 
+
+3.2.3 Classification Module 
+
+We used ResNet50 [17] [Image of ResNet50 architecture diagram] , a deep neural network archi-tecture, as the pre-trained model for image classification tasks. To adapt Springer Nature 2021 L ATEX template 
+
+HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 9 
+
+> (a) 1: Detection of multiple lines (b) 2: Detection of incomplete lines
+> (c) 3: Unequal columns or rows
+
+Fig. 6 : Problems encountered with the Hough transform technique ResNet50 for our task, we employed transfer learning by adding layers to the base model as shown in Figure 9. 
+
+3.2.4 Transliteration and Translation Module 
+
+This module consisted of two processes: converting Gardiner code to transliter-ation, and translating transliteration to English using a Sequence-to-Sequence model [Image of Transformer model architecture] (Fig. 10). We employed the transformer architecture based on the OpenNMT framework. Springer Nature 2021 L ATEX template 10 HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 
+
+Fig. 7 : An image after preprocessing  
+
+> (a) Result of applying Detectron2 (b) Hybrid of Detectron2 & Contour
+
+# 4 Results and Discussion 
+
+## 4.1 Evaluation Metrics 
+
+The performance is evaluated using Accuracy, Precision, Recall, F1 Score, Perplexity (PPL), and BLEU score. Accuracy = T P + T N T P + T N + F P + F N (1) Precision = T P T P + F P (2) Recall = T P T P + F N (3) F1 Score = 2 · Precision · Recall Precision + Recall (4) Springer Nature 2021 L ATEX template 
+
+HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 11 
+
+> (a) ResNet50 architecture [17]
+> (b) Modified ResNet50 architecture
+
+Fig. 9 : The original and adapted ResNet50 architectures. 
+
+Fig. 10 : Example of the image translation process: converting Gardiner code to transliteration, and transliteration to English [18] 
+
+Fig. 11 : The translation model based on Encoder-Decoder architecture. Springer Nature 2021 L ATEX template 12 HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 
+
+## 4.2 Experimental Results 
+
+4.2.1 Classification Module 
+
+We separated the dataset into 60% training, 20% validation, and 20% testing. Results are depicted in Fig. 12. 
+
+(a) Classification Loss (b) Classification Accuracy 
+
+Fig. 12 : Results of the Classification Model 
+
+Table 3 : Classification Model Results - Accuracy and Loss              
+
+> Classes Training Acc. Training Loss Validation Acc. Validation Loss Test Acc. Test Loss
+> 291 99.74% 0.16 95.79% 0.2564 81.8% 0.23 83 97% 0.17 92% 0.41 91% 0.3695
+
+Table 4 : Classification Model Results - Precision and Recall       
+
+> Classes Precision Recall
+> 291 0.8724 0.8052 83 0.9396 0.9125
+
+4.2.2 Translation Module 
+
+The ”PRED AVG SCORE” obtained was 0.3651, as shown in Table 5. We found that our system achieved a better BLEU Score (42.22) compared to the baseline system [1] as shown in Table 6. The study [10] notes that the lack of language resources results in distorted English phrases. Our evaluation of random samples is shown in Table 7 and Table 8. Springer Nature 2021 L ATEX template 
+
+HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 13 
+
+Table 5 : PRED AVG SCORE and PRED PPL Results   
+
+> PRED AVG SCORE PRED PPL
+> 0.3651 1.4407
+
+Table 6 : BLEU Score Results          
+
+> Model BLEU SCORE NLTK’s BLEU NLTK’s corpus BLEU sacreBLEU-BLEU
+> Wiesenbach, P. &Rie-zler, S. [1] 22.38 ---Proposed method 42.22 21.29 35.68 63.89
+
+Table 7 : Loss and Accuracy of Test Data for Translation Module    
+
+> Metric Value
+> Loss 0.3695 Accuracy 0.9177
+
+# 5 Conclusion 
+
+The proposed model represents a significant advancement in the field of Auto-matic Recognition and Translation of Egyptian Hieroglyphs to English. By integrating cutting-edge machine learning and computer vision techniques with a deep understanding of ancient Egyptian culture and history, this app provides a powerful and accessible tool for exploring hieroglyphics. 
+
+# Declarations Ethics approval and consent to participate Consent for publication 
+
+Not applicable. 
+
+# Competing interests 
+
+The authors declare that they have no competing interests. 
+
+# Authors’ contributions 
+
+All authors listed have made a substantial, direct, and intellectual contribution to the work and approved it for publication. Springer Nature 2021 L ATEX template 14 HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 
+
+Table 8 : Comparison of Target and Predicted Translations 
+
+The Target Translations The Predicted Translations 
+
+– are you not a man – has the house been prepared – the keeper of the diadem – reception of the tribute of a prince of punt – makes everyone laugh by his evil wrongdoing – like the sky’s clearing – and they put the barley in a sealed room – and justice was established in its place – who enters to report – so that his hens came to rest on the water – and was very frightened – are you not a man – is it the house has gone out – the keeper of the diadem – Ssp of the tribute of a prince of punt – makes everyone ,f by his evil wrongdoing – like the sky’s clearing – and they put the barley here in a room – while justice has pain in its place – upon reporting the collection – so that its xnn came to rest on the water – and was very frightened – as you wish that your city gods praise you – and forget worries – with a pedestal of silver – it is that there is fright in my body – who passes eternity – and the loved man for whom a city is founded – i didn’t know whether i was dead or alive – as commander of his army – then it is ground – under the majesty of – as you praise and as you love your city gods – and forget worries – and a pedestal of silver – this is what keeps her in my belly – who passes eternity – founded for the city of n – that i could distinguish life from me – on the commander of his army – then it is ground – under the majesty of 
+
+# Funding 
+
+Not applicable. 
+
+# Acknowledgements 
+
+Not applicable. 
+
+# Availability of data and materials 
+
+The data referenced in this article is openly and freely accessible via this link [19] 
+
+# References 
+
+[1] Wiesenbach, P., Riezler, S.: Multi-task modeling of phonographic lan-guages: Translating middle egyptian hieroglyphs. In: Proceedings of the 16th International Conference on Spoken Language Translation (2019) [2] Barucci, A., Cucci, C., Franci, M., Loschiavo, M., Argenti, F.: A deep learning approach to ancient egyptian hieroglyphs classification. IEEE Access 9, 123438–123447 (2021). https://doi.org/10.1109/access.2021. 3110082 [3] Franken, M., Van Gemert, J.C.: Automatic egyptian hieroglyph recog-nition by retrieving images as texts. In: Proceedings of the 21st ACM Springer Nature 2021 L ATEX template 
+
+HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 15 International Conference on Multimedia (2013). https://doi.org/10.1145/ 2502081.2502199 [4] Elnabawy, R.H., Elias, R., Salem, M.A.: Image based hieroglyphic char-acter recognition. In: 14th International Conference on Signal-Image Technology & Internet-Based Systems (SITIS). IEEE, ??? (2018). https: //doi.org/10.1109/sitis.2018.00016 [5] Guidi, T., Python, L., Forasassi, M., Cucci, C., Franci, M., Argenti, F., Barucci, A.: Egyptian hieroglyphs segmentation with convolutional neural networks. Algorithms 16 (2), 79 (2023). https://doi.org/10.3390/ a16020079 [6] Moustafa, R., Hesham, F., Hussein, S.A., Amr, B., Refaat, S., Shorim, N., Ghanim, T.M.: Hieroglyphs language translator using deep learning techniques (scriba). In: 2022 2nd International Mobile, Intelligent, and Ubiquitous Computing Conference (MIUCC) (2022). https://doi.org/10. 1109/miucc55081.2022.9781784 [7] Sobhy, A., Helmy, M., Khalil, M., Elmasry, S., Boules, Y., Negied, N.: An ai based automatic translator for ancient hieroglyphic language-from scanned images to english text. IEEE Access (2023) [8] Tang, Y., Peng, L., Xu, Q., Wang, Y., Furuhata, A.: Cnn based trans-fer learning for historical chinese character recognition. In: 12th IAPR Workshop on Document Analysis Systems (DAS), pp. 25–29. IEEE, ??? (2016). https://doi.org/10.1109/das.2016.52 [9] Al-Noori, A.H., Talib, M., Harbi, J.: The classification of ancient sumerian characters using convolutional neural network. (2020). 103770.pdf. https: //www.scitepress.org [10] Sobhy, A., Helmy, M., Khalil, M., Elmasry, S., Boules, Y., Negied, N.: An ai based automatic translator for ancient hieroglyphic language—from scanned images to english text, pp. 38796–38804. IEEE, ??? (2023). https: //doi.org/10.1109/ACCESS.2023.3267981 [11] Hieroglyphics. https://stock.adobe.com/eg/search?k=hieroglyphics [12] Egyptian Hieroglyphs. https://www.alamy.com/stock-photo/ egyptian-hieroglyphs.html?sortBy=relevant [13] Piankoff, A.: The Pyramid UNAs. Bollingen Series. Princeton Univ. Press, Princeton, NJ, USA (1969) [14] Rose, F.: Egyptian Translation (2020). https://github.com/fayrose/ EgyptianTranslation/tree/main Springer Nature 2021 L ATEX template 16 HieroGlyphTranslator: Automatic Translation of Hieroglyphs to English 
+
+[15] Hassanein, A.S., Mohammad, S., Sameer, M., Ragab, M.E.: A sur-vey on hough transform, theory, techniques and applications. ArXiv 
+
+abs/1502.02160 (2015) [16] Gong, X., Su, H., Xu, D., et al. : An overview of contour detection approaches. Int. J. Autom. Comput. 15 , 656–672 (2018). https://doi.org/ 10.1007/s11633-018-1117-z [17] He, K., Zhang, X., Ren, S., Sun, J.: Deep residual learning for image recognition. In: Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition, pp. 770–778 (2016) [18] Intersection of multitape transducers vs. cascade of binary transducers: The example of egyptian hieroglyphs transliteration. In: Proceedings of the 9th International Workshop on Finite State Methods and Natural Language Processing, pp. 74–82. Association for Computational Lin-guistics, Blois, France (2011). c ©2011 Association for Computational Linguistics [19] Dataset. https://github.com/mariamsk10/HieroGlyphTranslator.git
