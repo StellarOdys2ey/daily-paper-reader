@@ -1,0 +1,3205 @@
+HyperGPT: Toward Hyperspectral Image Understanding via Multimodal Large
+Language Models
+Mingzhen Xu1, Chunyao Wu1, Liqing Yang1, Dongchen Si1, Di Wang1,2,✉, Haonan Guo1,2,✉, Bo Du1,2,✉
+1Wuhan University
+2Zhongguancun Academy
+mingzhenxu@whu.edu.cn, d_wang@whu.edu.cn, haonan.guo@whu.edu.cn, dubo@whu.edu.cn
+Abstract
+Multimodal large language models (MLLMs) have made
+substantial advances in visual understanding and natural
+language interaction, but they make limited use of the rich
+spectral information in hyperspectral imagery (HSI). Exist-
+ing models cannot directly process HSI and typically rely
+on a three-channel input or a compressed spectral rep-
+resentation. Such adaptations weaken fine-grained spec-
+tral features and obscure their correspondence with spa-
+tial locations, thereby hindering accurate HSI interpreta-
+tion. We introduce HyperGPT, an MLLM for HSI under-
+standing, together with HyperInstruct (100,918 training QA
+pairs) and HyperBench (20,000 QA pairs).
+The dataset
+comprises 34 fine-grained task groups that assess mod-
+els’ abilities to interpret spectral characteristics, reason
+about scene semantics and spatial relationships, and in-
+fer material composition and abundance. HyperGPT treats
+HSIs as video data varying along the spectral-channel di-
+mension. It models spectral variation and spatial struc-
+ture through wavelength-aware spectral positional encod-
+ing, spectral-difference residual embeddings, and cross-
+spectral attention that preserves spatial correspondence.
+Experimental results show that HyperGPT outperforms ex-
+isting general-purpose and remote sensing MLLMs on both
+HyperBench and public benchmarks. Code will be released
+at https://github.com/Azhenmiddleblock/HyperGPT.git.
+1. Introduction
+Hyperspectral imagery (HSI) records densely sampled nar-
+rowband measurements at each spatial location.
+Its rich
+spectral information enables materials with similar visual
+appearances to be distinguished, supporting applications
+such as land-cover mapping [65, 67], environmental moni-
+toring [16], and material identification [2, 19].
+For a long time, most HSI research has focused on visual
+tasks such as classification, detection, and segmentation.
+Representative models, including SpectralFormer, Spectral-
+Figure 1. Limitations of MLLMs in HSI understanding. (a) Task-
+wise performance comparison on HyperBench. (b) Conventional
+HSI input processing limits spectral–spatial representation.
+GPT, and HyperSIGMA, have improved visual representa-
+tions by modeling spectral sequences and spectral–spatial
+relationships [22, 23, 52]. However, the downstream ap-
+plications of these models are largely defined by fixed task
+objectives and label spaces. This limits their ability to inter-
+pret HSI under different semantic conditions.
+Recent advances in multimodal large language models
+(MLLMs) have enabled visual observations to be inter-
+preted through natural-language interaction [1, 3, 4, 11, 12,
+1
+arXiv:2611.40521v1  [cs.CV]  30 Nov 2026
+
+
+29, 34, 47]. Remote sensing models have further extended
+these capabilities to scene understanding, region-level rea-
+soning, and multisensor analysis [27, 33, 41, 49, 62]. Nev-
+ertheless, most of these models reuse visual encoders pre-
+trained on three-channel imagery.
+Their input represen-
+tations are poorly aligned with the dense spectral struc-
+ture of HSI, limiting their performance on HSI under-
+standing tasks, as shown in Fig. 1(a).
+Existing adapta-
+tions typically convert HSI into RGB or PCA views, or di-
+vide its bands into three-channel groups for visual encod-
+ing [49, 63].
+Channel compression discards spectral in-
+formation, while group-wise encoding alone does not ex-
+plicitly capture wavelength-dependent relationships across
+groups. Consequently, it is difficult to ensure that spec-
+tral variations are correctly interpreted and associated with
+the correct spatial locations, as illustrated in Fig. 1(b). Us-
+ing MLLMs for these tasks therefore requires modeling
+mechanisms suited to the structure of HSIs. To this end,
+we propose HyperGPT, an MLLM designed for HSI un-
+derstanding.
+We treat HSIs as video data varying along
+the spectral-channel dimension and jointly encode neigh-
+boring bands. Spectral Difference Projection Embedding
+(SDPE) is used to emphasize response changes between ad-
+jacent spectral groups. Cross-spectral position-wise atten-
+tion (CSPA) modules at intervals in the feature extractor let
+distant spectral groups exchange information at the same
+spatial location. Spectral positional encodings (SPE) are
+computed from the representative wavelength of each spec-
+tral block. The encoded visual features are then mapped to
+the language model through a visual projection layer. To-
+gether, these components enable the model to relate spectral
+responses and spatial locations to natural language queries.
+Learning to answer questions from spectral-spatial fea-
+tures also requires suitable supervision. Conventional HSI
+datasets provide annotations for predefined visual tasks, but
+rarely connect observations with natural-language questions
+and answers [20, 65]. For example, SpectralEarth [7] has a
+large number of samples but includes only two types of vi-
+sual tasks. A few studies have begun to explore the con-
+struction of image-text data, which substantially expands
+the range of task types. Existing remote sensing language
+datasets mainly emphasize scene descriptions and spatial
+semantics [31, 35, 39, 53, 64]. HyperCap introduces pixel-
+level HSI text descriptions [13], while HM-Bench provides
+HSI question answering (QA) and a training-free evidence
+organization framework [63]. However, acquiring textual
+annotations for such datasets is complex and costly, which
+generally constrains sample size, and training datasets that
+enable MLLMs to systematically acquire hyperspectral do-
+main knowledge remain lacking. To this end, we construct
+HyperInstruct and HyperBench, an HSI QA training dataset
+and an evaluation benchmark for MLLMs, respectively. To-
+gether, they cover 34 fine-grained task groups across seven
+Figure 2. Illustration of the 34 HSI task categories.
+categories. Our contributions are as follows.
+• We propose HyperGPT, the first MLLM designed for HSI
+understanding, and treat HSIs as video data varying along
+the spectral dimension.
+By introducing SDPE, CSPA,
+and SPE, HyperGPT achieves improved spectral–spatial
+representation.
+This design supports diverse tasks and
+accommodates HSI from different sensors and at vary-
+ing scales, substantially expanding the range of tasks that
+MLLMs can address.
+• We construct HyperInstruct, a training dataset comprising
+100,918 HSI QA pairs, and HyperBench, a benchmark
+containing 20,000 QA pairs. They cover 7 task categories
+and 34 fine-grained task groups. These complementary
+resources support supervised training and comprehensive
+evaluation of HSI understanding capabilities.
+• Extensive experiments demonstrate that HyperInstruct
+and HyperBench address gaps in existing datasets for
+HSI understanding and broadens the range of applica-
+tions covered in evaluation, and show that HyperGPT per-
+forms well compared to existing general and remote sens-
+ing MLLMs on multiple HSI understanding tasks.
+2. HyperInstruct and HyperBench
+We construct HyperInstruct and HyperBench from 38 stan-
+dardized source datasets comprising 4,754 HSIs acquired
+across different sensors, spatial resolutions, and spectral
+ranges [6, 8–10, 14, 17, 18, 21, 25, 26, 32, 36, 37, 44,
+48, 51, 56–60, 65, 66]. We first collect HSIs and associ-
+ated metadata, including wavelengths, spatial annotations,
+temporal correspondences, reference spectra, and endmem-
+bers.
+Structured prompts and diverse sentence patterns
+2
+
+
+Table 1. Comparison of different HSI datasets.
+Dataset
+Tasks
+Visual
+Text
+Samples
+Hyper-Seg [30]
+1
+✓
+✗
+41,900
+SpectralEarth [7]
+2
+✓
+✗
+538,974
+WHU-OHS [28]
+1
+✓
+✗
+7,795
+HSOD-BIT-V2 [45]
+1
+✓
+✗
+500
+HyperCOD [5]
+1
+✓
+✗
+350
+HM-Bench [63]
+13
+✓
+✓
+19,337
+HyperCap [13]
+2
+✓
+✓
+21,237
+HyperImageNet [61]
+2
+✓
+✗
+26,084
+NLCD-hypercaption [55]
+2
+✓
+✓
+15,000
+Ours
+34
+✓
+✓
+120,918
+and expressions were designed for different tasks. Task-
+specific questions and answer options were then gener-
+ated with GPT-6.1 assistance. Correct answers were de-
+termined from source annotations or reproducible compu-
+tational rules. Quality control includes automated consis-
+tency checks, statistical audits, and manual sampling in-
+spections involving ten invited domain experts. The result-
+ing datasets contain 100,918 training QA pairs (HyperIn-
+struct) and 20,000 benchmark QA pairs (HyperBench). Fur-
+ther details of data collection, QA generation, and quality
+control are provided in the Appendix.
+HyperBench organizes 34 fine-grained task groups into
+7 categories, as shown in Fig. 2. Spectral curve analysis ex-
+amines spectral signatures and their variations, while spa-
+tial semantic understanding focuses on scene content and
+spatial relationships. Object instance analysis addresses the
+properties of individual objects.
+Change detection com-
+pares bi-temporal observations, whereas anomaly detection
+focuses on identifying unusual spectral or spatial responses.
+Reference spectrum retrieval matches observed spectra with
+reference signatures, and spectral unmixing analysis ex-
+amines material composition using endmember informa-
+tion. These tasks share an evidence-grounded choice format
+but differ in their required spectral, spatial, temporal, and
+material-related information. Together, they provide a uni-
+fied framework for evaluating different aspects of HSI un-
+derstanding. A comparison with existing datasets is shown
+in Table 1. Our dataset is distinguished by its comprehen-
+sive task coverage, containing nearly three times as many
+tasks as the most task-diverse existing dataset. It includes
+HSI knowledge in both visual and textual forms, and its
+number of samples is approximately six times that of other
+image-text datasets. More importantly, it is the first dataset
+to support both HSI question-answering training and evalu-
+ation.
+3. Method
+HyperGPT aims to predict answers based on hyperspectral
+observations, natural-language questions, and task-specific
+auxiliary information. Built upon the pretrained Qwen3.5
+MLLM [46], HyperGPT follows a unified pipeline from ob-
+servation processing to answer prediction. Inputs are orga-
+nized according to the query, with Spectral Difference Pro-
+jection Embedding (SDPE) enhancing their initial represen-
+tations. Cross-Spectral Position-wise Attention (CSPA) is
+interleaved within the vision Transformer to progressively
+extract spectral-spatial features while preserving spatial cor-
+respondence. Wavelength-aware positional information is
+incorporated into both visual feature interaction and lan-
+guage reasoning. Finally, the visual features, auxiliary spec-
+tral information, and question text are assembled into a uni-
+fied sequence, and the model is jointly fine-tuned using an-
+swer supervision, as shown in Fig. 3.
+3.1. Input Organization and SDPE
+Let X ∈RH×W ×B denote an HSI with spatial dimensions
+H × W and B spectral bands. To preserve the original
+spectral measurements while reusing the pretrained visual
+encoder, we organize the HSI as a sequence of pseudo-
+frames along the spectral dimension. Following the original
+band order, every three consecutive bands form a channel
+pseudo-frame. Two adjacent pseudo-frames are then paired
+into a spectral block and jointly processed by the two-frame
+patch embedding. Each spectral block thus contains up to
+six original bands, yielding G = ⌈B/6⌉spectral blocks.
+This organization reuses the pretrained visual input inter-
+face without compressing the spectra into three PCA chan-
+nels or performing frame subsampling or spectral resam-
+pling. Missing channels or pseudo-frames in the final spec-
+tral block are padded by replication to match the required
+input dimensions.
+A separate band-validity mask distin-
+guishes original spectral values from replicated values.
+The pretrained patch projection aggregates local obser-
+vations but does not explicitly model spectral differences.
+SDPE therefore adds a residual derived from local spectral
+variations.
+Let P (0)
+g,c,s and P (1)
+g,c,s denote the correspond-
+ing spatial patches in the two pseudo-frames of spectral
+block g, after the backbone’s channel-wise normalization.
+Here, c ∈{1, 2, 3} indexes the channels, s indexes spatial
+patches, and σc is the normalization standard deviation of
+channel c. The spectral difference is computed as
+δg,c,s =
+
+
+
+
+
+σc
+
+P (1)
+g,c,s −P (0)
+g,c,s
+
+dg,c
+,
+mg,c = 1,
+0,
+mg,c = 0.
+(1)
+Here, mg,c = 1 only when both channels correspond to
+valid, non-padded bands. For physical wavelength coor-
+dinates, their wavelength difference must also be positive.
+The normalization factor is defined as
+3
+
+
+Figure 3. Overall architecture of HyperGPT. The HSI is organized into three-band pseudo-frames and paired spectral blocks. Shared patch
+embedding and SDPE initialize the visual tokens; interleaved CSPA layers exchange information across spectral blocks at matching spatial
+positions. Wavelength-derived spectral positions are passed to cross-spectral attention and multimodal positional encoding.
+dg,c =
+
+
+
+max(∆λg,c, 1 nm)
+10 nm
+,
+physical wavelengths,
+1,
+band indices only,
+∆λg,c = λ(1)
+g,c −λ(0)
+g,c.
+(2)
+The wavelength differences are calculated from the orig-
+inal, unrounded metadata. Corresponding channels in the
+two pseudo-frames are separated by three positions in the
+original band sequence. Multiplication by σc restores the
+response-difference scale before channel-wise normaliza-
+tion. For index-only inputs, the response differences are
+used without wavelength normalization.
+Let Pg,s stack the two normalized three-channel patches,
+and let δg,s stack their three channel-wise difference
+patches. To account for incomplete spectral blocks, we de-
+fine ρg =
+1
+3
+P3
+c=1 mg,c as the fraction of valid channel
+pairs and use it to scale the SDPE residual. The initial visual
+embedding is
+h(0)
+g,s = Epatch(Pg,s) + esp
+s
++ ρgW up
+D GELU
+ LN
+ W down
+D
+vec(δg,s)
+
+.
+(3)
+Here, Epatch is the pretrained patch embedding layer, and
+esp
+s is the spatial positional embedding inherited from the
+backbone. The difference patches are flattened and passed
+through a bottleneck projection, LayerNorm, and GELU be-
+fore being projected back to the visual hidden dimension.
+W up
+D is initialized to zero, so SDPE initially preserves the
+pretrained feature pathway. Its contribution is subsequently
+learned through question-answering supervision.
+3.2. Visual Encoding with CSPA
+SDPE captures local spectral variations, but distinguishing
+different objects also requires modeling response relation-
+ships across more distant wavelengths. To establish these
+relationships progressively during visual feature extraction,
+we insert CSPA after selected layers of the pretrained vi-
+sion transformer [15]. Let Tℓdenote the ℓ-th original vision
+transformer layer and Cℓthe subsequent spectral adaptation
+module. This visual encoding process is formulated as
+H(ℓ) = Cℓ
+
+Tℓ
+
+H(ℓ−1)
+.
+(4)
+The original vision transformer layers retain the back-
+bone's spatial modeling and positional encoding mecha-
+nisms, while CSPA enables interactions across spectral
+blocks at corresponding spatial positions.
+These opera-
+tions alternately update the same feature grid, progressively
+integrating local spectral variations with broader spectral-
+spatial relationships. The local spectral information intro-
+duced by SDPE can therefore propagate through the vi-
+sual encoder, while CSPA establishes interactions across a
+broader wavelength range at different feature depths.
+For a fixed spatial position s, we collect the features of
+all G spectral blocks into Hs = [h1,s, . . . , hG,s]⊤. CSPA
+first normalizes and projects these features into a lower-
+4
+
+
+dimensional space, then generates the queries, keys, and
+values for multi-head attention:
+ug,s = GELU
+ W down
+C
+LN(hg,s)
+
+,
+[qg,s, kg,s, vg,s] = Wqkvug,s.
+(5)
+To account for wavelength separations between spectral
+blocks in attention computation, we apply spectral rotary
+positional encoding to the queries and keys.
+Let ξg de-
+note the spectral coordinate of block g, and let R(ξg) denote
+its rotation operator, as defined in Sec. 3.3. The projected
+queries, keys, and values are split into nh attention heads.
+For head a, the attention weights are computed as
+eq(a)
+i,s = R(ξi)q(a)
+i,s ,
+ek(a)
+j,s = R(ξj)k(a)
+j,s ,
+A(s,a)
+ij
+= softmaxj
+
+
+
+
+eq(a)
+i,s
+⊤ek(a)
+j,s
+√dh
+
+
+.
+(6)
+Here, i, j ∈{1, . . . , G} index the query and key spectral
+blocks, respectively, and dh is the dimension of each atten-
+tion head. At each spatial position s, each spectral block
+attends to all G spectral blocks. The head outputs are con-
+catenated, projected back to the visual hidden dimension,
+and added through a residual connection:
+h′
+i,s = hi,s+W up
+C
+
+Concatnh
+a=1
+
+
+G
+X
+j=1
+A(s,a)
+ij
+v(a)
+j,s
+
+
+
+. (7)
+This operation enables feature interactions across differ-
+ent wavelength ranges at the same spatial position, while
+preserving the spatial association and spectral block order
+of each output token.
+3.3. Spectral Positional Encoding
+Spectral band indices indicate sampling order but do not
+provide consistent physical wavelength information across
+sensors.
+The same band index may correspond to dif-
+ferent wavelengths, while variations in sampling intervals
+also affect spectral distances. To address these differences,
+we construct spectral coordinates from original wavelength
+metadata and incorporate them into both cross-spectral at-
+tention in the visual encoder and multimodal positional
+encoding in the language model. Although both mecha-
+nisms derive positions from the same valid spectral bands,
+they serve different purposes:
+the former incorporates
+wavelength differences between spectral blocks into cross-
+spectral attention, whereas the latter specifies the spectral
+positions of visual evidence passed to the language model.
+Let Bg denote the band slots of spectral block g, and
+let vb indicate whether a slot contains a valid, non-padded
+measurement. Let b denote its one-based native band index.
+When physical wavelength metadata are available, λb de-
+notes the corresponding wavelength. Let ¯λg and ¯bg denote
+the mean wavelength and mean native band index over valid
+measurements in block g, respectively. The integer spectral
+position pg is computed as follows:
+¯λg =
+P
+b∈Bg vbλb
+P
+b∈Bg vb
+,
+¯bg =
+P
+b∈Bg vbb
+P
+b∈Bg vb
+,
+pg =
+
+
+
+ ¯λg
+1 nm + 0.5
+
+,
+physical wavelengths,
+κ +
+¯bg + 0.5
+
+,
+band indices only,
+κ = 16384.
+(8)
+Here, κ = 16384 is a fixed offset applied to index-based
+positions to distinguish them from wavelength-based posi-
+tions. The mean wavelength is evaluated only when phys-
+ical wavelength metadata are available. Replicated chan-
+nels, replicated pseudo-frames, and invalid bands are ex-
+cluded from both means. All physical wavelength positions
+use the same 1 nm scale, without normalization by each
+data source’s wavelength range. Integer quantization af-
+fects only the positional coordinates. SDPE continues to use
+the original, unrounded wavelengths. The offset κ separates
+index-based positions from physical wavelength positions;
+it does not represent a physical wavelength.
+For CSPA, the spectral phase coordinate is defined as
+ξg =
+(
+pg/10,
+physical wavelengths,
+pg −κ,
+band indices only.
+(9)
+Spectral rotary positional encoding (RoPE) [50] rotates
+adjacent pairs of query and key dimensions. For an attention
+head of dimension dh, the rotation operator is
+R(ξ) = diag
+ R0(ξ), . . . , Rdh/2−1(ξ)
+
+,
+Rr(ξ) =
+cos(ξωr)
+−sin(ξωr)
+sin(ξωr)
+cos(ξωr)
+
+,
+ωr = θ−2r/dh,
+θ = 10000.
+(10)
+The value vectors remain unchanged.
+The attention
+scores in Eq. (6) therefore depend on both spectral content
+and coordinate differences.
+On the language side, we reuse the backbone’s multi-
+modal rotary positional encoding interface [3, 4, 46]. Only
+the original temporal coordinate is replaced with pg. The
+height and width coordinates generated by the backbone are
+5
+
+
+retained. After spatial merging, the three-axis position of a
+visual token is
+pLLM
+g,s
+=
+ pg, ph,base
+g,s
+, pw,base
+g,s
+
+.
+(11)
+Here, s indexes the spatially merged visual tokens, and the
+superscript base denotes positions inherited from the back-
+bone. Spatial merging preserves the spectral block identity
+of each token.
+3.4. Sequence Construction and QA Training
+After SDPE and the interleaved visual and spectral encod-
+ing stages, the final visual features H(L)are processed by
+the backbone's spatial merger M. This module aggregates
+neighboring spatial patches and projects them into the lan-
+guage model's hidden dimension while preserving the spec-
+tral block order:
+Z = M
+
+H(L)
+∈RNv×dLLM.
+(12)
+Here, Nv is the number of visual tokens after spatial merg-
+ing, and dLLM denotes the hidden dimension of the lan-
+guage model. The question, all answer options, publicly
+available query conditions, and necessary geometric infor-
+mation are processed by the text embedding layer.
+The
+visual features are inserted into their corresponding visual
+placeholder positions.
+For a batch of N examples, let Cn and yn denote the
+multimodal context and target answer sequence of example
+n, and An its valid answer-token positions, including the
+end-of-sequence marker. The autoregressive cross-entropy
+loss is normalized by the total number of supervised tokens:
+LQA = −
+1
+PN
+n=1 |An|
+N
+X
+n=1
+X
+t∈An
+log pθ (yn,t | Cn, yn,<t) .
+(13)
+Only answer tokens and end-of-sequence markers are
+included in the loss computation and normalization. For
+multiple-choice question answering, the target sequence
+consists of the correct option identifier and its associated
+text, allowing supervision to constrain both option selection
+and answer semantics.
+4. Experiments
+Experiments are conducted to address three research ques-
+tions: (1) Can the proposed HyperInstruct and HyperBench
+provide a domain-specific knowledge foundation for HSI
+understanding? (2) Does HyperGPT outperform existing
+MLLMs in HSI understanding? (3) Do the proposed strate-
+gies and architectural components improve the model's un-
+derstanding of HSI? Consistent input protocols and evalua-
+tion criteria are first established to compare different mod-
+els on HyperBench, with supervision for domain-specific
+training provided by HyperInstruct. We then conduct abla-
+tion studies to assess the contributions of individual com-
+ponents. In addition, we evaluate HyperGPT on an existing
+public HSI benchmark to examine its cross-benchmark per-
+formance. Finally, we present representative QA examples
+to illustrate the behavior of HyperGPT.
+4.1. Experimental Settings
+Model Implementation and Training Configuration
+We develop HyperGPT in two variants, HyperGPT-2B and
+HyperGPT-4B, based on the pretrained Qwen3.5.
+The
+CSPA modules are inserted after the 6th, 12th, 18th, and
+24th layers of the 24-layer visual encoder.
+The original
+weights of both the visual and language backbones are
+frozen, while SDPE, CSPA, the visual merger, and the nec-
+essary numerical input interface parameters are jointly op-
+timized. LoRA [24] is applied to the language layers for
+parameter-efficient adaptation. LoRA is configured with a
+rank of 16, a scaling parameter of 32, and a dropout rate of
+0.05. Optimization uses AdamW [38] with a warmup phase
+followed by cosine learning rate decay.
+Comparison Methods and Input Protocols
+HyperGPT
+is compared with general-purpose and remote sensing
+MLLMs. The general-purpose models include Qwen3.5-
+2B and Qwen3.5-4B [46], Qwen3-VL-2B [3], InternVL3.5-
+4B-HF [54], MiniCPM-V-4.7-1B [43], and SmolVLM2-
+2.2B [40].
+The remote sensing MLLMs are GeoChat-
+7B [27] and EarthDial-4B-MS [49]. For direct evaluation
+of frozen models, only deterministic input transformations
+and message-format adaptations are applied. Models sup-
+porting video or multiple images receive ordered three-band
+groups.
+GeoChat receives three-channel PCA images to
+fit its single-image interface, while EarthDial-4B-MS fol-
+lows its original three-band group encoding and average-
+fusion configuration. In addition to frozen-model compar-
+isons, we include two supervised fine-tuning methods built
+upon Qwen3.5-2B and InternVL3.5-4B, respectively, both
+adopting EarthDial-style grouped feature fusion [49]. Sam-
+ples exceeding a model’s context are skipped and are not
+counted as correct predictions.
+Evaluation Metrics
+We use choice accuracy over all test
+questions as the primary evaluation metric. Let N denote
+the total number of test questions, yi the ground-truth an-
+swer option, and ˆyi the predicted option parsed according
+to a unified evaluation protocol. Accuracy is calculated as
+Accall = 100
+N
+N
+X
+i=1
+1[ˆyi = yi] .
+(14)
+Here, 1[·] is the indicator function, which equals 1 if the
+condition holds and 0 otherwise.
+6
+
+
+Table 2. Overall and task-wise accuracy (%) on HyperBench with different models.
+Method
+Overall
+Spectral
+curve
+Semantic
+space
+Object
+instance
+Change
+detection
+Anomaly
+detection
+Reference
+retrieval
+Spectral
+unmixing
+MLLMs (Direct Evaluation)
+Qwen3.5-2B
+26.56
+25.89
+24.26
+23.68
+20.67
+40.82
+29.24
+23.88
+Qwen3.5-4B
+28.29
+29.18
+26.00
+27.85
+28.00
+31.83
+32.69
+26.22
+Qwen3-VL-2B
+29.97
+26.85
+26.57
+38.79
+31.85
+32.66
+44.47
+27.08
+InternVL3.5-4B
+30.05
+28.40
+23.41
+40.28
+33.53
+35.47
+46.29
+25.22
+MiniCPM-V-4.7-1B
+26.07
+24.74
+24.60
+26.60
+22.96
+32.24
+32.79
+24.82
+SmolVLM2-2.2B
+14.44
+12.90
+11.37
+27.61
+0.00
+34.18
+0.00
+0.00
+GeoChat-7B
+15.35
+14.00
+10.70
+31.66
+0.00
+36.53
+0.00
+0.00
+EarthDial-4B-MS
+29.31
+26.13
+25.67
+29.80
+36.66
+36.07
+54.82
+25.15
+MLLMs (Supervised Fine-tuning)
+Qwen3.5-2B
+49.31
+70.54
+37.30
+47.77
+20.67
+44.14
+69.75
+19.61
+InternVL3.5-4B
+57.89
+80.67
+42.17
+55.22
+45.79
+49.54
+75.33
+35.36
+HyperGPT
+HyperGPT-2B
+62.99
+(↑13.68)
+75.79
+(↑5.25)
+55.64
+(↑18.34)
+64.45
+(↑16.68)
+48.32
+(↑27.65)
+57.01
+(↑12.87)
+81.93
+(↑12.18)
+39.89
+(↑20.28)
+HyperGPT-4B
+68.74
+(↑19.43)
+76.46
+(↑5.92)
+63.30
+(↑26.00)
+78.54
+(↑30.77)
+56.73
+(↑36.06)
+65.87
+(↑21.73)
+78.17
+(↑8.42)
+46.03
+(↑26.42)
+Highest score
+Second-highest score
+↑/ ↓: score-point gain / drop relative to the Qwen3.5-2B with supervised fine-tuning.
+4.2. Comparative Experiments
+We evaluate 8 comparison methods, including 6 general-
+purpose and 2 remote sensing MLLMs.
+Table 2 shows
+that most frozen MLLMs achieve approximately 30% accu-
+racy. SmolVLM2 and GeoChat cannot fully process some
+inputs because of context-length constraints, further reduc-
+ing their overall accuracy.
+Fine-tuning Qwen3.5-2B and
+InternVL3.5-4B with grouped feature fusion on HyperIn-
+struct improves accuracy by 22.75 and 27.84 percentage
+points, respectively, indicating the value of HyperInstruct.
+After
+supervised
+fine-tuning,
+HyperGPT-2B
+and
+HyperGPT-4B achieve accuracies of 62.99% and 68.74%,
+respectively.
+These represent improvements of 36.43
+and 40.45 percentage points over their corresponding
+pretrained Qwen3.5 baselines.
+Compared with the fine-
+tuned Qwen3.5-2B baseline using grouped feature fusion,
+HyperGPT-2B further improves overall accuracy by 13.68
+percentage points and outperforms it across all seven task
+categories.
+HyperGPT-4B also exceeds the fine-tuned
+InternVL3.5-4B by 10.85 percentage points overall. These
+results demonstrate the effectiveness of explicit spectral-
+spatial modeling for HSI understanding tasks over grouped
+feature aggregation.
+4.3. Ablation Studies
+We conduct ablation studies on HyperGPT-2B to evaluate
+the contributions of its hyperspectral image input organi-
+zation strategy, spectral positional encoding (SPE), SDPE,
+and CSPA, as shown in Table 3.
+Compared with inde-
+pendent three-channel encoding and representation fusing,
+video-like input organization improves overall accuracy
+Table 3. Ablation results (accuracy, %) on HyperBench.
+Method
+SPE
+SDPE
+CSPA
+Overall
+Qwen3.5-2B
+–
+–
+–
+49.31
+HyperGPT-2B
+–
+–
+–
+57.93(+8.62)
+HyperGPT-2B
+✓
+–
+–
+60.30(+10.99)
+HyperGPT-2B
+✓
+✓
+–
+61.47(+12.16)
+HyperGPT-2B
+✓
+–
+✓
+61.57(+12.26)
+HyperGPT-2B
+–
+✓
+✓
+61.71(+12.40)
+HyperGPT-2B
+✓
+✓
+✓
+62.99(+13.68)
+from 49.31% to 57.93%, demonstrating the benefit of joint
+spectral sequence modeling. Incorporating SPE further in-
+creases accuracy to 60.30%, while adding SDPE or CSPA
+yields 61.47% and 61.57%, respectively. The full model
+achieves 62.99%, outperforming the video-like input base-
+line by 5.06 percentage points. These results demonstrate
+the complementary contributions of the proposed compo-
+nents. More detailed analyses are provided in the Appendix.
+4.4. Cross-Benchmark Evaluation on HM-Bench
+To evaluate zero-shot generalization, we further assess Hy-
+perGPT against competitive methods from Table 2 on the
+external HM-Bench benchmark [63], which differs from
+HyperBench in task definitions, image patch scales, and
+evidence organization.
+As shown in Fig. 5, HyperGPT-
+4B achieves the highest overall accuracy of 43.03%, cor-
+rectly answering approximately 255 and 493 more ques-
+tions than Qwen3.5-4B and InternVL3.5-4B, respectively.
+Notably, HyperGPT-2B achieves 37.74% accuracy, surpass-
+7
+
+
+Figure 4. Qualitative results of HyperGPT on representative HSI understanding tasks.
+Figure 5. Overall choice accuracy (%) results on HM-Bench.
+ing its pretrained backbone Qwen3.5-2B by 11.77 percent-
+age points, as well as Qwen3-VL-2B and MiniCPM-V-4.7-
+1B by 0.98 and 3.29 percentage points, respectively. These
+results demonstrate the strong generalization of HyperGPT
+to unseen HSI datasets.
+4.5. Qualitative Analysis of HSI Understanding
+Representative tasks from the seven major task families are
+visualized in Fig. 4 to illustrate HyperGPT’s HSI under-
+standing capabilities.
+In the spectral analysis examples,
+HyperGPT locates the maximum response within a speci-
+fied wavelength interval and recognizes the overall shape
+of a spectral curve despite local fluctuations. In the spatial
+understanding examples, it distinguishes anomalous pix-
+els from the background, localizes and counts target ob-
+jects, and determines the relative direction between land-
+cover classes. It also identifies regions where changes oc-
+cur between paired observations. Given a reference spec-
+trum, HyperGPT identifies the matching region within the
+query area. For material composition analysis, it ranks can-
+didate locations by the abundance of the target material in
+mixed spectra. These examples illustrate how HyperGPT
+uses spectral and spatial evidence to answer questions un-
+der different semantic conditions. Additional visualizations
+are provided in the Appendix.
+5. Conclusion
+We present HyperInstruct, the first QA training dataset for
+hyperspectral image understanding, together with Hyper-
+Bench, the hyperspectral QA benchmark with the most
+comprehensive task coverage to date. They provide 120,918
+QA pairs and cover 7 task categories and 34 fine-grained
+task groups, enabling models to learn and evaluate diverse
+HSI understanding capabilities within a unified question an-
+swering framework.
+Building upon these resources, we
+introduce HyperGPT, the first multimodal large language
+model designed for hyperspectral image understanding, to
+address the challenges of modeling hyperspectral observa-
+tions for natural-language question answering. Compara-
+tive experiments, ablation studies and zero-shot evaluations
+demonstrate the effectiveness of HyperGPT from multiple
+perspectives.
+Based on these experimental findings, we
+draw two main conclusions: (1) HyperInstruct and Hyper-
+Bench provide complementary resources for acquiring and
+evaluating domain-specific knowledge of hyperspectral im-
+8
+
+
+ages, supporting multimodal large language models in HSI
+understanding. (2) By jointly modeling spectral-spatial rep-
+resentations, HyperGPT learns hyperspectral-specific fea-
+tures and generally outperforms existing multimodal large
+language models across diverse hyperspectral understand-
+ing tasks. Overall, our approach provide a strong data and
+modeling foundation for natural-language question answer-
+ing with hyperspectral obserbatioins.
+References
+[1] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine
+Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Men-
+sch, Katherine Millican, Malcolm Reynolds, Roman Ring,
+Eliza Rutherford, Serkan Cabi, Tengda Han, Zhitao Gong,
+Sina Samangooei, Marianne Monteiro, Jacob L Menick,
+Sebastian Borgeaud, Andy Brock, Aida Nematzadeh, Sa-
+hand Sharifzadeh, Mikołaj Bi´nkowski, Ricardo Barreira,
+Oriol Vinyals, Andrew Zisserman, and Kar´en Simonyan.
+Flamingo: A visual language model for few-shot learning. In
+Advances in Neural Information Processing Systems, pages
+23716–23736, 2022. 1
+[2] Saeid Asadzadeh, Xiaodong Zhou, and Sabine Chabrillat.
+Assessment of the spaceborne EnMAP hyperspectral data
+for alteration mineral mapping: A case study of the Reko
+Diq porphyry Cu Au deposit, pakistan. Remote Sensing of
+Environment, 314:114389, 2024. 1
+[3] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui
+Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao,
+Chunjiang Ge, Wenbin Ge, Zhifang Guo, Qidong Huang,
+Jie Huang, Fei Huang, Binyuan Hui, Shutong Jiang, Zhao-
+hai Li, Mingsheng Li, Mei Li, Kaixin Li, Zicheng Lin, Jun-
+yang Lin, Xuejing Liu, Jiawei Liu, Chenglong Liu, Yang Liu,
+Dayiheng Liu, Shixuan Liu, Dunjie Lu, Ruilin Luo, Chenxu
+Lv, Rui Men, Lingchen Meng, Xuancheng Ren, Xingzhang
+Ren, Sibo Song, Yuchong Sun, Jun Tang, Jianhong Tu, Jian-
+qiang Wan, Peng Wang, Pengfei Wang, Qiuyue Wang, Yux-
+uan Wang, Tianbao Xie, Yiheng Xu, Haiyang Xu, Jin Xu,
+Zhibo Yang, Mingkun Yang, Jianxin Yang, An Yang, Bowen
+Yu, Fei Zhang, Hang Zhang, Xi Zhang, Bo Zheng, Humen
+Zhong, Jingren Zhou, Fan Zhou, Jing Zhou, Yuanzhi Zhu,
+and Ke Zhu. Qwen3-VL technical report. arXiv preprint
+arXiv:2511.21631, 2025. 1, 5, 6, 23
+[4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin
+Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun
+Tang, Humen Zhong, Yuanzhi Zhu, Mingkun Yang, Zhao-
+hai Li, Jianqiang Wan, Pengfei Wang, Wei Ding, Zheren
+Fu, Yiheng Xu, Jiabo Ye, Xi Zhang, Tianbao Xie, Zesen
+Cheng, Hang Zhang, Zhibo Yang, Haiyang Xu, and Jun-
+yang Lin.
+Qwen2.5-VL technical report.
+arXiv preprint
+arXiv:2502.13923, 2025. 1, 5
+[5] Shuyan Bai, Tingfa Xu, Peifu Liu, Yuhao Qiu, Huiyan Bai,
+Huan Chen, Yanyan Peng, and Jianan Li.
+HyperCOD:
+The first challenging benchmark and baseline for hyper-
+spectral camouflaged object detection.
+In Proceedings of
+the AAAI Conference on Artificial Intelligence, pages 2363–
+2371, 2026. 3
+[6] Marion F. Baumgardner, Larry Biehl, and David A. Land-
+grebe. 220 band AVIRIS hyperspectral image data set: June
+12, 1992 Indian Pine Test Site 3. Purdue University Research
+Repository, 2015. 2, 13
+[7] Nassim Ait Ali Braham, Conrad M. Albrecht, Julien Mairal,
+Jocelyn Chanussot, Yi Wang, and Xiao Xiang Zhu. Spec-
+tralEarth: Training hyperspectral foundation models at scale.
+IEEE Journal of Selected Topics in Applied Earth Observa-
+tions and Remote Sensing, 18:16780–16797, 2025. 2, 3
+[8] Yi Cen, Lifu Zhang, Xia Zhang, Yueming Wang, Wenchao
+Qi, Senlin Tang, and Peng Zhang. Aerial hyperspectral re-
+mote sensing application dataset in XiongAn (Matiwan Vil-
+lage) of Hebei Province of China. Global Change Research
+Data Publishing & Repository, 2021. 2, 13
+[9] Ayan Chakrabarti and Todd Zickler. Statistics of real-world
+hyperspectral images. In Proceedings of the IEEE Confer-
+ence on Computer Vision and Pattern Recognition, pages
+193–200, 2011.
+[10] Long Chen, Jing Wu, Yifan Xie, Erxue Chen, and Xiaoli
+Zhang.
+Discriminative feature constraints via supervised
+contrastive learning for few-shot forest tree species classifi-
+cation using airborne hyperspectral images. Remote Sensing
+of Environment, 295:113710, 2023. 2, 13
+[11] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen,
+Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu,
+Lewei Lu, Bin Li, Ping Luo, Tong Lu, Yu Qiao, and Jifeng
+Dai.
+InternVL: Scaling up vision foundation models and
+aligning for generic visual-linguistic tasks. In Proceedings
+of the IEEE/CVF Conference on Computer Vision and Pat-
+tern Recognition, pages 24185–24198, 2024. 1
+[12] Wenliang Dai, Junnan Li, Dongxu Li, Anthony Tiong, Junqi
+Zhao, Weisheng Wang, Boyang Li, Pascale N Fung, and
+Steven Hoi. InstructBLIP: Towards general-purpose vision-
+language models with instruction tuning.
+In Advances
+in Neural Information Processing Systems, pages 49250–
+49267, 2023. 1
+[13] Aryan Das, Tanishq Rachamalla, Pravendra Singh, Koushik
+Biswas, Vinay Kumar Verma, Salvador Garcia, Antonio
+Plaza, and Swalpa Kumar Roy. HyperCap: A hyperspec-
+tral land-cover captioning dataset for vision–language mod-
+els. IEEE Geoscience and Remote Sensing Magazine, 14(5):
+8–24, 2026. 2, 3
+[14] Christian Debes, Andreas Merentitis, Roel Heremans, Jur-
+gen Hahn, Nikolaos Frangiadakis, Tim van Kasteren, Wen-
+zhi Liao, Rik Bellens, Aleksandra Pizurica, Sidharta Gau-
+tama, Wilfried Philips, Saurabh Prasad, Qian Du, and Fabio
+Pacifici. Hyperspectral and LiDAR data fusion: Outcome
+of the 2013 GRSS Data Fusion Contest. IEEE Journal of
+Selected Topics in Applied Earth Observations and Remote
+Sensing, 7(6):2405–2418, 2014. 2, 13
+[15] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov,
+Dirk Weissenborn, Xiaohua Zhai, Thomas Unterthiner,
+Mostafa Dehghani, Matthias Minderer, Georg Heigold, Syl-
+vain Gelly, Jakob Uszkoreit, and Neil Houlsby. An image is
+worth 16x16 words: Transformers for image recognition at
+scale. In International Conference on Learning Representa-
+tions, 2021. 4
+9
+
+
+[16] Riley M. Duren, Andrew K. Thorpe, Kelsey T. Foster, Talha
+Rafiq, Francesca M. Hopkins, Vineet Yadav, Brian D. Bue,
+David R. Thompson, Stephen Conley, Nadia K. Colombi,
+Christian Frankenberg, Ian B. McCubbin, Michael L. East-
+wood, Matthias Falk, Jorn D. Herner, Bart E. Croes,
+Robert O. Green, and Charles E. Miller. California’s methane
+super-emitters. Nature, 575(7781):180–184, 2019. 1
+[17] Hang Fu, Genyun Sun, Li Zhang, Aizhu Zhang, Jinchang
+Ren, Xiuping Jia, and Feng Li. Three-dimensional singular
+spectrum analysis for precise land cover classification from
+UAV-borne hyperspectral benchmark datasets. ISPRS Jour-
+nal of Photogrammetry and Remote Sensing, 203:115–134,
+2023. 2, 13
+[18] Paul Gader, Alina Zare, Ryan Close, Jen Aitken, and Grady
+Tuell. MUUFL Gulfport hyperspectral and LiDAR airborne
+data set.
+Technical Report REP-2013-570, University of
+Florida, 2013. 2, 13
+[19] Alexander F. H. Goetz, Gregg Vane, Jerry E. Solomon, and
+Barrett N. Rock.
+Imaging spectrometry for earth remote
+sensing. Science, 228(4704):1147–1153, 1985. 1
+[20] Jon Guti´errez-Zaballa, Koldo Basterretxea, Javier Echanobe,
+M. Victoria Mart´ınez, and Unai Mart´ınez-Corral. HSI-Drive
+v2.0: More data for new challenges in scene understanding
+for autonomous driving. In Proceedings of the IEEE Sympo-
+sium Series on Computational Intelligence, pages 207–214,
+2023. 2
+[21] Xiao He, Chang Tang, Xinwang Liu, Wei Zhang, Kun Sun,
+and Jiangfeng Xu. Object detection in hyperspectral image
+via unified spectral–spatial feature aggregation. IEEE Trans-
+actions on Geoscience and Remote Sensing, 61:1–13, 2023.
+2, 13
+[22] Danfeng Hong, Zhu Han, Jing Yao, Lianru Gao, Bing Zhang,
+Antonio Plaza, and Jocelyn Chanussot. SpectralFormer: Re-
+thinking hyperspectral image classification with transform-
+ers. IEEE Transactions on Geoscience and Remote Sensing,
+60:1–15, 2022. 1
+[23] Danfeng Hong, Bing Zhang, Xuyang Li, Yuxuan Li, Chenyu
+Li, Jing Yao, Naoto Yokoya, Hao Li, Pedram Ghamisi, Xiup-
+ing Jia, Antonio Plaza, Paolo Gamba, Jon Atli Benediktsson,
+and Jocelyn Chanussot. SpectralGPT: Spectral remote sens-
+ing foundation model. IEEE Transactions on Pattern Analy-
+sis and Machine Intelligence, 46(8):5227–5244, 2024. 1
+[24] Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-
+Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu Chen.
+LoRA: Low-rank adaptation of large language models. In In-
+ternational Conference on Learning Representations, 2022.
+6
+[25] Yuxing Huang, Qiu Shen, Ying Fu, and Shaodi You. Weakly-
+supervised semantic segmentation in cityscape via hyper-
+spectral image. In Proceedings of the IEEE/CVF Interna-
+tional Conference on Computer Vision Workshops, pages
+1117–1126, 2021. 2, 13
+[26] Xudong Kang, Xiangping Zhang, Shutao Li, Kenli Li, Jun
+Li, and Jon Atli Benediktsson. Hyperspectral anomaly detec-
+tion with attribute and edge-preserving filters. IEEE Trans-
+actions on Geoscience and Remote Sensing, 55(10):5600–
+5611, 2017. 2, 13
+[27] Kartik Kuckreja, Muhammad Sohail Danish, Muzammal
+Naseer, Abhijit Das, Salman Khan, and Fahad Shahbaz
+Khan. GeoChat: Grounded large vision-language model for
+remote sensing. In Proceedings of the IEEE/CVF Conference
+on Computer Vision and Pattern Recognition, pages 27831–
+27840, 2024. 2, 6, 23
+[28] Jiayi Li, Xin Huang, and Lilin Tu. WHU-OHS: A benchmark
+dataset for large-scale hersepctral image classification. Inter-
+national Journal of Applied Earth Observation and Geoin-
+formation, 113:103022, 2022. 3
+[29] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi.
+BLIP-2:
+Bootstrapping language-image pre-training with
+frozen image encoders and large language models. In Pro-
+ceedings of the 40th International Conference on Machine
+Learning, pages 19730–19742. PMLR, 2023. 2
+[30] Jingtao Li, Yingyi Liu, Xinyu Wang, Yunning Peng, Chen
+Sun, Shaoyu Wang, Zhendong Sun, Tian Ke, Xiao Jiang,
+Tangwei Lu, Anran Zhao, and Yanfei Zhong. HyperFree:
+A channel-adaptive and tuning-free foundation model for
+hyperspectral remote sensing imagery.
+In Proceedings of
+the IEEE/CVF Conference on Computer Vision and Pattern
+Recognition, pages 23048–23058, 2025. 3
+[31] Xiang Li, Jian Ding, and Mohamed Elhoseiny. VRSBench:
+A versatile vision-language benchmark dataset for remote
+sensing image understanding. In Advances in Neural Infor-
+mation Processing Systems, pages 3229–3242, 2024. 2
+[32] Zhaoxu Li, Wei An, Gaowei Guo, Longguang Wang,
+Yingqian Wang,
+and Zaiping Lin.
+SpecDETR: A
+transformer-based hyperspectral point object detection net-
+work. ISPRS Journal of Photogrammetry and Remote Sens-
+ing, 226:221–246, 2025. 2, 13
+[33] Fan Liu, Delong Chen, Zhangqingyun Guan, Xiaocong
+Zhou, Jiale Zhu, Qiaolin Ye, Liyong Fu, and Jun Zhou.
+RemoteCLIP: A vision language foundation model for re-
+mote sensing. IEEE Transactions on Geoscience and Remote
+Sensing, 62:1–16, 2024. 2
+[34] Haotian Liu, Chunyuan Li, Qingyang Wu, and Yong Jae Lee.
+Visual instruction tuning. In Advances in Neural Information
+Processing Systems, pages 34892–34916, 2023. 2
+[35] Sylvain Lobry, Diego Marcos, Jesse Murray, and Devis Tuia.
+RSVQA: Visual question answering for remote sensing data.
+IEEE Transactions on Geoscience and Remote Sensing, 58
+(12):8555–8566, 2020. 2
+[36] Yaqian Long, Songxin Ye, Liqiong Wang, Weixi Wang, Xi-
+aomei Liao, and Sen Jia. Scale pyramid graph network for
+hyperspectral individual tree segmentation. IEEE Transac-
+tions on Geoscience and Remote Sensing, 62:1–14, 2024. 2,
+13
+[37] Javier L´opez-Fandi˜no, Dora B. Heras, Francisco Arg¨uello,
+and Mauro Dalla Mura. GPU framework for change detec-
+tion in multitemporal hyperspectral images.
+International
+Journal of Parallel Programming, 47(2):272–292, 2019. 2,
+13
+[38] Ilya Loshchilov and Frank Hutter.
+Decoupled weight de-
+cay regularization. In International Conference on Learning
+Representations, 2019. 6
+[39] Xiaoqiang Lu, Binqiang Wang, Xiangtao Zheng, and Xue-
+long Li. Exploring models and data for remote sensing im-
+10
+
+
+age caption generation. IEEE Transactions on Geoscience
+and Remote Sensing, 56(4):2183–2195, 2018. 2
+[40] Andr´es Marafioti, Orr Zohar, Miquel Farr´e, Merve Noyan,
+Elie Bakouch, Pedro Cuenca, Cyril Zakka, Loubna Ben
+Allal, Anton Lozhkov, Nouamane Tazi, Vaibhav Srivastav,
+Joshua Lochner, Hugo Larcher, Mathieu Morlon, Lewis Tun-
+stall, Leandro von Werra, and Thomas Wolf.
+SmolVLM:
+Redefining small and efficient multimodal models.
+arXiv
+preprint arXiv:2504.05299, 2025. 6, 23
+[41] Dilxat Muhtar, Zhenshi Li, Feng Gu, Xueliang Zhang, and
+Pengfeng Xiao.
+LHRS-Bot: Empowering remote sensing
+with VGI-enhanced large multimodal language model. In
+Proceedings of the European Conference on Computer Vi-
+sion, pages 440–457, 2024. 2
+[42] OpenAI. GPT-6.1 Sol system card. Technical report, Ope-
+nAI, 2026. 17
+[43] OpenBMB. MiniCPM-V 4.7: Official model documentation.
+OpenBMB model documentation, 2026. 6, 23
+[44] Purdue University. Washington DC Mall: HYDICE hyper-
+spectral image data. MultiSpec hyperspectral data collec-
+tion, Purdue University, n.d. Dataset; accessed November
+16, 2026. 2, 13
+[45] Yuhao Qiu, Shuyan Bai, Tingfa Xu, Peifu Liu, Haolin Qin,
+and Jianan Li. HSOD-BIT-V2: A challenging benchmark
+for hyperspectral salient object detection. In Proceedings of
+the AAAI Conference on Artificial Intelligence, pages 6630–
+6638, 2025. 3
+[46] Qwen Team. Qwen3.5: Towards native multimodal agents.
+Qwen Team model release, 2026. 3, 5, 6, 23
+[47] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya
+Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry,
+Amanda Askell, Pamela Mishkin, Jack Clark, Gretchen
+Krueger, and Ilya Sutskever.
+Learning transferable visual
+models from natural language supervision. In Proceedings
+of the 38th International Conference on Machine Learning,
+pages 8748–8763, 2021. 2
+[48] Dunbin Shen, Xiaorui Ma, Wenfeng Kong, Jianjun Liu, Jie
+Wang, and Hongyu Wang.
+Hyperspectral target detection
+based on interpretable representation network. IEEE Trans-
+actions on Geoscience and Remote Sensing, 61:1–16, 2023.
+2, 13
+[49] Sagar Soni, Akshay Dudhane, Hiyam Debary, Mustansar
+Fiaz, Muhammad Akhtar Munir, Muhammad Sohail Danish,
+Paolo Fraccaro, Campbell D Watson, Levente J Klein, Fa-
+had Shahbaz Khan, and Salman Khan. EarthDial: Turning
+multi-sensory Earth observations to interactive dialogues. In
+Proceedings of the IEEE/CVF Conference on Computer Vi-
+sion and Pattern Recognition, pages 14303–14313, 2025. 2,
+6, 23
+[50] Jianlin Su, Ahmed Murtadha, Yu Lu, Shengfeng Pan, Bo
+Wen, and Yunfeng Liu. RoFormer: Enhanced transformer
+with rotary position embedding.
+Neurocomputing, 568:
+127063, 2024. 5
+[51] Kun Tan, Fuyu Wu, and Xue Wang.
+Xuzhou HYSPEX
+dataset. IEEE DataPort, 2018. 2, 13
+[52] Di Wang, Meiqi Hu, Yao Jin, Yuchun Miao, Jiaqi Yang,
+Yichu Xu, Xiaolei Qin, Jiaqi Ma, Lingyu Sun, Chenxing
+Li, Chuan Fu, Hongruixuan Chen, Chengxi Han, Naoto
+Yokoya, Jing Zhang, Minqiang Xu, Lin Liu, Lefei Zhang,
+Chen Wu, Bo Du, Dacheng Tao, and Liangpei Zhang. Hy-
+perSIGMA: Hyperspectral intelligence comprehension foun-
+dation model. IEEE Transactions on Pattern Analysis and
+Machine Intelligence, 47(8):6427–6444, 2025. 1
+[53] Fengxiang Wang, Hongzhen Wang, Zonghao Guo, Di Wang,
+Yulin Wang, Mingshuo Chen, Qiang Ma, Long Lan, Wenjing
+Yang, Jing Zhang, Zhiyuan Liu, and Maosong Sun. XLRS-
+Bench: Could your multimodal LLMs understand extremely
+large ultra-high-resolution remote sensing imagery? In Pro-
+ceedings of the IEEE/CVF Conference on Computer Vision
+and Pattern Recognition, pages 14325–14336, 2025. 2
+[54] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long
+Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Sheng-
+long Ye, Jie Shao, Zhaokai Wang, Zhe Chen, Hongjie Zhang,
+Ganlin Yang, Haomin Wang, Qi Wei, Jinhui Yin, Wenhao Li,
+Erfei Cui, Guanzhou Chen, Zichen Ding, Changyao Tian,
+Zhenyu Wu, Jingjing Xie, Zehao Li, Bowen Yang, Yuchen
+Duan, Xuehui Wang, Zhi Hou, Haoran Hao, Tianyi Zhang,
+Songze Li, Xiangyu Zhao, Haodong Duan, Nianchen Deng,
+Bin Fu, Yinan He, Yi Wang, Conghui He, Botian Shi, Jun-
+jun He, Yingtong Xiong, Han Lv, Lijun Wu, Wenqi Shao,
+Kaipeng Zhang, Huipeng Deng, Biqing Qi, Jiaye Ge, Qipeng
+Guo, Wenwei Zhang, Songyang Zhang, Maosong Cao, Jun-
+yao Lin, Kexian Tang, Jianfei Gao, Haian Huang, Yuzhe Gu,
+Chengqi Lyu, Huanze Tang, Rui Wang, Haijun Lv, Wanli
+Ouyang, Limin Wang, Min Dou, Xizhou Zhu, Tong Lu,
+Dahua Lin, Jifeng Dai, Weijie Su, Bowen Zhou, Kai Chen,
+Yu Qiao, Wenhai Wang, and Gen Luo. InternVL3.5: Ad-
+vancing open-source multimodal models in versatility, rea-
+soning, and efficiency.
+arXiv preprint arXiv:2508.18265,
+2025. 6, 18, 23
+[55] Zhitong Xiong, Yi Wang, Weikang Yu, Adam J. Stewart, Jie
+Zhao, Nils Lehmann, Thomas Dujardin, Zhenghang Yuan,
+Pedram Ghamisi, and Xiao Xiang Zhu. DOFA-CLIP: Mul-
+timodal vision–language foundation models for earth obser-
+vation. arXiv preprint arXiv:2503.06312, 2025. 3
+[56] Meng Xu, Hongtao Zhang, Wangquan He, Shuyu Zhang, and
+Sen Jia. DAHNet: A decomposition and aggregation hybrid
+network for hyperspectral object detection. IEEE Transac-
+tions on Geoscience and Remote Sensing, 64:1–17, 2026. 2,
+13
+[57] Yonghao Xu, Bo Du, Liangpei Zhang, Daniele Cerra, Miguel
+Pato, Emiliano Carmona, Saurabh Prasad, Naoto Yokoya,
+Ronny H¨ansch, and Bertrand Le Saux.
+Advanced multi-
+sensor optical remote sensing for urban land use and land
+cover classification: Outcome of the 2018 IEEE GRSS Data
+Fusion Contest. IEEE Journal of Selected Topics in Applied
+Earth Observations and Remote Sensing, 12(6):1709–1724,
+2019.
+[58] Fumihito Yasuma, Tomoo Mitsunaga, Daisuke Iso, and
+Shree K Nayar. Generalized assorted pixel camera: Post-
+capture control of resolution, dynamic range, and spectrum.
+IEEE Transactions on Image Processing, 19(9):2241–2253,
+2010.
+[59] Naoto Yokoya and Akira Iwasaki.
+Airborne hyperspec-
+11
+
+
+tral data over Chikusei. Technical Report SAL-2016-05-27,
+Space Application Laboratory, University of Tokyo, 2016.
+[60] Yuan Yuan, Haobo Lv, and Xiaoqiang Lu. Semi-supervised
+change detection method for multi-temporal hyperspectral
+images. Neurocomputing, 148:363–375, 2015. 2, 13
+[61] Chuguang Zeng, Jingtao Li, Yinhe Liu, and Yanfei Zhong.
+HyperImageNet: A large-scale high-spatial resolution hyper-
+spectral imagery classification benchmark.
+arXiv preprint
+arXiv:2607.21050, 2026. 3
+[62] Wei Zhang, Miaoxin Cai, Tong Zhang, Yin Zhuang, and
+Xuerui Mao. EarthGPT: A universal multimodal large lan-
+guage model for multisensor image comprehension in re-
+mote sensing domain. IEEE Transactions on Geoscience and
+Remote Sensing, 62:1–20, 2024. 2
+[63] Xinyu Zhang, Zurong Mai, Qingmei Li, Xiaoya Fan, Zjin
+Liao, Haoyuan Liang, Yibin Wen, Yuhang Chen, Chan Tsz
+Ho, Bi Tianyuan, Ruifeng Su, Zihao Qiang, Juepeng Zheng,
+Jianxi Huang, Yutong Lu, and Haohuan Fu. Beyond RGB:
+Benchmarking and enhancing MLLMs for hyperspectral im-
+age understanding via training-free reasoning framework.
+arXiv preprint arXiv:2604.08884, 2026. 2, 3, 7
+[64] Zilun Zhang, Tiancheng Zhao, Yulong Guo, and Jianwei
+Yin. RS5M and GeoRSCLIP: A large-scale vision-language
+dataset and a large vision-language model for remote sens-
+ing. IEEE Transactions on Geoscience and Remote Sensing,
+62:1–23, 2024. 2
+[65] Yanfei Zhong, Xin Hu, Chang Luo, Xinyu Wang, Ji Zhao,
+and Liangpei Zhang. WHU-Hi: UAV-borne hyperspectral
+with high spatial resolution (H2) benchmark datasets and
+classifier for precise crop identification based on deep con-
+volutional neural network with CRF. Remote Sensing of En-
+vironment, 250:112012, 2020. 1, 2, 13
+[66] Feiyun Zhu. Hyperspectral unmixing: Ground truth label-
+ing, datasets, benchmark performances and survey.
+arXiv
+preprint arXiv:1708.05125, 2017. 2, 13
+[67] Qiqi Zhu, Mingzhen Xu, Rui Ma, Longli Ran, Jiayao Xue,
+and Qingfeng Guan. Knowledge-data-model-driven multi-
+modal few-shot learning for hyperspectral fine classification:
+Generalization across sensor, category and scene.
+ISPRS
+Journal of Photogrammetry and Remote Sensing, 233:623–
+650, 2026. 1
+12
+
+
+HyperGPT: Toward Hyperspectral Image Understanding via Multimodal Large
+Language Models
+Supplementary Material
+A. Detailed Dataset Construction
+A.1. Source Dataset
+We collect hyperspectral data from 38 source datasets
+[6, 8–10, 14, 17, 18, 21, 25, 26, 32, 36, 37, 44, 48, 51, 56–
+60, 65, 66] and establish a unified data inventory and load-
+ing protocol to standardize these heterogeneous data. The
+standardized data encompass hyperspectral image cubes,
+wavelength metadata, spatial coordinates, class or object
+annotations, temporal correspondences, and auxiliary in-
+formation such as reference spectra and endmembers, pro-
+viding the foundation for subsequent question-answer pair
+construction. We introduce the source datasets used to con-
+struct HyperInstruct and HyperBench below. Where veri-
+fied, band counts and image dimensions are reported based
+on local data files, while approximate spectral ranges indi-
+cate nominal wavelength coverage.
+Houston 2013. The Houston 2013 GRSS benchmark uses
+CASI hyperspectral observations of an urban area with
+144 bands covering approximately 364–1046 nm and about
+2.5 m spatial resolution. The project uses it for semantic-
+spatial evaluation.
+Houston 2018.
+The Houston 2018 multimodal classifi-
+cation benchmark provides urban land-cover observations
+from CASI. The project file contains 601×2384×50 spec-
+tral data, and this 50-band version supplies semantic-spatial
+training questions.
+Botswana. Botswana is an EO-1 Hyperion wetland scene
+with vegetation, water, and wetland classes. The project re-
+tains 145 bands from the approximately 400–2500 nm sen-
+sor range and uses the 1476 × 256 scene for spectral and
+semantic evaluation.
+Indian Pines. Indian Pines is an AVIRIS agricultural scene
+with 16 conventional land-cover classes. The project uses
+a 149 × 149 input with 200 retained bands and tests crop-
+related spectral discrimination and curve understanding.
+KSC. KSC is an AVIRIS wetland and vegetation scene. The
+project uses the 512 × 614 processing version with 176 ef-
+fective bands for spectral and spatial evaluation.
+Pavia Centre. Pavia Centre is a ROSIS urban scene con-
+taining roads, buildings, vegetation, and water. The project
+uses 1096 × 715 pixels and 102 bands from the approxi-
+mately 430–860 nm range for semantic-spatial training.
+Pavia University. Pavia University is a ROSIS urban scene
+with 103 bands, 610 × 340 pixels, and approximately 430–
+860 nm coverage. It provides the held-out urban semantic-
+spatial scene.
+Salinas. Salinas is an AVIRIS agricultural scene with ap-
+proximately 3.7 m spatial resolution. The project uses 204
+retained bands from a 512 × 217 image and constructs se-
+mantic questions from three explicit training windows.
+WHU-Hi HanChuan.
+WHU-Hi HanChuan is a UAV
+Headwall Nano-Hyperspec agricultural scene with 1217 ×
+303 pixels, 274 bands, approximately 400–1000 nm cover-
+age, and about 0.109 m spatial resolution. It provides train-
+ing annotations.
+WHU-Hi HongHu. WHU-Hi HongHu is a UAV Head-
+wall Nano-Hyperspec agricultural scene with 940×475 pix-
+els, 270 bands, 400–1000 nm coverage, and approximately
+0.043 m spatial resolution. It provides training annotations.
+WHU-Hi LongKou. WHU-Hi LongKou is a UAV agricul-
+tural scene with 550×400 pixels, 270 bands, approximately
+400–1000 nm coverage, and nine labeled classes. It is used
+for agricultural semantic-spatial evaluation.
+QUH-Pingan. QUH-Pingan is a UAV hyperspectral scene
+containing water, roads, trees, buildings, ships, and vehi-
+cles.
+The project file has 1230 × 1000 pixels and 176
+bands over approximately 400–1000 nm, and supplies train-
+ing questions.
+QUH-Qingyun. QUH-Qingyun is a 176-band urban scene
+with 880 × 1360 pixels and approximately 400–1000 nm
+coverage. It supplies evaluation questions under shadow
+and illumination variation.
+QUH-Tangdaowan.
+QUH-Tangdaowan is a 176-band
+UAV scene with 1740 × 860 pixels. Its fine-scale vegeta-
+tion and pavement categories provide complementary spec-
+tral and spatial training evidence.
+GFF. GFF is a labeled hyperspectral source with a 572 ×
+906 image and 125 bands in the project files. It contributes
+semantic-spatial evaluation questions. The original release
+and acquisition metadata remain unverified.
+SZUTree R1. SZUTree R1 provides tree-species and sur-
+face labels with a 2405 × 3085 image and 98 bands. The
+inventory records an approximate 399–924 nm range and an
+annotation-resolution alignment step. It is used for evalua-
+tion.
+SZUTree R2. SZUTree R2 is the companion tree-species
+region with a 2444 × 4040 image and 98 bands. It provides
+training questions, while R1 evaluates transfer across the
+two regions.
+Xiongan. Xiongan covers vegetation and agricultural land
+around Matu Bay in Xiong’an. The project input is 1580 ×
+3750 × 256, while the official description mentions 250
+bands and approximately 400–1000 nm coverage.
+The
+13
+
+
+benchmark retains the local 256-band version for training.
+Xuzhou. The Xuzhou source used here is a HySpex version
+with 500 × 260 pixels and 436 bands. Its registered cover-
+age is approximately 415–2508 nm, and it is kept separate
+from other Xuzhou versions with different sensors or band
+counts.
+Chikusei.
+Chikusei was acquired by a Headwall
+Hyperspec-VNIR-C in a Japanese agricultural and urban re-
+gion. The project uses 2517 × 2335 pixels, 128 bands, ap-
+proximately 363–1018 nm coverage, and 2.5 m ground sam-
+pling distance.
+HyperspectralCity V2.
+HyperspectralCity V2 provides
+128-channel urban road scenes and 19 semantic classes.
+The project uses approximately 450–950 nm coverage and
+separate official train and test file lists. The validation files
+are a coarser-label subset of test and are not treated as an
+independent split.
+Washington DC Mall. Washington DC Mall is a HYDICE
+urban scene. The project uses a 1280 × 307 image with 191
+registered bands spanning approximately 401.3–2473.2 nm,
+mainly for point-spectrum curve evaluation.
+Harvard Hyperspectral. The Harvard collection contains
+natural indoor and outdoor scenes.
+The project uses 77
+MAT files with 1040 × 1392 pixels and 31 bands over 420–
+720 nm at 10 nm intervals, divided into 60 training files and
+17 evaluation files.
+CAVE Multispectral. CAVE contains laboratory scenes
+of objects, materials, food, and real/fake object pairs. The
+project uses 32 files with 512×512 pixels and 31 bands over
+400–700 nm at 10 nm intervals, divided into 24 training files
+and eight evaluation files.
+Airport–Beach–Urban
+(ABU).
+ABU
+contributes
+13
+anomaly-detection scenes with binary anomaly masks. The
+project uses airport1–3, beach1–3, and urban1–3 for train-
+ing and airport4, beach4, and urban4–5 for evaluation.
+Band counts vary from 102 to 207 across scenes, so the
+scenes do not share one forced wavelength axis.
+HYDICE Urban. The anomaly-detection version of HY-
+DICE Urban is an 80 × 100 crop with 175 retained bands
+and vehicle anomaly masks. It is distinct from the 162-band
+Urban unmixing version and is used only for evaluation.
+Bay Area. Bay Area provides AVIRIS bi-temporal obser-
+vations from 2013 and 2015 with 600 × 500 pixels and 224
+bands. The complete pair supplies change-detection train-
+ing questions, with unlabeled pixels excluded from change
+fractions.
+Santa Barbara. Santa Barbara contains registered AVIRIS
+observations from 2013 and 2014 with 984×740 pixels and
+224 bands. It supplies bi-temporal change-detection train-
+ing questions.
+Hermiston. Hermiston is an EO-1 Hyperion agricultural
+change scene. The project uses the 307 × 241 local pro-
+cessing version with 154 retained bands and a complete bi-
+temporal pair for training.
+Farmland.
+Farmland is an EO-1 Hyperion agricultural
+change scene with a 450 × 140 processing version, 155 re-
+tained bands, and change ground truth. It is reserved for
+evaluation of temporal presence, localization, area, spectral
+difference, and connected-region questions.
+MUUFL Gulfport.
+MUUFL Gulfport provides campus
+hyperspectral observations, target locations, and laboratory
+reference spectra. The project uses 72 bands over approx-
+imately 367.7–1043.4 nm, with flights 1 and 3 for training
+and flight 4 for evaluation.
+San Diego. San Diego contains aircraft targets in a 100 ×
+100 AVIRIS parent image with 189 retained bands. Train-
+ing uses rows [0, 50) and columns [0, 100), while evaluation
+uses rows [50, 100) and columns [0, 50) after conversion to
+local coordinates.
+SZU-CAR. SZU-CAR is a UAV Specim FX10 vehicle-
+detection source with 605 640 × 640 images, 112 bands,
+and approximately 400–1000 nm coverage at 0.1 m spatial
+resolution. The source train and validation roles are used
+for the project training and evaluation sides.
+HOD3K. HOD3K is a snapshot-camera hyperspectral
+object-detection source. The project uses the local 256 ×
+512 × 16 decoding of a 4 × 4 mosaic with people, bike,
+worker, and car labels, while the original paper describes
+three classes.
+This version distinction is retained in the
+benchmark description.
+SPOD. SPOD contains synthetic point and subpixel targets
+with target mixtures, abundances, and spatial annotations.
+The project uses the 30-band experimental version rather
+than the original 150-band release and therefore treats its
+spectral axis as band indices without assigning uncalibrated
+physical wavelengths.
+Urban. Urban is a HYDICE city scene used for spectral
+unmixing. The project uses a 307 × 307 cube with 162 re-
+tained bands and four-, five-, and six-endmember reference
+configurations. These configurations come from one cube
+and are counted as one standardized source.
+Samson. Samson is a 95×95 scene with 156 bands over ap-
+proximately 401–889 nm. Its soil, tree, and water reference
+materials support abundance, composition, dominance, and
+candidate-comparison evaluation questions.
+Jasper Ridge. Jasper Ridge is an AVIRIS unmixing scene
+with 100 × 100 pixels and 198 effective bands. The project
+uses road, soil, water, and tree reference materials with as-
+sociated endmember and abundance data for evaluation.
+Scope and version notes.
+The source count follows
+the project normalization rules.
+The 13 ABU scenes
+are grouped as one source, and the four-, five-, and
+six-endmember Urban configurations are grouped as one
+source. The project retains local-version discrepancies such
+as the 50-band Houston 2018 file, the 256-band Xiongan
+file, the 149-by-149 Indian Pines file, and the four-class
+14
+
+
+HOD3K annotation version. Physical wavelength metadata
+have different confidence levels across sources, so approxi-
+mate coverage ranges are reported as context rather than as
+exact per-band calibration.
+A.2. Dataset Composition and Split
+From the 38 source datasets, we collect 4,754 hyperspectral
+images spanning diverse sensor types, spatial resolutions,
+and spectral ranges. To ensure a sufficiently large number
+of question–answer pairs while limiting the storage over-
+head of hyperspectral imagery, we retain the original images
+rather than physically cropping them into smaller patches.
+Instead, we define spatial windows within each image for
+question–answer pair generation, allowing multiple pairs to
+be derived from a single image, with each pair associated
+with a specific spatial window. This window-based strat-
+egy also enables explicit spatial separation between training
+and evaluation samples, preventing spatial overlap between
+their corresponding regions.
+The resulting HyperInstruct comprises 100,918 training
+question–answer pairs from 22 source datasets, while the
+final HyperBench evaluation set contains 20,000 questions
+from 25 source datasets. Among the 38 source datasets, 13
+contribute exclusively to training, 16 exclusively to evalua-
+tion, and 9 to both. Table S1 details the question counts and
+data partitioning rules for each source dataset.
+A.3. Task Design
+Based on questions whose answers can be directly deter-
+mined from these data and annotations, we organize 34 fine-
+grained question-answering task groups into seven cate-
+gories: spectral curve analysis, spatial semantic understand-
+ing, object instance analysis, change detection, anomaly de-
+tection, reference spectrum retrieval, and spectral unmixing
+analysis.
+A.3.1. Spectral Curve Analysis
+This group focuses on interpreting spectral responses along
+the wavelength axis, from individual extrema to interval-
+level trends and overall curve shapes. It assesses whether a
+model can associate response values with spectral positions
+and distinguish local patterns from global behavior.
+• Extremum localization. Given a pixel spectrum and a
+wavelength or band interval, the model identifies the lo-
+cation of its maximum or minimum response. This tests
+whether it can relate spectral values to the requested spec-
+tral coordinate.
+• Trend recognition.
+The model determines whether
+a spectrum rises, falls, remains approximately flat, or
+changes direction over a specified interval. It must char-
+acterize the interval-level trend while accounting for local
+fluctuations.
+• Shape recognition. The model selects the overall shape
+of a pixel spectrum over a specified range, such as rising
+then falling or falling then rising. This evaluates global
+curve interpretation beyond a single extremum or end-
+point comparison.
+• Extrema counting. The model counts strict local max-
+ima or minima within a spectral interval under explicit
+endpoint rules. This tests detection of local spectral struc-
+ture and consistent application of the counting definition.
+A.3.2. Spatial Semantic Understanding
+This group examines the semantic content and spatial orga-
+nization of pixels and regions in hyperspectral images. The
+questions assess whether a model can use spectral evidence
+and spatial context to identify classes, compare regions, and
+reason about relationships between land-cover types.
+• Pixel classification. The model assigns a land-cover or
+material class to a queried pixel. It must use the pixel’s
+spectral response and its spatial context as evidence for
+the class decision.
+• Class-guided pixel retrieval. Given a target class and
+several candidate coordinates, the model selects a pixel
+belonging to that class. This combines class recognition
+with spatially grounded candidate selection.
+• Same-class matching. Given a reference pixel and candi-
+date pixels, the model identifies the candidate that shares
+the reference class.
+This tests comparative spectral-
+semantic matching across spatial locations.
+• Support-guided classification. The model classifies a
+query pixel using labeled support pixels supplied in the
+question. This evaluates few-shot transfer from spectral
+examples to an unseen query location.
+• Regional composition. The model identifies the domi-
+nant class, estimates class prevalence, or rejects a single-
+class description for a queried region. This tests whether
+it can summarize heterogeneous label distributions rather
+than treating a mixed region as uniform.
+• Class spatial relations. Given two classes within a re-
+gion, the model determines their relative spatial direc-
+tion. It must combine class-conditioned localization with
+coordinate-based relational reasoning.
+• Class-guided region retrieval. Given a target class and
+candidate regions, the model selects a region that contains
+the class. This tests semantic grounding over multiple
+spatial extents.
+• Regional count comparison. The model compares can-
+didate subregions by the number of pixels assigned to
+a specified class. This evaluates localized counting and
+comparison over spatial partitions.
+A.3.3. Object Instance Analysis
+This group focuses on discrete object instances and their
+spatial annotations. It evaluates whether a model can count
+and localize objects, identify sets of instances, and reason
+about their spatial relationships at the image or region level.
+• Global counting. The model counts instances of a spec-
+15
+
+
+Table S1. Source-level allocation for HyperInstruct and HyperBench
+Source dataset
+Scenes
+Train QA
+Test QA
+Split rule
+Houston 2013
+1
+0
+573
+Evaluation scene.
+Houston 2018
+1
+1,771
+0
+Training scene only.
+Botswana
+1
+0
+585
+Evaluation scene only.
+Indian Pines
+1
+0
+644
+Evaluation scene only.
+KSC
+1
+0
+465
+Evaluation scene only.
+Pavia Centre
+1
+1,776
+0
+Training scene.
+Pavia University
+1
+0
+655
+Evaluation scene only.
+Salinas
+3
+1,243
+0
+Training questions use three windows.
+WHU-Hi HanChuan
+1
+1,065
+0
+Training scene.
+WHU-Hi HongHu
+1
+709
+0
+Training scene.
+WHU-Hi LongKou
+1
+0
+703
+Evaluation scene.
+QUH-Pingan
+1
+3,640
+0
+Training scene.
+QUH-Qingyun
+1
+0
+1,025
+Evaluation scene.
+QUH-Tangdaowan
+1
+3,115
+0
+Training scene.
+GFF
+1
+0
+143
+Evaluation scene only.
+SZUTree R1
+1
+0
+1,937
+Evaluation region.
+SZUTree R2
+1
+6,439
+0
+Training region.
+Xiongan
+1
+356
+0
+Training source only.
+Xuzhou
+1
+0
+438
+Evaluation source only.
+Chikusei
+1
+0
+1,103
+Evaluation scene only.
+HyperspectralCity V2
+1,306
+18,289
+2,742
+Official train and test lists (1,030 and 276 scenes).
+Washington DC Mall
+1
+0
+229
+Evaluation scene only.
+Harvard Hyperspectral
+77
+2,919
+221
+60 files for training and 17 files for evaluation.
+CAVE Multispectral
+32
+2,842
+237
+24 files for training and 8 files for evaluation.
+Airport–Beach–Urban
+13
+12,000
+1,631
+Train on Airport1–3, Beach1–3, Urban1–3. Test on Airport4,
+Beach4, Urban4–5.
+HYDICE Urban
+1
+0
+537
+Evaluation only (175-band anomaly-detection version).
+Bay Area
+1
+2,670
+0
+Complete bi-temporal pair for training.
+Santa Barbara
+1
+2,666
+0
+Complete bi-temporal pair for training.
+Hermiston
+2
+2,664
+0
+Complete local bi-temporal processing version for training.
+Farmland
+2
+0
+832
+Complete bi-temporal pair for evaluation.
+MUUFL Gulfport
+3
+8,182
+1,053
+Flights 1 and 3 for training. Flight 4 for evaluation.
+San Diego
+2
+1,386
+123
+Upper parent-image crop train; lower-left crop test.
+SZU-CAR
+596
+7,182
+979
+Source training list for training and validation list for
+evaluation.
+HOD3K
+2,320
+6,003
+1,272
+Official source train/test split.
+SPOD
+372
+2,001
+374
+30-band source train/test version.
+Urban
+1
+12,000
+0
+Training scene only.
+Samson
+1
+0
+604
+Evaluation scene only.
+Jasper Ridge
+1
+0
+895
+Evaluation scene only.
+Total (38 entries)
+4,754
+100,918
+20,000
+ified object category across the full image.
+This tests
+image-level object recognition and enumeration.
+• Regional counting.
+The model counts objects whose
+centers fall within a specified region. It must apply the
+region’s coordinate bounds consistently when assigning
+instances.
+• Single-object localization. Given a target category and
+candidate boxes, the model selects the box that encloses
+the queried instance. This evaluates category-conditioned
+spatial localization.
+• Object-set localization. The model selects a candidate
+box set that covers all target instances in a region. This
+requires joint recognition, instance enumeration, and set-
+level localization.
+• Object spatial relations. Given a marked instance or two
+target categories, the model determines the relative direc-
+tion between objects. This tests instance-level grounding
+and spatial relation reasoning.
+16
+
+
+A.3.4. Change Detection
+This group evaluates comparisons between co-registered
+hyperspectral observations acquired at different times. The
+questions assess whether a model can interpret temporal dif-
+ferences in both spatial extent and spectral response while
+respecting the specified query region.
+• Change presence.
+The model determines whether la-
+beled pixels changed between two observations within a
+queried region. This evaluates temporal comparison un-
+der the provided spatial scope.
+• Change localization. The model identifies the part of a
+region where changed pixels are concentrated. It must
+ground temporal differences to the corresponding image
+coordinates.
+• Changed-area fraction. The model estimates the pro-
+portion of valid labeled pixels that changed within a re-
+gion and selects the appropriate range. This tests quanti-
+tative interpretation of spatial change extent.
+• Spectral change localization.
+The model selects the
+band interval with the largest response difference be-
+tween two observations. This requires comparing tempo-
+ral spectra while preserving their band correspondence.
+• Change-region counting. The model counts connected
+changed components under a specified neighborhood rule
+and minimum-size threshold. This tests spatial topology
+reasoning over a binary change pattern.
+A.3.5. Anomaly Detection
+This group focuses on identifying anomalous pixels that dif-
+fer from their surrounding background in spectral or spatial
+evidence. It evaluates anomaly recognition, localization,
+extent estimation, and comparison of spectral responses be-
+tween anomalous and background regions.
+• Anomaly presence.
+The model determines whether
+anomalous pixels occur in a queried region. This evalu-
+ates discrimination between anomalous responses and the
+surrounding background.
+• Anomaly localization. Given candidate subregions or
+boxes, the model identifies the one containing anoma-
+lous pixels. It must connect anomaly recognition to fine-
+grained spatial localization.
+• Anomalous-area fraction. The model estimates the frac-
+tion of a region occupied by anomalous pixels. This tests
+quantitative interpretation of anomaly extent.
+• Spectral anomaly contrast. The model selects the spec-
+tral interval with the largest response difference between
+anomaly and nearby background. This evaluates compar-
+ative spectral analysis conditioned on spatially identified
+regions.
+A.3.6. Reference Spectrum Retrieval
+This group evaluates whether a model can use a provided
+reference spectrum to search hyperspectral observations
+for a matching target.
+It tests spectral-reference match-
+ing together with spatial grounding, including determining
+whether a target is present and where it occurs.
+• Target presence. Given a reference spectrum, the model
+determines whether a matching target occurs within a
+specified region. This tests comparison between a spec-
+tral reference and image observations.
+• Target localization. Given a reference spectrum and can-
+didate regions, the model identifies the region contain-
+ing the matching target. This combines spectral matching
+with spatial retrieval.
+A.3.7. Spectral Unmixing Analysis
+This group focuses on interpreting mixed pixels through
+the abundances of their constituent materials. It assesses
+whether a model can estimate and compare material pro-
+portions, identify dominant components, and reason about
+material composition under specified thresholds.
+• Abundance estimation.
+The model selects the abun-
+dance interval for a material in a pixel or region. This
+evaluates interpretation of continuous material propor-
+tions from mixed spectra.
+• Abundance difference. Given two locations and a ref-
+erence material, the model determines the direction and
+magnitude range of their abundance difference. This tests
+quantitative comparison of material proportions.
+• Abundance ranking. The model ranks candidate pixels
+or regions by the abundance of a specified material. It
+compare material-specific proportions across locations.
+• Thresholded composition. Given a minimum abundance
+threshold, the model identifies the materials that satisfy it
+in a pixel or region. This tests multi-material set reason-
+ing from abundance values.
+• Dominant material. The model identifies the material
+with the largest abundance at a queried location or region.
+This evaluates selection of the leading component in a
+mixed spectrum.
+• Dominance-based retrieval. Given a material and can-
+didate locations, the model finds where that material is
+dominant among the components. This combines abun-
+dance comparison with spatial retrieval.
+A.4. Question-Answer Generation
+For each fine-grained task, we specify the question objec-
+tive, observation scope (i.e., window), candidate answer
+generation rules, and criteria for determining the correct an-
+swer. Inputs involving single regions, multiple regions, bi-
+temporal observations, reference spectra, and endmembers
+are organized into a unified multimodal multiple-choice
+question-answering format. GPT-6.1-sol [42] serves as an
+auxiliary model for data construction and analysis, assisting
+in generating natural-language questions, answer options,
+and explanatory descriptions from original hyperspectral
+17
+
+
+images, corresponding labels, and task templates. The an-
+swer keys and the semantic content of the options are deter-
+mined from the original observations, annotations, or repro-
+ducible computational rules. We retain the source dataset,
+scene, query region, and evidence indices for subsequent
+verification. Each question can therefore be traced to spe-
+cific spectral observations, spatial information, or annota-
+tion records rather than subjective descriptions. We provide
+three examples of structured prompts for task construction
+in Figs. S1-S3.
+A.5. Quality Control
+Quality control consists of automated consistency checks,
+statistical audits, and manual sampling inspections. We use
+GPT-6.1 to assist with the automated checks, which cover
+the validity of data paths and successful data loading, spatial
+alignment between images and annotations, agreement be-
+tween the number of wavelength entries and spectral bands,
+correspondence between question descriptions and query
+regions, completeness of answer options, and consistency
+of answer keys with the underlying evidence. Records con-
+taining missing, conflicting, or irreproducible information
+are identified and excluded from training and evaluation.
+We then examine coverage and duplication across task cat-
+egories, fine-grained tasks, data sources, classes or mate-
+rials, and input formats.
+Underrepresented spectral pat-
+terns and answer semantics are supplemented where neces-
+sary. Ten experts in hyperspectral imaging or remote sens-
+ing are invited to manually inspect sampled questions, fo-
+cusing on question clarity, sufficiency of the provided ev-
+idence, consistency between reference answers and source
+data, and potential ambiguity or superficial clues in distrac-
+tors. Answer options are randomly reordered under con-
+trolled constraints, and their positional distributions are ex-
+amined across task groups to maintain approximately bal-
+anced answer positions. The structured prompts for quality
+control is shown in Fig. S4.
+B. Detailed Experimental Results
+B.1. Comparative Experiments
+Tables S2–S8 report the accuracy of each model on the 34
+fine-grained HyperBench tasks across seven task groups.
+HyperGPT ranks in the top two on all 34 fine-grained tasks
+and achieves the highest accuracy on 31 tasks. These first-
+place results cover every fine-grained task in six of the seven
+task families. In spectral curve analysis, HyperGPT leads
+on extrema counting and ranks second on the other three
+tasks, where fine-tuned InternVL3.5-4B [54] leads. One
+possible explanation is that spectral curve analysis ques-
+tions provide reference spectra, allowing some questions
+about extrema and trends to be answered directly from the
+provided curves without requiring a full interpretation of
+the raw hyperspectral images. The remaining six task cat-
+egories evaluate broader hyperspectral understanding capa-
+bilities. HyperGPT achieves higher accuracy on these tasks,
+possibly benefiting from its explicit modeling of spectral-
+spatial relationships. At the task group level, HyperGPT-4B
+achieves the highest overall accuracy in five families, while
+HyperGPT-2B leads in reference spectral retrieval. This in-
+dicates that the benefits of model scaling are not uniform
+across tasks. We speculate that increasing model capac-
+ity helps enhance general representation learning but may
+weaken the learning performance for specific land-cover
+categories in the reference retrieval task.
+B.2. Ablation Studies
+Table S9 presents the task-level performance variations in
+the component ablation experiments reported in the main
+paper, where the performance of each task group is mea-
+sured by the overall accuracy across all questions in its con-
+stituent subtasks. Adding SPE to the joint-encoding vari-
+ant improves change detection by 11.90 percentage points,
+suggesting that wavelength-aware positions help the model
+compare spectral responses across observations. With SPE
+enabled, adding SDPE improves object instance analysis by
+5.99 points, indicating that response differences between
+adjacent spectral groups can provide additional cues for dis-
+tinguishing objects. Adding CSPA to the SPE-only variant
+improves anomaly detection and spectral unmixing by 5.12
+and 8.54 points, respectively. These gains are consistent
+with the design of CSPA, which relates responses across
+spectral blocks at the same spatial location. The full model
+improves accuracy across all seven task groups over joint
+encoding alone and leads in spectral curve analysis, object
+instance analysis, and reference spectrum retrieval.
+B.3. Visualization of fine-grained tasks
+We visualize 34 fine-grained task categories of HyperBench
+in pages 27–60. In the spectral analysis examples, models
+are required to locate the maximum response within a spec-
+ified wavelength interval and recognize the overall shape
+of a spectral curve despite local fluctuations. In the spa-
+tial understanding examples, models are expected to dis-
+tinguish anomalous pixels from the background, localize
+and count target objects, and determine the relative direc-
+tion between land-cover classes. They are also required to
+identify regions where changes occur between paired obser-
+vations. Given a reference spectrum, models need to iden-
+tify the matching region within the query area. For material
+composition analysis, models are tasked with ranking can-
+didate locations by the abundance of the target material in
+mixed spectra. These examples illustrate how HyperBench
+requires models to exploit spectral and spatial evidence to
+answer questions under diverse semantic conditions.
+18
+
+
+Figure S1. Structured prompt for spectral extremum localization.
+19
+
+
+Figure S2. Structured prompt for HSI pixel classification.
+20
+
+
+Figure S3. Structured prompt for regional object counting using annotated box centers.
+21
+
+
+Figure S4. Structured prompt for hyperspectral question-answer quality control.
+22
+
+
+Table S2. Fine-grained accuracy (%) on spectral curve analysis.
+Method
+Extremum
+localization
+Trend recognition
+Shape recognition
+Extrema counting
+Overall
+MLLMs (Direct Evaluation)
+Qwen3.5-2B [46]
+25.52
+27.92
+25.56
+24.20
+25.89
+Qwen3.5-4B [46]
+25.01
+36.28
+34.03
+25.09
+29.18
+Qwen3-VL-2B [3]
+27.32
+31.86
+20.84
+27.40
+26.85
+InternVL3.5-4B [54]
+29.48
+12.39
+31.78
+49.82
+28.40
+MiniCPM-V-4.7-1B [43]
+24.85
+25.91
+23.61
+24.20
+24.74
+SmolVLM2-2.2B [40]
+13.56
+13.76
+12.44
+8.36
+12.90
+GeoChat-7B [27]
+13.02
+16.81
+14.02
+13.17
+14.00
+EarthDial-4B-MS [49]
+26.29
+24.86
+24.36
+32.21
+26.13
+MLLMs (Supervised Fine-tuning)
+Qwen3.5-2B [46]
+68.47
+72.24
+75.64
+66.19
+70.54
+InternVL3.5-4B [54]
+77.79
+87.37
+86.28
+68.51
+80.67
+HyperGPT
+HyperGPT-2B
+75.09
+78.76
+77.44
+69.22
+75.79
+HyperGPT-4B
+77.08
+78.68
+75.19
+71.17
+76.46
+Table S3. Fine-grained accuracy (%) on spatial semantic understanding.
+Method
+Pixel
+classifi-
+cation
+Class-
+guided
+pixel
+retrieval
+Same-
+class
+matching
+Support-
+guided
+classifi-
+cation
+Regional
+compo-
+sition
+Class
+spatial
+relations
+Class-
+guided
+region
+retrieval
+Regional
+count
+compari-
+son
+Overall
+MLLMs (Direct Evaluation)
+Qwen3.5-2B
+24.00
+21.39
+24.37
+23.74
+23.90
+27.24
+25.19
+25.60
+24.26
+Qwen3.5-4B
+25.50
+26.56
+28.32
+24.20
+25.80
+22.56
+31.11
+24.19
+26.00
+Qwen3-VL-2B
+31.40
+19.96
+26.16
+28.08
+25.34
+26.83
+24.62
+27.02
+26.57
+InternVL3.5-4B
+27.24
+26.38
+24.91
+5.02
+23.77
+15.24
+27.48
+28.02
+23.41
+MiniCPM-V-4.7-1B
+24.67
+25.85
+26.16
+23.52
+24.10
+23.58
+24.81
+24.60
+24.60
+SmolVLM2-2.2B
+15.53
+0.00
+0.00
+0.00
+17.20
+20.12
+0.00
+22.38
+11.37
+GeoChat-7B
+12.54
+0.00
+0.00
+0.00
+18.98
+17.28
+3.44
+15.52
+10.70
+EarthDial-4B-MS
+28.07
+22.99
+22.40
+26.26
+26.40
+25.20
+25.76
+24.19
+25.67
+MLLMs (Supervised Fine-tuning)
+Qwen3.5-2B
+32.97
+26.74
+39.25
+39.95
+41.76
+61.99
+38.17
+16.13
+37.30
+InternVL3.5-4B
+39.78
+44.03
+45.70
+10.05
+47.60
+64.02
+48.66
+25.00
+42.17
+HyperGPT
+HyperGPT-2B
+57.23
+39.04
+52.69
+65.98
+58.90
+77.24
+48.09
+41.33
+55.64
+HyperGPT-4B
+60.22
+63.81
+54.30
+75.34
+64.15
+76.42
+69.85
+47.18
+63.30
+23
+
+
+Table S4. Fine-grained accuracy (%) on object instance analysis.
+Method
+Global
+counting
+Regional
+counting
+Single-object
+localization
+Object-set
+localization
+Object
+spatial
+relations
+Overall
+MLLMs (Direct Evaluation)
+Qwen3.5-2B
+24.13
+25.67
+20.81
+24.25
+24.44
+23.68
+Qwen3.5-4B
+42.04
+29.97
+20.52
+24.92
+24.94
+27.85
+Qwen3-VL-2B
+57.46
+48.37
+30.20
+24.58
+29.43
+38.79
+InternVL3.5-4B
+60.20
+52.82
+26.16
+30.56
+30.92
+40.28
+MiniCPM-V-4.7-1B
+25.37
+24.78
+27.46
+28.90
+27.68
+26.60
+SmolVLM2-2.2B
+39.80
+30.56
+21.53
+23.92
+23.69
+27.61
+GeoChat-7B
+32.84
+40.65
+29.77
+24.25
+24.19
+31.66
+EarthDial-4B-MS
+39.55
+34.12
+24.86
+25.25
+24.69
+29.80
+MLLMs (Supervised Fine-tuning)
+Qwen3.5-2B
+52.24
+64.69
+36.56
+34.22
+44.39
+47.77
+InternVL3.5-4B
+58.96
+66.17
+47.11
+50.83
+50.37
+55.22
+HyperGPT
+HyperGPT-2B
+76.87
+80.12
+51.01
+43.52
+64.59
+64.45
+HyperGPT-4B
+80.10
+81.45
+86.13
+71.10
+64.59
+78.54
+Table S5. Fine-grained accuracy (%) on change detection.
+Method
+Change
+presence
+Change
+localization
+Changed-area
+fraction
+Spectral
+change
+localization
+Change-region
+counting
+Overall
+MLLMs (Direct Evaluation)
+Qwen3.5-2B
+4.29
+23.42
+24.06
+23.78
+35.07
+20.67
+Qwen3.5-4B
+35.24
+31.65
+25.67
+24.48
+19.40
+28.00
+Qwen3-VL-2B
+42.86
+33.54
+23.53
+24.48
+32.09
+31.85
+InternVL3.5-4B
+65.71
+23.42
+26.74
+22.38
+16.42
+33.53
+MiniCPM-V-4.7-1B
+35.24
+21.52
+24.60
+18.88
+7.46
+22.96
+SmolVLM2-2.2B
+0.00
+0.00
+0.00
+0.00
+0.00
+0.00
+GeoChat-7B
+0.00
+0.00
+0.00
+0.00
+0.00
+0.00
+EarthDial-4B-MS
+64.76
+25.32
+24.60
+26.57
+33.58
+36.66
+MLLMs (Supervised Fine-tuning)
+Qwen3.5-2B
+24.76
+14.56
+3.74
+37.76
+26.87
+20.67
+InternVL3.5-4B
+82.38
+28.48
+28.88
+52.45
+25.37
+45.79
+HyperGPT
+HyperGPT-2B
+79.05
+50.63
+25.13
+43.36
+35.07
+48.32
+HyperGPT-4B
+92.38
+62.03
+31.55
+53.15
+33.58
+56.73
+24
+
+
+Table S6. Fine-grained accuracy (%) on anomaly detection.
+Method
+Anomaly presence
+Anomaly
+localization
+Anomalous-area
+fraction
+Spectral anomaly
+contrast
+Overall
+MLLMs (Direct Evaluation)
+Qwen3.5-2B
+70.28
+26.44
+24.66
+23.08
+40.82
+Qwen3.5-4B
+44.18
+25.19
+23.00
+39.32
+31.83
+Qwen3-VL-2B
+50.74
+24.73
+24.36
+7.69
+32.66
+InternVL3.5-4B
+52.07
+23.64
+26.17
+47.01
+35.47
+MiniCPM-V-4.7-1B
+49.80
+24.42
+21.33
+24.79
+32.24
+SmolVLM2-2.2B
+50.20
+23.48
+31.47
+5.98
+34.18
+GeoChat-7B
+71.49
+12.13
+22.84
+24.79
+36.53
+EarthDial-4B-MS
+50.47
+27.22
+30.11
+26.50
+36.07
+MLLMs (Supervised Fine-tuning)
+Qwen3.5-2B
+97.59
+15.40
+17.85
+9.40
+44.14
+InternVL3.5-4B
+100.00
+17.57
+25.72
+37.61
+49.54
+HyperGPT
+HyperGPT-2B
+100.00
+35.46
+31.32
+46.15
+57.01
+HyperGPT-4B
+100.00
+48.99
+41.45
+78.63
+65.87
+Table S7. Fine-grained accuracy (%) on reference spectrum retrieval.
+Method
+Target presence
+Target localization
+Overall
+MLLMs (Direct Evaluation)
+Qwen3.5-2B
+42.89
+16.00
+29.24
+Qwen3.5-4B
+41.03
+24.60
+32.69
+Qwen3-VL-2B
+49.28
+39.80
+44.47
+InternVL3.5-4B
+46.80
+45.80
+46.29
+MiniCPM-V-4.7-1B
+40.82
+25.00
+32.79
+SmolVLM2-2.2B
+0.00
+0.00
+0.00
+GeoChat-7B
+0.00
+0.00
+0.00
+EarthDial-4B-MS
+50.52
+59.00
+54.82
+MLLMs (Supervised Fine-tuning)
+Qwen3.5-2B
+38.56
+100.00
+69.75
+InternVL3.5-4B
+49.90
+100.00
+75.33
+HyperGPT
+HyperGPT-2B
+63.30
+100.00
+81.93
+HyperGPT-4B
+55.67
+100.00
+78.17
+25
+
+
+Table S8. Fine-grained accuracy (%) on spectral unmixing analysis.
+Method
+Abundance
+estimation
+Abundance
+difference
+Abundance
+ranking
+Thresh-
+olded
+composition
+Dominant
+material
+Dominance-
+based
+retrieval
+Overall
+MLLMs (Direct Evaluation)
+Qwen3.5-2B
+24.60
+23.20
+23.79
+25.92
+17.59
+22.87
+23.88
+Qwen3.5-4B
+22.49
+28.00
+26.61
+26.96
+31.48
+27.13
+26.22
+Qwen3-VL-2B
+25.40
+19.20
+25.81
+31.68
+28.70
+27.13
+27.08
+InternVL3.5-4B
+23.81
+24.00
+26.61
+28.01
+17.59
+25.58
+25.22
+MiniCPM-V-4.7-1B
+25.13
+28.00
+25.40
+24.87
+28.70
+20.54
+24.82
+SmolVLM2-2.2B
+0.00
+0.00
+0.00
+0.00
+0.00
+0.00
+0.00
+GeoChat-7B
+0.00
+0.00
+0.00
+0.00
+0.00
+0.00
+0.00
+EarthDial-4B-MS
+23.28
+22.40
+24.19
+27.23
+33.33
+23.64
+25.15
+MLLMs (Supervised Fine-tuning)
+Qwen3.5-2B
+18.25
+15.20
+20.56
+19.90
+25.93
+19.77
+19.61
+InternVL3.5-4B
+27.51
+33.60
+35.48
+38.74
+39.81
+40.70
+35.36
+HyperGPT
+HyperGPT-2B
+39.42
+32.00
+37.10
+43.72
+47.22
+38.37
+39.89
+HyperGPT-4B
+41.53
+40.80
+52.02
+48.17
+43.52
+47.29
+46.03
+Table S9. Ablation results (accuracy, %) for HyperGPT-2B on HyperBench.
+Method
+SPE SDPE CSPA
+Overall
+Spectral
+curve
+Semantic
+spatial
+Object
+instance
+Change
+detection
+Anomaly
+detection
+Reference
+retrieval
+Spectral
+unmixing
+Qwen3.5-2B
+–
+–
+–
+49.31
+70.54
+37.30
+47.77
+20.67
+44.14
+69.75
+19.61
+HyperGPT-2B
+–
+–
+–
+57.93
+72.86
+49.03
+56.23
+43.03
+54.98
+76.35
+33.29
+HyperGPT-2B
+✓
+–
+–
+60.30
+(+2.37)
+73.38
+(+0.52)
+53.55
+(+4.52)
+58.14
+(+1.91)
+54.93
+(+11.90)
+53.23
+(-1.75)
+78.88
+(+2.53)
+36.36
+(+3.07)
+HyperGPT-2B
+✓
+✓
+–
+61.47
+(+3.54)
+73.10
+(+0.24)
+55.12
+(+6.09)
+64.13
+(+7.90)
+45.43
+(+2.40)
+54.89
+(-0.09)
+78.68
+(+2.33)
+40.23
+(+6.94)
+HyperGPT-2B
+✓
+–
+✓
+61.57
+(+3.64)
+71.90
+(-0.96)
+56.23
+(+7.20)
+58.79
+(+2.56)
+44.71
+(+1.68)
+58.35
+(+3.37)
+81.12
+(+4.77)
+44.90
+(+11.61)
+HyperGPT-2B
+–
+✓
+✓
+61.71
+(+3.78)
+73.41
+(+0.55)
+57.87
+(+8.84)
+55.43
+(-0.80)
+45.31
+(+2.28)
+56.46
+(+1.48)
+80.00
+(+3.65)
+42.76
+(+9.47)
+HyperGPT-2B
+✓
+✓
+✓
+62.99
+(+5.06)
+75.79
+(+2.93)
+55.64
+(+6.61)
+64.45
+(+8.22)
+48.32
+(+5.29)
+57.01
+(+2.03)
+81.93
+(+5.58)
+39.89
+(+6.60)
+Highest score
+Second-highest score
+26
+
+
+Extremum localization
+27
+
+
+Trend recognition
+28
+
+
+Shape recognition
+29
+
+
+Extrema counting
+30
+
+
+Pixel classification
+31
+
+
+Class-guided pixel retrieval
+32
+
+
+Same-class matching
+33
+
+
+Support-guided classification
+34
+
+
+Regional composition
+35
+
+
+Class spatial relations
+36
+
+
+Class-guided region retrieval
+37
+
+
+Regional count comparison
+38
+
+
+Global counting
+39
+
+
+Regional counting
+40
+
+
+Single-object localization
+41
+
+
+Object-set localization
+42
+
+
+Object spatial relations
+43
+
+
+Change presence
+44
+
+
+Change localization
+45
+
+
+Changed-area fraction
+46
+
+
+Spectral change localization
+47
+
+
+Change-region counting
+48
+
+
+Anomaly presence
+49
+
+
+Anomaly localization
+50
+
+
+Anomalous-area fraction
+51
+
+
+Spectral anomaly contrast
+52
+
+
+Target presence
+53
+
+
+Target localization
+54
+
+
+Abundance estimation
+55
+
+
+Abundance difference
+56
+
+
+Abundance ranking
+57
+
+
+Thresholded composition
+58
+
+
+Dominant material
+59
+
+
+Dominance-based retrieval
+60

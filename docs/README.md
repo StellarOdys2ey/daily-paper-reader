@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-11-01 ~ 2026-11-30</span>
+      <span class="dpr-home-dashboard-kicker">2026-12-01</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 12 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 5 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
     <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>4</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>8</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>1</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>4</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-11-30 03:22:57 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-12-01 09:41:28 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,9 +69,9 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>本月共筛出 12 篇多模态方向论文（精读 4 篇、速读 8 篇），重点在细粒度视觉理解与高效推理。</p>
-<p>最值得看的是 9.0 分的《FG-GraphBench》，它用多模态场景图建立细粒度视觉理解的评测与增强框架；其次是 8.0 分的《EAGLE》，它用分层证据做实体感知定位，专门应对高分辨率图像。</p>
-<p>普通读者可先读 FG-GraphBench 摸清评测思路，再按需跟进 EAGLE 的高分辨率方案，速读中的 Q-CamTuning 可作直播调参的应用参考。</p>
+<p>今日筛选 5 篇论文、精读 1 篇：C2FT 以“先混淆再对比”的微调思路提升多模态大模型细粒度感知，拿下 9.0 分。</p>
+<p>最值得看的是细粒度视觉理解这条线：C2FT 的对比式微调，以及 MulCLIP 的多级对齐增强长上下文 CLIP，都指向“让模型看得更细”。</p>
+<p>普通读者可先读 C2FT 摘要与方法图，再按需扫 MulCLIP 的对齐设计，其余速读篇目留作领域扩展。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -80,12 +80,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">精读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">4 篇</strong>
+    <strong class="dpr-home-dashboard-count">1 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="FG-GraphBench: Benchmarking and Enhancing Fine-Grained Visual Understanding with Multimodal Scene Graphs">FG-GraphBench: Benchmarking and Enhancing Fine-Grained Visual Understanding with Multimodal Scene Graphs</span></li><li><span class="dpr-home-dashboard-paper-title" title="EAGLE: Entity-Aware Grounding with Layered Evidence for High-Resolution Image Understanding">EAGLE: Entity-Aware Grounding with Layered Evidence for High-Resolution Image Understanding</span></li><li><span class="dpr-home-dashboard-paper-title" title="Describe, Don&#x27;t Ask: Caption-Driven On-Policy Distillation for Fine-Grained Visual Perception">Describe, Don&#x27;t Ask: Caption-Driven On-Policy Distillation for Fine-Grained Visual Perception</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="C2FT: Enhancing Fine-Grained Perception in MLLMs via Confuse-then-Contrast Fine-Tuning">C2FT: Enhancing Fine-Grained Perception in MLLMs via Confuse-then-Contrast Fine-Tuning</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">fgvr-mllm <strong>4</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">fgvr-mllm <strong>1</strong></span></div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-skim-card">
   <div class="dpr-home-dashboard-header">
@@ -93,12 +93,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">速读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">8 篇</strong>
+    <strong class="dpr-home-dashboard-count">4 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Q-CamTuning: A Multimodal Large Language Model for Fine-Grained Quality Reasoning in Livestreaming Camera Tuning">Q-CamTuning: A Multimodal Large Language Model for Fine-Grained Quality Reasoning in Livestreaming Camera Tuning</span></li><li><span class="dpr-home-dashboard-paper-title" title="ReAccess: Look Once, Stay Focused with Efficient Test Time Memory">ReAccess: Look Once, Stay Focused with Efficient Test Time Memory</span></li><li><span class="dpr-home-dashboard-paper-title" title="UniMore: Fine-Grained Supervision for Unified Understanding and Generation">UniMore: Fine-Grained Supervision for Unified Understanding and Generation</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="MulCLIP: A Multi-level Alignment Framework for Enhancing Fine-grained Long-context CLIP">MulCLIP: A Multi-level Alignment Framework for Enhancing Fine-grained Long-context CLIP</span></li><li><span class="dpr-home-dashboard-paper-title" title="From Signs to Sequences: Compositional Synthesis for Cuneiform Recognition Across Periods and Collections">From Signs to Sequences: Compositional Synthesis for Cuneiform Recognition Across Periods and Collections</span></li><li><span class="dpr-home-dashboard-paper-title" title="HyperGPT: Toward Hyperspectral Image Understanding via Multimodal Large Language Models">HyperGPT: Toward Hyperspectral Image Understanding via Multimodal Large Language Models</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">fgvr-mllm <strong>8</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">fgvr-mllm <strong>2</strong></span><span class="dpr-home-dashboard-tag">oracle-bones <strong>2</strong></span></div>
 </section>
 </div>
 

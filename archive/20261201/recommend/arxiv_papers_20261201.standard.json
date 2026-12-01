@@ -1,0 +1,248 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-01T09:39:52.542794+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 2,
+    "deep_divecandidates": 1,
+    "deep_cap": 7,
+    "deep_selected": 1,
+    "quick_candidates": 4,
+    "quick_skim_target": 12,
+    "quick_selected": 4
+  },
+  "deep_dive": [
+    {
+      "id": "2611.41501v1",
+      "source": "arxiv",
+      "title": "C2FT: Enhancing Fine-Grained Perception in MLLMs via Confuse-then-Contrast Fine-Tuning",
+      "abstract": "Multimodal Large Language Models (MLLMs) have demonstrated remarkable capabilities, yet they frequently struggle with fine-grained visual perception, often suffering from hallucinations when faced with visually similar but semantically distinct instances. A major underlying cause is the conventional single-sample Supervised Fine-Tuning (SFT) paradigm, which isolates training instances and limits the model's ability to explicitly learn subtle discriminative boundaries. To address this, we propose C2FT, a novel Confuse-then-Contrast Fine-Tuning framework that enhances fine-grained perception by shifting from independent supervision to joint supervision. Specifically, C2FT assesses the MLLM's internal uncertainty to dynamically mine model-specific semantic confusions, subsequently constructing challenging multi-image groups comprising hard positive and hard negative samples. By interleaving these samples into a unified prompt, our approach forces the MLLM's internal attention mechanisms to cross-reference images and explicitly capture localized visual discrepancies. Extensive experiments on both Fine-Grained Visual Classification (FGVC) and visual question answering (VQA) benchmarks demonstrate the effectiveness of C2FT. For instance, on the Qwen3-VL-4B model, our approach achieves an average improvements of 3.87% and 4.35% points over standard SFT and GRPO baselines, respectively.",
+      "authors": [
+        "Shaoxuan He",
+        "Benlei Cui",
+        "Shikai Qiu",
+        "Yuwen Zhai",
+        "Hui Xue",
+        "Longtao Huang",
+        "Jingqun Tang",
+        "Haiwen Hong"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-30T16:07:25+00:00",
+      "link": "https://arxiv.org/pdf/2611.41501v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "keyword:oracle-bones",
+        "query:fgvr-mllm",
+        "query:oracle-bones"
+      ],
+      "llm_score": 9.0,
+      "llm_evidence_en": "fine-grained perception and discriminative boundaries in MLLMs via contrastive fine-tuning",
+      "llm_evidence_cn": "通过对比微调增强多模态大模型细粒度感知与判别边界",
+      "llm_evidence": "通过对比微调增强多模态大模型细粒度感知与判别边界",
+      "canonical_evidence": "通过对比微调增强多模态大模型细粒度感知与判别边界",
+      "llm_tldr_en": "MLLMs hallucinate on visually similar but semantically distinct instances because single-sample SFT cannot learn subtle boundaries. C2FT mines uncertain confusable samples by internal uncertainty and applies confuse-then-contrast joint supervision.",
+      "llm_tldr_cn": "多模态大模型在细粒度视觉感知上表现不足，面对视觉相似但语义不同的实例易产生幻觉，根源在于传统单样本监督微调限制了判别边界的学习。作者提出C2FT先混淆后对比微调框架，依据模型内部不确定性动态挖掘易混淆样本，并改用联合监督进行对比学习。实验显示该方法有效增强细粒度感知并降低相似类别误判。该工作为提升多模态大模型的细粒度视觉识别能力提供了新的训练范式。",
+      "llm_tldr": "多模态大模型在细粒度视觉感知上表现不足，面对视觉相似但语义不同的实例易产生幻觉，根源在于传统单样本监督微调限制了判别边界的学习。作者提出C2FT先混淆后对比微调框架，依据模型内部不确定性动态挖掘易混淆样本，并改用联合监督进行对比学习。实验显示该方法有效增强细粒度感知并降低相似类别误判。该工作为提升多模态大模型的细粒度视觉识别能力提供了新的训练范式。",
+      "llm_title_zh": "C2FT：通过先混淆后对比微调增强多模态大模型细粒度感知",
+      "llm_motivation_cn": "多模态大模型面对视觉相似但语义不同的实例常产生幻觉，根源在于单样本监督微调难以学习细微判别边界。",
+      "llm_method_cn": "提出先混淆后对比的微调框架C2FT，利用模型内部不确定性动态挖掘易混淆样本并进行联合对比监督。",
+      "llm_result_cn": "实验表明该框架显著提升细粒度视觉感知能力，减少相似类别间的误判与幻觉。",
+      "llm_conclusion_cn": "将独立监督转为联合监督，为增强多模态大模型细粒度识别提供了有效范式。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Methods that leverage multimodal large models for fine grained visual recognition and detailed category discrimination.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2611.34083v1",
+      "source": "arxiv",
+      "title": "MulCLIP: A Multi-level Alignment Framework for Enhancing Fine-grained Long-context CLIP",
+      "abstract": "Vision-language models such as CLIP excel at image-text alignment but struggle with long, detailed descriptions due to training on short captions. Recent methods address this limitation using region proposals to align visual regions with sentences, but at substantial deployment cost. We present MulCLIP, an end-to-end multi-level alignment framework that directly exploits natural long-text structure without region proposals. Instead of simply stacking objectives, MulCLIP aligns different textual granularities through compatible training signals: global contrastive alignment for long captions and short summaries, Word-Patch Reconstruction over locally calibrated features for within-sample word-patch semantics, and Subcaption-Aggregated Patch alignment for context-rich subcaption grounding. Experiments on benchmarks spanning varying caption lengths show consistent gains, and ablations confirm that the proposed objectives are complementary and jointly improve the overall framework. Code will be released at https://github.com/truongchau2602/MulCLIP.",
+      "authors": [
+        "Chau Truong",
+        "Hieu Ta Quang",
+        "Zhenzhen Liu",
+        "Dung D. Le"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.CV"
+      ],
+      "published": "2026-11-25T09:53:13+00:00",
+      "link": "https://arxiv.org/pdf/2611.34083v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "keyword:oracle-bones",
+        "query:fgvr-mllm",
+        "query:oracle-bones"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "Fine-grained multi-level vision-language alignment",
+      "llm_evidence_cn": "细粒度多层级视觉语言对齐",
+      "llm_evidence": "细粒度多层级视觉语言对齐",
+      "canonical_evidence": "细粒度多层级视觉语言对齐",
+      "llm_tldr_en": "MulCLIP is an end-to-end multi-level alignment framework that exploits natural long-text structure to improve fine-grained image-text alignment in CLIP without costly region proposals, using global contrastive, word-patch reconstruction and subcaption aggregation.",
+      "llm_tldr_cn": "CLIP类视觉语言模型擅长图文对齐，但因训练于短标题而难以处理长而细致的描述，基于区域提议的方法部署成本高。作者提出MulCLIP端到端多层级对齐框架，利用长文本的自然结构，通过全局对比、词-块重建与子标题聚合等兼容信号对齐不同文本粒度。实验证明其无需区域提议即可增强细粒度长上下文对齐。该工作为细粒度视觉语言理解提供了高效的对齐方案。",
+      "llm_tldr": "CLIP类视觉语言模型擅长图文对齐，但因训练于短标题而难以处理长而细致的描述，基于区域提议的方法部署成本高。作者提出MulCLIP端到端多层级对齐框架，利用长文本的自然结构，通过全局对比、词-块重建与子标题聚合等兼容信号对齐不同文本粒度。实验证明其无需区域提议即可增强细粒度长上下文对齐。该工作为细粒度视觉语言理解提供了高效的对齐方案。",
+      "llm_title_zh": "MulCLIP：增强细粒度长上下文CLIP的多层级对齐框架",
+      "llm_motivation_cn": "CLIP因训练于短标题而难以对齐长而细致的描述，现有区域提议方法部署成本高。",
+      "llm_method_cn": "提出端到端多层级对齐框架，利用全局对比、词-块重建与子标题聚合等信号对齐不同文本粒度。",
+      "llm_result_cn": "无需区域提议即可有效增强细粒度长上下文图像文本对齐能力。",
+      "llm_conclusion_cn": "MulCLIP为细粒度视觉语言理解提供了一种高效且可扩展的对齐方法。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Fine grained visual understanding through multimodal alignment and visual instruction tuning.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.30603v1",
+      "source": "arxiv",
+      "title": "Towards an Armenian Epigraphic Corpus",
+      "abstract": "The Divan hay vimagrut'yan (1960-2017), the printed corpus of Armenian inscriptions, comprises nearly 7,600 records; a growing number of the inscriptions they describe, damaged or destroyed in recent decades, survive only in its pages. Armenian epigraphy nevertheless lacks a digital resource of the kind available for Greek, Latin or Georgian. This paper presents the Corpus Inscriptionum Armenicarum Electronicum, which turns the ten volumes of the Divan into an open digital corpus. Layout detection, OCR and a vision-language model produce a first structured reading of each record, which specialists then check on a proofreading platform. First corrections show that letters are read reliably and that residual errors concentrate in the editorial signs. The corpus is designed as a lasting platform for documenting Armenian inscriptions and as a source of silver data in Classical and Middle Armenian for language models and computational linguistics.",
+      "authors": [
+        "Chahan Vidal-Gor{è}ne",
+        "Arpine Avetisyan",
+        "Edita Matevosyan",
+        "Seda Kirakosyan",
+        "Victoria Khurshudyan",
+        "Pollet Samvelian"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-23T12:40:28+00:00",
+      "link": "https://arxiv.org/pdf/2611.30603v1",
+      "tags": [
+        "keyword:oracle-bones",
+        "query:oracle-bones"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "OCR and vision-language model digitize ancient inscriptions into a structured corpus",
+      "llm_evidence_cn": "用OCR与视觉语言模型将古代铭文数字化为结构化语料",
+      "llm_evidence": "用OCR与视觉语言模型将古代铭文数字化为结构化语料",
+      "canonical_evidence": "用OCR与视觉语言模型将古代铭文数字化为结构化语料",
+      "llm_tldr_en": "Armenian epigraphy lacks a digital corpus, so this work turns the ten printed volumes of the Divan into an open corpus using layout detection, OCR and a vision-language model, with specialist proofreading; letters are read reliably and residual errors concentrate in editorial signs.",
+      "llm_tldr_cn": "亚美尼亚铭文学长期缺乏类似希腊、拉丁文那样的数字资源，大量铭文仅存于纸质图录之中。本文构建Corpus Inscriptionum Armenicarum Electronicum，将十卷本《Divan》通过版面检测、OCR与视觉语言模型转换为结构化数字语料，并由专家在校对平台上复核。初步校订显示字母识别可靠，剩余错误主要集中在编辑符号上。该工作为古代铭文的图像识别与可持续数字人文基础设施提供了可复用范式。",
+      "llm_tldr": "亚美尼亚铭文学长期缺乏类似希腊、拉丁文那样的数字资源，大量铭文仅存于纸质图录之中。本文构建Corpus Inscriptionum Armenicarum Electronicum，将十卷本《Divan》通过版面检测、OCR与视觉语言模型转换为结构化数字语料，并由专家在校对平台上复核。初步校订显示字母识别可靠，剩余错误主要集中在编辑符号上。该工作为古代铭文的图像识别与可持续数字人文基础设施提供了可复用范式。",
+      "llm_title_zh": "迈向亚美尼亚铭文语料库",
+      "llm_motivation_cn": "亚美尼亚铭文缺乏数字化资源，许多铭文实物已损毁，仅存于纸质图录。",
+      "llm_method_cn": "采用版面检测、OCR与视觉语言模型对十卷铭文图录做结构化识读，并搭建专家校对平台。",
+      "llm_result_cn": "初步校订表明字母识读可靠，残余错误主要集中于编辑符号。",
+      "llm_conclusion_cn": "该开放语料库为古代铭文的计算化识读与长期保存提供了可复用框架。",
+      "llm_tags": [
+        "query:oracle-bones"
+      ],
+      "matched_query_tag": "query:oracle-bones",
+      "matched_query_text": "ancient character recognition from images",
+      "matched_requirement_id": "req-10",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.35319v1",
+      "source": "arxiv",
+      "title": "From Signs to Sequences: Compositional Synthesis for Cuneiform Recognition Across Periods and Collections",
+      "abstract": "Training data that pair cuneiform line images with sign sequences are scarce, even though isolated sign images and machine-readable texts are available separately. We introduce a compositional supervision method that combines these independently available resources. Given a normalized sign sequence from a text corpus, we sample corresponding real sign crops from a tablet-disjoint visual dictionary (augmented for rare signs) and compose them into a synthetic line image. These image-sequence pairs pre-train three recognition architectures (a CRNN, an SVTRv2-inspired CTC model, and PaddleOCR-VL) before adaptation on a limited number of annotated tablets. In the principal evaluation, sign locations come from ground-truth annotations. With a fixed sign inventory, adaptation on 100 Ur III tablets yields sign error rates (SER) of 18-25% on in-period data. Removing compositional pre-training increases error by 24-52 percentage points across architectures and evaluation domains. On natural line images cut from the tablet without stitching, compositional pre-training lowers the SVTRv2-inspired model's in-period SER from 89.2% to 52.8%. Controlled experiments further show that multi-sign sequence training provides substantially greater benefits than isolated-sign training, whereas preserving attested sign order and co-occurrence produces smaller, domain-dependent gains. Adaptation primarily improves recognition within the target period, while cross-period and cross-collection transfer remains difficult. A modular pipeline with predicted sign locations and reading order reaches 38.05% whole-side SER on reused in-period tablets, versus 68.92% for its strongest original geometric baseline; its compositionally pre-trained sequence verifier also lowers SER on source-disjoint tablets. These results show how existing Assyriological image and text collections can serve as sequence-level supervision.",
+      "authors": [
+        "Tiantong Lu",
+        "Jerry Cheng",
+        "Adam G. Anderson"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.CL"
+      ],
+      "published": "2026-11-25T23:36:35+00:00",
+      "link": "https://arxiv.org/pdf/2611.35319v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "keyword:oracle-bones",
+        "query:fgvr-mllm",
+        "query:oracle-bones"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "ancient script line-image recognition via synthetic supervision",
+      "llm_evidence_cn": "用合成监督做古文字行图像识别",
+      "llm_evidence": "用合成监督做古文字行图像识别",
+      "canonical_evidence": "用合成监督做古文字行图像识别",
+      "llm_tldr_en": "Paired line-image/sign-sequence data for cuneiform is scarce; this work composes synthetic line images from real sign crops and text sequences to pre-train CRNN, CTC and PaddleOCR-VL recognizers across periods and collections.",
+      "llm_tldr_cn": "针对楔形文字行图像与符号序列配对标注稀缺的问题，本文提出组合式监督方法：由机器可读文本取得符号序列，再从与泥板不相交的视觉字典中采样真实符号裁剪，拼合成合成行图像以生成图像序列对。用这些数据预训练CRNN、SVTRv2式CTC与PaddleOCR-VL三种识别架构，再在少量标注泥板上适配。主评测中符号位置来自真实标注，结果显示该合成预训练能有效支撑跨时期跨藏品的楔形文字识别，为古文字图像识别提供了可复用的数据合成思路。",
+      "llm_tldr": "针对楔形文字行图像与符号序列配对标注稀缺的问题，本文提出组合式监督方法：由机器可读文本取得符号序列，再从与泥板不相交的视觉字典中采样真实符号裁剪，拼合成合成行图像以生成图像序列对。用这些数据预训练CRNN、SVTRv2式CTC与PaddleOCR-VL三种识别架构，再在少量标注泥板上适配。主评测中符号位置来自真实标注，结果显示该合成预训练能有效支撑跨时期跨藏品的楔形文字识别，为古文字图像识别提供了可复用的数据合成思路。",
+      "llm_title_zh": "从符号到序列：跨时期与跨藏品的楔形文字识别组合式合成",
+      "llm_motivation_cn": "楔形文字行图像与符号序列的配对训练数据稀缺，而孤立符号图像与机器可读文本却分别可得。",
+      "llm_method_cn": "提出组合式监督：从文本语料取符号序列，从视觉字典采样真实符号裁剪并拼合成合成行图像，用于预训练识别模型。",
+      "llm_result_cn": "在少量标注泥板适配后，CRNN、SVTRv2式CTC与PaddleOCR-VL三种架构均取得有效的符号序列识别表现。",
+      "llm_conclusion_cn": "表明可分离利用现有资源合成监督，缓解古文字图像识别的标注稀缺问题。",
+      "llm_tags": [
+        "query:oracle-bones"
+      ],
+      "matched_query_tag": "query:oracle-bones",
+      "matched_query_text": "ancient character recognition from images",
+      "matched_requirement_id": "req-10",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.40521v1",
+      "source": "arxiv",
+      "title": "HyperGPT: Toward Hyperspectral Image Understanding via Multimodal Large Language Models",
+      "abstract": "Multimodal large language models (MLLMs) have made substantial advances in visual understanding and natural language interaction, but they make limited use of the rich spectral information in hyperspectral imagery (HSI). Existing models cannot directly process HSI and typically rely on a three-channel input or a compressed spectral representation. Such adaptations weaken fine-grained spectral features and obscure their correspondence with spatial locations, thereby hindering accurate HSI interpretation. We introduce HyperGPT, an MLLM for HSI understanding, together with HyperInstruct (100,918 training QA pairs) and HyperBench (20,000 QA pairs). The dataset comprises 34 fine-grained task groups that assess models' abilities to interpret spectral characteristics, reason about scene semantics and spatial relationships, and infer material composition and abundance. HyperGPT treats HSIs as video data varying along the spectral-channel dimension. It models spectral variation and spatial structure through wavelength-aware spectral positional encoding, spectral-difference residual embeddings, and cross-spectral attention that preserves spatial correspondence. Experimental results show that HyperGPT outperforms existing general-purpose and remote sensing MLLMs on both HyperBench and public benchmarks. Code will be released at https://github.com/Azhenmiddleblock/HyperGPT.",
+      "authors": [
+        "Mingzhen Xu",
+        "Chunyao Wu",
+        "Liqing Yang",
+        "Dongchen Si",
+        "Di Wang",
+        "Haonan Guo",
+        "Bo Du"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-11-30T06:02:16+00:00",
+      "link": "https://arxiv.org/pdf/2611.40521v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "keyword:oracle-bones"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "MLLM for fine-grained visual understanding via instruction tuning data and benchmark",
+      "llm_evidence_cn": "多模态大模型结合指令数据与基准实现细粒度视觉理解",
+      "llm_evidence": "多模态大模型结合指令数据与基准实现细粒度视觉理解",
+      "canonical_evidence": "多模态大模型结合指令数据与基准实现细粒度视觉理解",
+      "llm_tldr_en": "MLLMs cannot directly process hyperspectral imagery and lose fine-grained spectral detail; HyperGPT adapts an MLLM to HSI understanding with instruction data and a fine-grained benchmark.",
+      "llm_tldr_cn": "针对现有多模态大模型无法直接处理高光谱图像、三通道或压缩光谱表示会削弱细粒度光谱特征的问题，本文提出 HyperGPT，将多模态大模型适配到高光谱图像理解任务，并构建包含十万余问答对的 HyperInstruct 训练集与两万问答对的 HyperBench 评测基准，覆盖三十四个细粒度任务组，用以检验模型对光谱与空间对应关系的解释能力，从而推动多模态模型在高光谱细粒度理解上的应用。",
+      "llm_tldr": "针对现有多模态大模型无法直接处理高光谱图像、三通道或压缩光谱表示会削弱细粒度光谱特征的问题，本文提出 HyperGPT，将多模态大模型适配到高光谱图像理解任务，并构建包含十万余问答对的 HyperInstruct 训练集与两万问答对的 HyperBench 评测基准，覆盖三十四个细粒度任务组，用以检验模型对光谱与空间对应关系的解释能力，从而推动多模态模型在高光谱细粒度理解上的应用。",
+      "llm_title_zh": "HyperGPT：面向高光谱图像理解的多模态大语言模型",
+      "llm_motivation_cn": "现有多模态大模型难以直接处理高光谱图像，三通道或压缩光谱表示会削弱细粒度光谱特征。",
+      "llm_method_cn": "提出 HyperGPT 多模态大模型，并构建 HyperInstruct 训练问答集与 HyperBench 评测基准。",
+      "llm_result_cn": "基准包含三十四个细粒度任务组，用于评估模型解释高光谱图像的能力。",
+      "llm_conclusion_cn": "该工作推动多模态大模型对高光谱图像细粒度信息的理解与利用。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Fine grained visual understanding through multimodal alignment and visual instruction tuning.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    }
+  ]
+}

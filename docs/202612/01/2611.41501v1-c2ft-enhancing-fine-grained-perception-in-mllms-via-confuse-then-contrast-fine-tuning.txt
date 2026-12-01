@@ -1,0 +1,343 @@
+Title: C2FT: Enhancing Fine-Grained Perception in MLLMs via Confuse-then-Contrast Fine-Tuning
+
+URL Source: https://arxiv.org/pdf/2611.41501v1
+
+Published Time: Tue, 01 Dec 2026 06:39:27 GMT
+
+Number of Pages: 15
+
+Markdown Content:
+# C2FT: Enhancing Fine-Grained Perception in MLLMs via Confuse-then-Contrast Fine-Tuning 
+
+Shaoxuan He * Benlei Cui *B Shikai Qiu Yuwen Zhai Hui Xue Longtao Huang Jingqun Tang Haiwen Hong B
+
+Yuvion Team, Alibaba Group 
+
+# Abstract 
+
+Multimodal Large Language Models (MLLMs) have demonstrated remarkable capabilities, yet they frequently struggle with fine-grained visual perception, often suffering from hallucinations when faced with visually similar but semantically distinct instances. A major underlying cause is the conventional single-sample Supervised Fine-Tuning (SFT) paradigm, which isolates training instances and limits the model’s ability to explicitly learn subtle discriminative boundaries. To address this, we propose C2FT , a novel Confuse-then-Contrast Fine-Tuning framework that enhances fine-grained perception by shifting from independent supervision to joint supervision. Specifically, C2FT assesses the MLLM’s internal uncertainty to dynamically mine model-specific semantic confusions, subsequently constructing challenging multi-image groups comprising hard positive and hard negative samples. By interleaving these samples into a unified prompt, our approach forces the MLLM’s internal attention mechanisms to cross-reference images and explic-itly capture localized visual discrepancies. Extensive experiments on both Fine-Grained Visual Classification (FGVC) and visual question answering (VQA) benchmarks demonstrate the effec-tiveness of C2FT. For instance, on the Qwen3-VL-4B model, our approach achieves an average improvements of 3.87% and 4.35% points over standard SFT and GRPO baselines, respectively. Project is available at: https://dreamer-hsx.github.io/c2ft-project .
+
+# 1 Introduction 
+
+Multimodal Large Language Models (MLLMs) have achieved remarkable progress across a broad range of vision-language tasks through large-scale pre-training [3, 8, 10, 18, 29], demonstrating strong global semantic understanding capabilities. They can recognize common objects, interpret complex scenes, and generate fluent language responses conditioned on visual inputs. Despite these advances, their visual perception remains largely coarse-grained [16, 57, 83]. In tasks requiring precise visual discrimination [17, 82], such as spatial reasoning [4, 41, 47, 74], fine-grained instance recognition [62, 69], and localized detail attribution [25, 71], even advanced MLLMs often hallucinate or rely on superficial cues [36, 68, 78]. This limitation prevents them from capturing subtle structural, textural, or spatial differences, which are essential for distinguishing visually similar instances and resolving fine-grained visual ambiguities. Recent studies have primarily sought to mitigate this issue through specialized supervised fine-tuning [37, 49, 80] or reinforcement learning methods [50, 56] such as DPO. Although effective to some extent, these approaches often require expensive fine-grained annotations [19, 61, 83] or manually crafted Chain-of-Thought (CoT) rationales [43, 66, 72]. More importantly, most existing approaches follow an independent supervision paradigm, in which each training sample is optimized in isolation on the input side. This isolated training scheme provides limited contrastive supervision and thus makes it difficult for the model to identify subtle  
+
+> ∗Equal contribution. BCorresponding authors: cuibenlei.cbl@alibaba-inc.com, honghaiwen.hhw@alibaba-inc.com.
+
+1arXiv:2611.41501v1 [cs.CV] 30 Nov 2026 (b) Joint Supervision (a) Independent Supervision (c) Training Loss Curves     
+
+> 0.0 0400 800 1200 1600 0.4 0.8 1.6 Step Independent supervision Joint supervision
+
+There are 4 zebras. 
+
+# …
+
+Contrastive Context 
+
+How many zebras are in the picuture? 
+
+How many zebras are in the picuture? 
+
+There are 3 zebras. 
+
+## 😵💫 
+
+Anchor image token 
+
+Contrastive image token 
+
+> Independent Supervied MLLMs
+
+Joint Supervied MLLMs 
+
+Text token 
+
+## 🧐 Figure 1 Comparison between Independent and Joint Supervision paradigms for MLLMs. (a) Under standard independent supervision, MLLMs often fail on complex queries due to a lack of comparative context. (b) By incorporating auxiliary images as a contrastive context pool, our joint supervision explicitly encourages the model to differentiate fine-grained features. (c) Joint supervision achieves faster convergence than the independent baseline. 
+
+instance-level differences. As shown in Fig. 1(a), models tend to form coarse semantic associations rather than sharp discriminative boundaries, leaving them vulnerable to confusing fine-grained details. In this paper, we propose C2FT , a Confuse-then-Contrast Fine-Tuning framework to enhance fine-grained perception in MLLMs. Inspired by the success of contrastive approaches [11, 59] in traditional vision tasks, we integrate a comparative mechanism directly into the MLLM with input side joint supervision. Specifically, C2FT first identifies samples that are likely to confuse the model based on output likelihoods and visual feature similarities. It then constructs hard negative pairs with similar visual appearances but different answers, as well as hard positive pairs with diverse appearances but similar answers. These samples are combined into unified multi-image instructions, enabling cross-image attention and encouraging the model to explicitly compare instances. Moreover, to make multi-image training more robust, we randomly shuffle image orders to reduce positional bias and mix the constructed multi-image data with single-image samples to mitigate catastrophic forgetting [35, 79]. As shown in Fig. 1(b), this process encourages MLLMs to learn fine-grained details beyond standard independent supervision. To validate the effectiveness of C2FT, we conduct extensive experiments across diverse fine-grained mul-timodal benchmarks, encompassing both FGVC and VQA tasks. Empirical results demonstrate that our approach outperforms standard SFT and GRPO baselines. Our method achieves an overall average score of 82.95% on Qwen3-VL-4B, exceeding the SFT and GRPO baselines by 3.87 and 4.35 points, respectively; on Gemma-4-E2B, the corresponding gains are 2.72 and 3.56 points. Furthermore, we observe a promising scal-ing trend: expanding the pool of interleaved contrastive samples consistently enhances fine-grained perceptual performance . These findings further support our core motivation that enabling MLLMs to explicitly learn from model-specific confusions and cross-image comparisons is crucial for resolving subtle visual ambiguities. Our contributions are threefold: 
+
+• We identify the limitations of isolated single supervised training for fine-grained multimodal perception, highlighting its lack of contrastive supervision for distinguishing visually similar but semantically different instances. 2• We propose C2FT, a Confuse-then-Contrast Fine-Tuning framework. This approach dynamically mines model-specific hard positives and hard negatives and organizes them into multi-image instructions to enforce explicit cross-image attention and discriminative learning. 
+
+• We conduct extensive experiments on FGVC and VQA benchmarks, showing that C2FT outperforms standard SFT and GRPO baselines across different model scales, while also revealing a clear scaling trend as the number of interleaved contrastive samples increases. 
+
+# 2 Related Work 
+
+2.1 Fine-grained Perception of MLLMs 
+
+MLLMs have been widely deployed across a broad spectrum of real-world applications [9, 22–24, 54], mo-tivating increasing attention to their fine-grained visual perception capabilities. One line of work adopts training-free strategies [53], such as prompt engineering [48], or attention-based feature extraction [5, 27], to better elicit fine-grained visual cues without additional model updates. While computationally efficient, these methods often lack sufficient discriminative supervision, making it difficult to reliably separate visually similar categories. Another line of work employs knowledge distillation (KD) [19, 26, 58] to transfer task-specific fine-grained skills from powerful teacher models to more efficient student networks. Although KD significantly reduces computational overhead [30, 60], it primarily aligns intermediate features or output logits, often missing the critical fine-grained alignment between localized visual objects and specific categories [19, 39]. Beyond direct perception enhancement, chain-of-thought (CoT) reasoning has been introduced to encour-age MLLMs to decompose fine-grained recognition into intermediate visual evidence before predicting the final category [72, 84]. By providing explicit reasoning traces, CoT can improve interpretability and visual grounding. While explicit reasoning traces can improve interpretability and visual grounding, their effective-ness depends heavily on the quality of the reasoning data, which is difficult to obtain at scale for fine-grained tasks [73, 76]. Reinforcement learning [12, 20, 42] offers another way to improve visual alignment by reward-ing image-grounded responses. However, their application to fine-grained visual perception usually requires specially designed reward signals and suffers from reward hacking [15, 64]. 
+
+2.2 Visual Contrastive Training 
+
+The concept of visual contrastive training refers to learning visual representations by encouraging semantically related inputs to be closer in the feature space while pushing unrelated ones farther apart [6]. This paradigm has shown strong effectiveness in self-supervised learning [21, 38, 55] where different augmented views of the same image are treated as positive pairs and other samples serve as negatives. Beyond such view-level objectives [67], prior work has also investigated explicit cross-image contrast [13, 14, 77], which enables models to capture finer-grained distinctions and relational cues across instances. In multimodal settings, contrastive vision-language alignment [2, 40, 75] has significantly advanced MLLMs, enhancing visual discrimination and relational reasoning. Recently, contrastive principles have emerged as data construction strategies for instruction tuning [31, 44, 51], leveraging hard negatives to refine MLLM comparative perception and fine-grained judgment. However, how to effectively perform visual contrasting for MLLMs without external knowledge remains underexplored. To address this, C2FT introduces a confuse-then-contrast paradigm that dynamically mines hard contrastive samples, providing explicit joint supervision for fine-grained perception. 
+
+# 3 Method 
+
+Our method, C2FT, enhances fine-grained perception in MLLMs through a confuse-then-contrast training paradigm. We first introduce a mining module that leverages the model’s own uncertainty to identify visu-ally or semantically confusable categories, and uses a strong encoder [63, 81] to retrieve hard positive and 3negative samples. We then adopt a progressive anti-shortcut training strategy that combines shuffled multi-image contrastive training with mixed-format supervision. This progressive design encourages the model to capture discriminative fine-grained visual cues, while mitigating positional shortcuts and preserving its basic recognition capability. Fig. 2 provides an overview of the proposed C2FT framework. 
+
+3.1 Preliminary 
+
+Joint Attention over Multi-Image. Modern MLLMs typically encode each input image into a sequence of visual tokens and concatenate them with textual tokens before feeding them into a Transformer-based language model. Given multiple images, their visual tokens are placed in a shared token sequence, allowing the self-attention layers to compute dependencies not only between text and image tokens, but also across visual tokens from different images. We refer to this mechanism as joint attention over multiple images. Formally, let Vi = {v1 
+
+> i
+
+, . . . , v ni 
+
+> i
+
+} denote the visual tokens of the i-th image, and let T denote the textual tokens. The input sequence can be written as 
+
+X = [ V1; V2; . . . ; VK ; T],
+
+where K is the number of images. Standard self-attention is then computed over the entire sequence: 
+
+Attn( Q, K, V) = softmax 
+
+( QK ⊤
+
+√d
+
+)
+
+V.
+
+Since all image tokens participate in the same attention operation, tokens from one image can directly attend to tokens from another image. This provides a structural basis for cross-image comparison and enables the model to relate visually similar regions, objects, or attributes across different images. 
+
+Comparative Supervision for Discrimination. Fine-grained perception is inherently comparative, as vi-sually similar samples often differ only in subtle attributes [11]. Standard single-sample SFT maximizes Contrastive Question + Image n 
+
+(a) Construct Confusion Set 
+
+> Anchor Image
+> ………
+> Encoder
+> Identify this place
+> Question
+> Confusion Set
+> Kulykove Pole Botanical Garden Sabatini Gardens
+
+…
+
+> 0.46 0.32 0.19
+
+(b) Hard Contrastive Samples Mining 
+
+> 𝓒 𝒄𝒐𝒏𝒇𝒖𝒔𝒆
+> 𝓗 𝒏𝒆𝒈
+> Kulykove Pole Sabatini Gardens
+> 𝓗 𝒑𝒐𝒔
+> Botanical Garden
+> Hard Contrastive Samples
+> Kulykove Pole Sabatini Gardens Botanical Garden
+> Retrieve Top-K
+> Sim
+> Teacher Forcing
+
+…
+
+(c) Fine-Grained Perception Optimization 
+
+> Anchor Question + Image
+> Contrastive Question + Image 1
+> ………
+
++  
+
+> MLLM
+> Confuse-then-Contrast Model Output Identify this place
+> Question
+> Botanical Garden
+> Answer
+
+Figure 2 Overview of C2FT. (a) C2FT first constructs a dynamic semantic confusion set for the given anchor samples. (b) Then hard contrastive samples are mined: positives are retrieved directly through feature similarities, whereas negatives are verified via Teacher Forcing generation probabilities. (c) The assembled multi-image context is joint optimized fine-grained visual perception. 
+
+4pθ (y | I, q ) for each image-text pair independently, which provides limited discriminative signal. Compar-ative supervision addresses this limitation by introducing a positive image I+ and a set of hard negatives 
+
+I− = {I− 
+
+> 1
+
+, . . . , I −
+
+> m
+
+}. The model is encouraged to rank the matched pair above mismatched ones: 
+
+sθ (I+, q, y ) > s θ (I− 
+
+> j
+
+, q, y ), ∀I− 
+
+> j
+
+∈ I −,
+
+where sθ denotes the model’s compatibility score. By contrasting visually similar candidates, this supervision makes discriminative cues more salient and encourages the model to exploit multi-image joint attention for fine-grained reasoning. 
+
+3.2 Confuse-then-Contrast Mining 
+
+The Confuse-then-Contrast Mining (C2M) module dynamically constructs challenging multi-image exemplars by coupling the MLLM’s intrinsic semantic uncertainty with fine-grained visual retrieval. Operating on-the-fly at the end of each training epoch, C2M proceeds in two sequential steps: model-centric confusion estimation and fine-grained visual contrastive retrieval.  
+
+> Model-Centric Confusion Estimation.
+
+Traditional hard negative mining typically relies on static visual similarities, which often fails to capture the actual semantic weaknesses of MLLMs dynamically. To address this, we propose a model-centric confusion estimation strategy based on feature-level semantic retrieval. Prior to training, we pre-compute and construct an offline feature bank. This includes extracting the text embeddings for all ground-truth (GT) answers and query texts, as well as the visual embeddings for all images using a frozen pre-trained encoder. At the end of each epoch, we then activate the dynamic estimation mechanism. Given an anchor sample xa with its ground-truth ya, if the model yields a wrong answer, we extract the text embedding of this generated incorrect prediction, denoted as epred . To quantify the model’s current semantic confusion, we calculate the similarity (e.g., cosine similarity) between epred and the pre-computed GT text embeddings ecgt of all other candidate categories c ∈ C :
+
+Sconf use (c | xa) = Sim (epred , e cgt ). (1) By sorting these candidate categories in descending order based on their similarity scores Sconf use , we obtain a ranked confusion set Cconf use . The categories ranked at the top of Cconf use represent the concepts that the current model is most heavily confusing with the anchor, thereby serving as highly targeted semantic anchors for the subsequent fine-grained visual retrieval.  
+
+> Fine-Grained Visual Contrastive Retrieval.
+
+Having identified the dynamic semantic confusion set Cconf use ,we proceed to construct a highly challenging multi-image context. To ensure the contextual instances provide optimal contrastive difficulty, we apply distinct retrieval and verification strategies for hard negative and hard positive samples. For hard negative samples , we draw candidate images from the classes in Cconf use . To verify whether a specific candidate sample genuinely induces cognitive confusion for the MLLM, we employ a Teacher Forcing verification step. For a candidate negative sample xneg belonging to a confused class c ∈ C conf use , we compute the model’s generation probability of the anchor’s ground-truth label ya, denoted as PT F (ya | xneg ).We evaluate the margin between this confusion probability and the probability of predicting its true label 
+
+PT F (c | xneg ). If the confusion probability is critically high, which indicates a small margin with the ground truth, then xneg is explicitly verified and collected into the hard negative set Hneg :
+
+Hneg = {xneg ∈ D c | c ∈ C conf use , |PT F (ya | xneg ) − PT F (c | xneg )| < τ } , (2) where τ is a predefined threshold (see ablation study in Sec. 4.3). For hard positive samples , which are distinct instances belonging to the anchor’s ground-truth class ya,we bypass the computationally expensive Teacher Forcing step. Instead, we perform an efficient multi-modal feature retrieval. We retrieve candidate sample xpos using the anchor’s pre-computed image and 5text representation, denoted as eixa and etxa respectively. To ensure the selected positives are visually and semantically relevant, we enforce a constraint that the retrieved samples xpos must be highly aligned with the anchor’s image and text embedding. The hard positive set Hpos is thus constructed by selecting the Top-K
+
+samples that maximize this joint similarity: 
+
+Hpos = Top-K 
+
+> xpos ∈D ya \{ xa}
+
+( Sim (eixpos , e ixa ) + Sim (etxpos , e txa )2
+
+)
+
+(3) Finally, the anchor xa, the verified hard positives Hpos , and the hard negatives Hneg are concatenated into a unified contrastive group. By feeding this assembled context into the MLLM for joint supervised training, we explicitly implement the cross-image attention mechanisms. This paradigm forces the model to perform fine-grained visual comparisons within the context, comprehensively bridging the attention across instances to overcome its previous semantic bottlenecks. 
+
+3.3 Progressive Anti-Shortcut Training 
+
+In practice, we found that training the MLLM only with a fixed multi-image format can introduce undesirable shortcuts (See Sec. 4.3). Specifically, the model tends to generate multiple semantically similar answers in a single response, thereby increasing the chance that the correct answer is included without truly resolving the fine-grained distinction. Moreover, excessive exposure to multi-image instructions weakens the model’s instruction-following ability. To address these issues, we propose a progressive anti-shortcut training strategy that combines order-agnostic multi-image contrastive learning with mixed-format supervision. Given an anchor image xa, we first collect the hard positives and hard negatives mined by the C2M module. To prevent the model from relying on fixed positions or formatting patterns, we merge these samples into a unified context pool and randomly shuffle their order: 
+
+Xcontext = Shuffle( Hpos ∪ H neg ). (4) The shuffled context images are then concatenated with the anchor image in the multimodal prompt. The model is optimized with the cross-entropy loss: 
+
+Lcontrast = E [LCE (θ; [ xa, X context ], [ya, Y context ])] , (5) where Ycontext denotes the ground-truth labels corresponding to the contextual images. Since the positions of hard positives and negatives are randomized, the model cannot infer the answer from image order or template structure, and is instead encouraged to compare fine-grained visual evidence. To further preserve the model’s single-image recognition and instruction-following capabilities, we adopt a mixed-format training objective. Each training batch contains a proportion ρ of standard single-image samples and 1 − ρ of mined multi-image contrastive samples. The overall objective is: 
+
+Ltotal = ρ E(x,y )∼B single [LCE (θ; x, y )] + (1 − ρ) E(X,Y )∼B multi [Lcontrast ] . (6) In practice, we set ρ = 0 .3 to balance the instruction following ability and the multi-image contrastive objective. By combining shuffled hard exemplars with mixed-format supervision, the proposed training strat-egy encourages discriminative fine-grained reasoning while maintaining robust general instruction-following behavior. 64 Experiments 
+
+4.1 Experimental Settings 
+
+Datasets. We evaluate our proposed C2FT across two primary categories requiring fine-grained perception: Fine-Grained Visual Classification (FGVC) and Visual Question Answering (VQA). For FGVC, we utilize FGVC-Aircraft [46], Oxford-IIIT Pet (Pet-37) [52], Stanford Cars (Car-196) [32], and the Google Landmarks Dataset [70]. For VQA tasks, which contain a more diverse query and answer format, we employ TallyQA [1] and GQA [28]. TallyQA comprises 287K complex counting questions across 165K images with numerical answers up to 15, and GQA is a dataset consisting of 22M challenging compositional questions over real-world images that evaluates spatial understanding, inherently demanding strong fine-grained visual perception capabilities from the models. 
+
+Baselines and metrics. We evaluate our method against two groups of baselines. First, we compare with leading open-source MLLMs of varying scales [33, 34], including the InternVL [7] series and Qwen2.5-VL [3] series. Second, to perform a rigorous internal ablation, we apply C2FT to foundational models (Qwen3-VL-4B and Gemma-4-E2B [65]) and compare the results against their Base, SFT, and GRPO counterparts. Following standard evaluation protocols, we report the Top-1 Accuracy for all individual datasets and calculate the overall average score. 
+
+Implementation details. We utilize Qwen3-VL-4B and Gemma-4-E2B as our base models. For all of our experiments, we adopted the same learning rate as the baseline, utilized the AdamW optimizer, and trained the models until convergence. All models are trained using full-parameter fine-tuning, and the maximum sequence length is capped at 16384 tokens. 
+
+4.2 Main Results 
+
+Quantitative analysis. In this section, we train and evaluate our method across FGVC and VQA datasets, with results summarized in Tab. 1. C2FT achieves the best overall average score on both Qwen3-VL-4B and Gemma-4-E2B, raising the score from 57.65 to 82.95 and 32.01 to 55.51, respectively. It also surpasses recent fine-grained perception methods such as DeepPerception-7B [45] and No-Thinking-RFT [35]. Although No-Thinking-RFT shows competitive performance on several FGVC datasets, C2FT further improves the results on Aircraft, Car-196, and GLD, demonstrating its effectiveness in both fine-grained visual categorization and visual question answering. + 12.16% + 10.85% + 4.99% + 4.76% + 3.13% + 2.93% + 2.77% + 1.89% + 1.87% + 1.82% + 1.39% + 1.14% + 1.29% + 0.36% + 0.00%      
+
+> 70.0% factory hotel mosque ruins farm road fountain volcano park waterfall cave harbor garden canal temple 75.0% 80.0% 85.0% 90.0% 95.0% SFT C2FT
+> 0.0 -0.2 -0.4 -0.2 0.0 0.2 0.4 0.6 0.2 0.4 temple canal factory
+
+(a) Accuracy comparison on subcategories (b) Feature distributions 
+
+Figure 3 Per category analysis on the Google Landmarks dataset. (a) Accuracy gains of C2FT over the SFT baseline across categories. (b) PCA visualization of image embeddings. The results demonstrate that classes with more densely clustered and visually entangled feature spaces can yield larger performance improvements. 
+
+7Table 1 Quantitative comparisons on FGVC and VQA benchmarks. We report the quantitative results on both FGVC and VQA datasets. The best results are bolded and the second best are underlined. Aircraft: FGVC-Aircraft dataset. GLD: Google Landmarks Dataset. 
+
+Models FGVC VQA AVG Aircraft Pet-37 Car-196 GLD TallyQA GQA 
+
+Comparison with other MLLMs 
+
+LLaVA-Onevision-7B 31.51 51.23 46.77 34.84 42.76 48.95 42.68 Idefics3-LLAMA3-8B 32.76 55.82 50.49 37.81 45.63 51.74 45.71 InternVL2.5-4B 29.45 43.16 51.04 33.42 39.70 46.93 40.62 InternVL2.5-8B 34.96 56.32 53.17 38.90 43.72 51.58 46.44 Qwen2.5-VL-3B 41.48 56.92 57.69 42.83 49.62 54.87 50.57 Qwen2.5-VL-7B 44.94 59.85 60.77 48.53 54.50 58.31 54.48 
+
+Comparison among Our Models 
+
+DeepPerception-7B 44.24 40.90 54.14 49.35 - - 47.15 No-Thinking-RFT 74.41 86.13 92.5 64.87 - - 79.48 Qwen3-VL-4B 47.55 59.70 63.92 53.54 59.52 61.64 57.65 + SFT 84.52 92.23 85.72 82.31 63.96 65.74 79.08 + GRPO 85.13 89.64 86.96 81.60 63.42 64.83 78.60 + C2FT 89.43 91.67 93.27 84.72 68.45 70.16 82.95 
+
+Gemma-4-E2B 21.18 33.92 32.75 28.64 36.81 38.73 32.01 + SFT 37.39 62.68 59.86 66.72 45.25 44.81 52.79 + GRPO 38.41 60.10 59.72 64.31 46.92 42.27 51.95 + C2FT 40.68 65.72 61.59 68.73 48.43 47.91 55.51 
+
+Compared with different fine-tuning strategies, C2FT also shows clear advantages. On Qwen3-VL-4B, it surpasses standard SFT and GRPO by 3.87 and 4.35 average points, respectively. Similar trends are observed on Gemma-4-E2B, where C2FT outperforms both SFT and GRPO across all benchmarks. These consistent gains across different backbones suggest that introducing input-side comparison among confusing samples helps MLLMs learn more discriminative fine-grained visual cues than isolated single-sample optimization.  
+
+> Qualitative analysis.
+
+Fig. 4 compares the attention maps of the standard SFT baseline and C2FT. The SFT model often attends to irrelevant regions or distractors, leading to incorrect answers in fine-grained counting and attribute comparison tasks. For example, it focuses on invalid windows, people carrying surfboards, or background areas unrelated to the queried objects. In contrast, C2FT concentrates on the discriminative regions required by the question and produces correct predictions. These results indicate that training with hard contrastive examples helps the model suppress spurious cues and improve fine-grained visual perception.  
+
+> In-depth analysis on GLD.
+
+To further investigate how C2FT enhances fine-grained perception, we conduct a class-level analysis on selected subcategories from the GLD in Fig. 3. By correlating performance metrics with feature distributions, we observe a distinct pattern: C2FT yields the most substantial improvements on cate-gories with densely clustered feature spaces. As shown in Fig. 3(b), the embeddings for temple and canal are heavily entangled, indicating high visual similarity that typically confuses standard MLLMs. Consequently, C2FT achieves its highest gains on these categories (+12.16% and +10.85%, respectively). Conversely, the 
+
+factory category exhibits a widely dispersed feature distribution with less intra-class consistency, resulting in negligible improvement (+0.00%). This phenomenon validates our core motivation. The confuse-then-contrast mining strategy actively isolates visually ambiguous hard negatives within dense clusters, forcing the model to learn crucial discriminative details exactly where foundational models struggle the most. 8Question: 
+
+# How many windows are rectangular in the picture? 
+
+# Answer: 5Answer: 7
+
+# Question: 
+
+# Answer: 2 Answer: 4
+
+# How many people are not carrying a surf board? 
+
+# Original Image SFT C2FT 
+
+# Question: 
+
+# Is the rug same color as the flower? 
+
+# Answer: no Answer: yes 
+
+# Question: 
+
+# Does the logo look white? 
+
+# Answer: yes Answer: no Figure 4 Qualitative results on TallyQA and GQA. Attention maps for the generated answer tokens are visualized, with red circles highlighting the critical fine-grained features. C2FT accurately localizes subtle discriminative regions, while the SFT baseline struggles with background distractions, resulting in incorrect predictions. 
+
+4.3 Ablation Study  
+
+> Effect of core training strategies.
+
+To validate the effectiveness of our proposed components, we ablate the C2M and PAT modules, as shown in Fig. 5(a). Replacing C2M with randomized contrastive training causes a notable performance drop of over 3 and 5 points on GLD and GQA, respectively. Meanwhile, omitting the PAT strategy leads to even more severe degradation across both metrics, underscoring its crucial role in maintaining the model’s instruction-following behavior. These results confirm that both training strategies are essential and complementary for maximizing the model’s overall performance.    
+
+> Effect of threshold τ.
+
+We investigate the impact of the threshold τ , which controls the strictness of our hard negative mining. According to Eq. (2), increasing τ relaxes the margin constraint, thereby allowing a larger quantity of candidate samples to be retrieved into the hard negative set Hneg .As shown in Fig. 5(c), performance generally improves as τ increases, suggesting that a larger pool of hard negatives is beneficial. For example, GQA accuracy steadily increases from 66.92 to 71.27 as τ grows from 0.1 to 0.25. GLD shows a similar upward trend up to τ = 0 .2, improving from 82.73 to 84.72, although it slightly drops at τ = 0 .25 ; we discuss this anomaly in Sec. 5. However, Fig. 5(b) reveals a critical trade-off between 9(a) Ablation on core training strategies. “w/o C2M” denotes replacing C2M with randomized contrastive training; “w/o PAT” removes the PAT strategy directly. Method GLD GQA w/o C2M 81.26 65.07 w/o PAT 72.64 51.42 Ours 84.72 70.16 0.10 0.15 0.20 0.25 64 66 68 70 812 16 20 
+
+> GQA Performance Training Time (h)
+> GQA Performance Training Time
+
+(b) Time and effect trade-off across τ .(c) Ablation on threshold τ .
+
+τ = 0 .20 achieves the best trade-off. 
+
+## τ GLD GQA 0.10 82.73 66.92 0.15 83.82 69.47 0.20 84.72 70.16 0.25 83.92 71.27 
+
+Figure 5 Ablation results. (a) Ablation on core training strategies demonstrates the necessity of the C2M and PAT modules. (b) The trade-off between performance and training time across different τ values. (c) Sensitivity analysis of the threshold τ .
+
+performance and computational cost. Expanding the negative set drastically increases training time, with a particularly steep surge when moving from τ =0.20 to 0.25. Consequently, we adopt τ = 0 .20 as it achieves the optimal balance between effectiveness and efficiency. This scaling trend validates the effectiveness of C2FT, demonstrating that exposing the model to more visually ambiguous samples strengthens fine-grained perception. 
+
+# 5 Conclusion 
+
+In this paper, we introduce C2FT, a Confuse-then-Contrast Fine-Tuning framework designed to enhance the fine-grained visual perception of MLLMs. By dynamically assembling hard positive and negative samples into unified multi-image instructions, C2FT enforces explicit cross-image comparisons via joint-attention. Complemented by a progressive anti-shortcut training strategy, our approach guides models to capture subtle discriminative visual cues while preserving general instruction-following abilities. Extensive experiments demonstrate that C2FT achieves superior performance on both FGVC and VQA benchmarks, representing a practical approach for empowering MLLMs with fine-grained perception ability. 
+
+Limitation and future work. While C2FT effectively leverages contrastive samples, our ablation study indicates that incorporating an excessive number of hard negatives can occasionally introduce context noise, which may slightly degrade performance on certain datasets like GLD. Future work could explore combining C2FT with recent data synthesis frameworks [31], which aims to deliver a fully automated training and self-improving pipeline for fine-grained multimodal perception. 
+
+# References 
+
+[1] Manoj Acharya, Kushal Kafle, and Christopher Kanan. Tallyqa: Answering complex counting questions. In 
+
+Proceedings of the AAAI conference on artificial intelligence , volume 33, pages 8076–8084, 2019. [2] Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, Yana Hasson, Karel Lenc, Arthur Mensch, Katherine Millican, Malcolm Reynolds, et al. Flamingo: a visual language model for few-shot learning. 
+
+Advances in neural information processing systems , 35:23716–23736, 2022. [3] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao, Chunjiang Ge, et al. Qwen3-vl technical report. arXiv preprint arXiv:2511.21631 , 2025. [4] Boyuan Chen, Zhuo Xu, Sean Kirmani, Brain Ichter, Dorsa Sadigh, Leonidas Guibas, and Fei Xia. Spatialvlm: Endowing vision-language models with spatial reasoning capabilities. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 14455–14465, 2024. [5] Huazhen Chen, Haimiao Zhang, Chang Liu, Jianpeng An, Zhongke Gao, and Jun Qiu. Fet-fgvc: Feature-enhanced transformer for fine-grained visual classification. Pattern Recognition , 149:110265, 2024. 
+
+10 [6] Ting Chen, Simon Kornblith, Mohammad Norouzi, and Geoffrey Hinton. A simple framework for contrastive learning of visual representations. In International conference on machine learning , pages 1597–1607. PmLR, 2020. [7] Zhe Chen, Jiannan Wu, Wenhai Wang, Weijie Su, Guo Chen, Sen Xing, Muyan Zhong, Qinglong Zhang, Xizhou Zhu, Lewei Lu, et al. Internvl: Scaling up vision foundation models and aligning for generic visual-linguistic tasks. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 24185–24198, 2024. [8] Gheorghe Comanici, Eric Bieber, Mike Schaekermann, Ice Pasupat, Noveen Sachdeva, Inderjit Dhillon, Marcel Blistein, Ori Ram, Dan Zhang, Evan Rosen, et al. Gemini 2.5: Pushing the frontier with advanced reasoning, multimodality, long context, and next generation agentic capabilities. arXiv preprint arXiv:2507.06261 , 2025. [9] Benlei Cui, Ruize Wang, Junjie Li, Jinhao Chen, Longtao Huang, Yinghao Chen, Yuwen Zhai, Jingqun Tang, Rui-jian Jia, Weiwei Wu, et al. Metavideoagent: Automated video-agent evolution for long-form video understanding. 
+
+arXiv preprint arXiv:2608.04587 , 2026. [10] Matt Deitke, Christopher Clark, Sangho Lee, Rohun Tripathi, Yue Yang, Jae Sung Park, Mohammadreza Salehi, Niklas Muennighoff, Kyle Lo, Luca Soldaini, et al. Molmo and pixmo: Open weights and open data for state-of-the-art vision-language models. In Proceedings of the Computer Vision and Pattern Recognition Conference ,pages 91–104, 2025. [11] Jiankang Deng, Jia Guo, Niannan Xue, and Stefanos Zafeiriou. Arcface: Additive angular margin loss for deep face recognition. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 4690–4699, 2019. [12] Hao Ding, Zhichuan Yang, Weijie Ge, Ziqin Gao, Chaoyi Lu, and Lei Zhao. Tikart: Stabilizing aperture-guided fine-grained visual reasoning with reinforcement learning. arXiv preprint arXiv:2602.14482 , 2026. [13] Lei Ding, Jing Zhang, Haitao Guo, Kai Zhang, Bing Liu, and Lorenzo Bruzzone. Joint spatio-temporal modeling for semantic change detection in remote sensing images. IEEE Transactions on Geoscience and Remote Sensing ,62:1–14, 2024. [14] Lisa Dunlap, Yuhui Zhang, Xiaohan Wang, Ruiqi Zhong, Trevor Darrell, Jacob Steinhardt, Joseph E Gonzalez, and Serena Yeung-Levy. Describing differences in image sets with natural language. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 24199–24208, 2024. [15] Jiayi Fu, Xuandong Zhao, Chengyuan Yao, Heng Wang, Qi Han, and Yanghua Xiao. Reward shaping to mitigate reward hacking in rlhf. arXiv preprint arXiv:2502.18770 , 2025. [16] Xingyu Fu, Yushi Hu, Bangzheng Li, Yu Feng, Haoyu Wang, Xudong Lin, Dan Roth, Noah A Smith, Wei-Chiu Ma, and Ranjay Krishna. Blink: Multimodal large language models can see but not perceive. In European Conference on Computer Vision , pages 148–166. Springer, 2024. [17] Gregor Geigle, Radu Timofte, and Goran Glavaš. African or european swallow? benchmarking large vision-language models for fine-grained object classification. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing , pages 2653–2669, 2024. [18] Dong Guo, Faming Wu, Feida Zhu, Fuxing Leng, Guang Shi, Haobin Chen, Haoqi Fan, Jian Wang, Jianyu Jiang, Jiawei Wang, et al. Seed1. 5-vl technical report. arXiv preprint arXiv:2505.07062 , 2025. [19] Hulingxiao He, Geng Li, Zijun Geng, Jinglin Xu, and Yuxin Peng. Analyzing and boosting the power of fine-grained visual recognition for multi-modal large language models. arXiv preprint arXiv:2501.15140 , 2025. [20] Hulingxiao He, Zijun Geng, and Yuxin Peng. Fine-r1: Make multi-modal llms excel in fine-grained visual recognition by chain-of-thought reasoning. arXiv preprint arXiv:2602.07605 , 2026. [21] Kaiming He, Haoqi Fan, Yuxin Wu, Saining Xie, and Ross Girshick. Momentum contrast for unsupervised visual representation learning. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition ,pages 9729–9738, 2020. [22] Shaoxuan He, Benlei Cui, Bukun Huang, Zhizeng Ye, Yunyun Sun, Longtao Huang, Hui Xue, Yang Yang, Haiwen Hong, Jingqun Tang, et al. Tc-pade: Trajectory-consistent pade approximation for diffusion acceleration. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 35768–35778, 2026. 
+
+11 [23] Yefei He, Yuanyu He, Shaoxuan He, Feng Chen, Hong Zhou, Kaipeng Zhang, and Bohan Zhuang. Neighboring autoregressive modeling for efficient visual generation. In 2025 IEEE/CVF International Conference on Computer Vision (ICCV) , pages 19000–19010. IEEE, 2025. [24] Yuanyu He, Zhuokun Chen, Yefei He, Zhiwei Tang, Jiasheng Tang, Yinghao Yu, Jianfei Cai, and Bohan Zhuang. Dynamics-aware sparse attention for efficient autoregressive video diffusion. arXiv preprint arXiv:2610.26262 ,2026. [25] Eran Hirsch, Aviv Slobodkin, David Wan, Elias Stengel-Eskin, Mohit Bansal, and Ido Dagan. Laquer: Localized attribution queries in content-grounded generation. In Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 15355–15370, 2025. [26] Yushi Hu, Otilia Stretcu, Chun-Ta Lu, Krishnamurthy Viswanathan, Kenji Hata, Enming Luo, Ranjay Krishna, and Ariel Fuxman. Visual program distillation: Distilling tools and programmatic reasoning into vision-language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 9590– 9601, 2024. [27] Ranran Huang, Yu Wang, and Huazhong Yang. Cross-layer attention network for fine-grained visual categoriza-tion. arXiv preprint arXiv:2210.08784 , 2022. [28] Drew A Hudson and Christopher D Manning. Gqa: A new dataset for real-world visual reasoning and com-positional question answering. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 6700–6709, 2019. [29] Aaron Hurst, Adam Lerer, Adam P Goucher, Adam Perelman, Aditya Ramesh, Aidan Clark, AJ Ostrow, Akila Welihinda, Alan Hayes, Alec Radford, et al. Gpt-4o system card. arXiv preprint arXiv:2410.21276 , 2024. [30] Jinseong Jang, Chunfei Ma, and Byeongwon Lee. Vl2lite: Task-specific knowledge distillation from large vision-language models to lightweight networks. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 30073–30083, 2025. [31] Qirui Jiao, Daoyuan Chen, Yilun Huang, Bolin Ding, Yaliang Li, and Ying Shen. Img-diff: Contrastive data synthesis for multimodal large language models. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 9296–9307, 2025. [32] Jonathan Krause, Michael Stark, Jia Deng, and Li Fei-Fei. 3d object representations for fine-grained catego-rization. In Proceedings of the IEEE international conference on computer vision workshops , pages 554–561, 2013. [33] Hugo Laurençon, Lucile Saulnier, Léo Tronchon, Stas Bekman, Amanpreet Singh, Anton Lozhkov, Thomas Wang, Siddharth Karamcheti, Alexander Rush, Douwe Kiela, et al. Obelics: An open web-scale filtered dataset of interleaved image-text documents. Advances in Neural Information Processing Systems , 36:71683–71702, 2023. [34] Bo Li, Yuanhan Zhang, Dong Guo, Renrui Zhang, Feng Li, Hao Zhang, Kaichen Zhang, Peiyuan Zhang, Yanwei Li, Ziwei Liu, et al. Llava-onevision: Easy visual task transfer. arXiv preprint arXiv:2408.03326 , 2024. [35] Ming Li, Jike Zhong, Shitian Zhao, Yuxiang Lai, Haoquan Zhang, Wang Bill Zhu, and Kaipeng Zhang. To think or not to think: A study of thinking in rule-based visual reinforcement fine-tuning. In The Thirty-ninth Annual Conference on Neural Information Processing Systems , 2025. [36] Yifan Li, Yifan Du, Kun Zhou, Jinpeng Wang, Xin Zhao, and Ji-Rong Wen. Evaluating object hallucination in large vision-language models. In Proceedings of the 2023 conference on empirical methods in natural language processing , pages 292–305, 2023. [37] Zejun Li, Ruipu Luo, Jiwen Zhang, Minghui Qiu, Xuan-Jing Huang, and Zhongyu Wei. Vocot: Unleashing visually grounded multi-step reasoning in large multi-modal models. In Proceedings of the 2025 Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics: Human Language Technologies (Volume 1: Long Papers) , pages 3769–3798, 2025. [38] Victor Weixin Liang, Yuhui Zhang, Yongchan Kwon, Serena Yeung, and James Y Zou. Mind the gap: Under-standing the modality gap in multi-modal contrastive representation learning. Advances in Neural Information Processing Systems , 35:17612–17625, 2022. 
+
+12 [39] Jhe-Hao Lin, Yi Yao, Chan-Feng Hsu, Hong-Xia Xie, Hong-Han Shuai, and Wen-Huang Cheng. Perspective-aware teaching: Adapting knowledge for heterogeneous distillation. In Proceedings of the IEEE/CVF International Conference on Computer Vision , pages 4178–4187, 2025. [40] Wei Lin, Muhammad Jehanzeb Mirza, Sivan Doveh, Rogerio Feris, Raja Giryes, Sepp Hochreiter, and Leonid Karlinsky. Comparison visual instruction tuning. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 2973–2983, 2025. [41] Jingping Liu, Ziyan Liu, Zhedong Cen, Yan Zhou, Yinan Zou, Weiyan Zhang, Haiyun Jiang, and Tong Ruan. Can multimodal large language models understand spatial relations? In Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 620–632, 2025. [42] Ziyu Liu, Zeyi Sun, Yuhang Zang, Xiaoyi Dong, Yuhang Cao, Haodong Duan, Dahua Lin, and Jiaqi Wang. Visual-rft: Visual reinforcement fine-tuning. In Proceedings of the IEEE/CVF International Conference on Computer Vision , pages 2034–2044, 2025. [43] Ruilin Luo, Zhuofan Zheng, Yifan Wang, Xinzhe Ni, Zicheng Lin, Songtao Jiang, Yiyao Yu, Chufan Shi, Lei Wang, Ruihang Chu, et al. Unlocking multimodal mathematical reasoning via process reward model. arXiv preprint arXiv:2501.04686 , 2025. [44] Ji Ma, Wei Suo, Peng Wang, and Yanning Zhang. C3l: Content correlated vision-language instruction tuning data generation via contrastive learning. arXiv preprint arXiv:2405.12752 , 2024. [45] Xinyu Ma, Ziyang Ding, Zhicong Luo, Chi Chen, Zonghao Guo, Derek F Wong, Xiaoyi Feng, and Maosong Sun. Deepperception: Advancing r1-like cognitive visual perception in mllms for knowledge-intensive visual grounding. 
+
+arXiv preprint arXiv:2503.12797 , 2025. [46] Subhransu Maji, Esa Rahtu, Juho Kannala, Matthew Blaschko, and Andrea Vedaldi. Fine-grained visual classi-fication of aircraft. arXiv preprint arXiv:1306.5151 , 2013. [47] Damiano Marsili, Rohun Agrawal, Yisong Yue, and Georgia Gkioxari. Visual agentic ai for spatial reasoning with a dynamic api. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 19446–19455, 2025. [48] Anwesha Mohanty, Venkatesh Balavadhani Parthasarathy, and Arsalan Shahid. The future of mllm prompting is adaptive: A comprehensive experimental evaluation of prompt engineering methods for robust multimodal performance. arXiv preprint arXiv:2504.10179 , 2025. [49] Niklas Muennighoff, Zitong Yang, Weijia Shi, Xiang Lisa Li, Li Fei-Fei, Hannaneh Hajishirzi, Luke Zettlemoyer, Percy Liang, Emmanuel Candès, and Tatsunori B Hashimoto. s1: Simple test-time scaling. In Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing , pages 20286–20332, 2025. [50] Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida, Carroll Wainwright, Pamela Mishkin, Chong Zhang, Sand-hini Agarwal, Katarina Slama, Alex Ray, et al. Training language models to follow instructions with human feedback. Advances in neural information processing systems , 35:27730–27744, 2022. [51] Zhiyu Pan, Yizheng Wu, Jiashen Hua, Junyi Feng, Shaotian Yan, Bing Deng, Zhiguo Cao, and Jieping Ye. Through the lens of contrast: Self-improving visual reasoning in vlms. arXiv preprint arXiv:2603.02556 , 2026. [52] Omkar M Parkhi, Andrea Vedaldi, Andrew Zisserman, and CV Jawahar. Cats and dogs. In 2012 IEEE conference on computer vision and pattern recognition , pages 3498–3505. IEEE, 2012. [53] Yuxin Peng, Zishuo Wang, Xiangtian Zheng, Geng Li, Sibo Yin, and Hulingxiao He. A survey on fine-grained multimodal large language models. 2025. [54] Shikai Qiu, Xiaowen Xu, Benlei Cui, Ting Ma, Xiufeng Huang, Wenjing Jiang, Shaoxuan He, Haolei Xu, Chun-yang Chai, Yujian Li, et al. Yuvion vl: A multimodal foundation model for adversarial content and ai safety. 
+
+arXiv preprint arXiv:2606.25034 , 2026. [55] Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, Sandhini Agarwal, Girish Sastry, Amanda Askell, Pamela Mishkin, Jack Clark, et al. Learning transferable visual models from natural language supervision. In International conference on machine learning , pages 8748–8763. PmLR, 2021. 
+
+13 [56] Rafael Rafailov, Archit Sharma, Eric Mitchell, Christopher D Manning, Stefano Ermon, and Chelsea Finn. Direct preference optimization: Your language model is secretly a reward model. Advances in neural information processing systems , 36:53728–53741, 2023. [57] Pooyan Rahmanzadehgervi, Logan Bolton, Mohammad Reza Taesiri, and Anh Totti Nguyen. Vision language models are blind: Failing to translate detailed visual features into words. arXiv preprint arXiv:2407.06581 , 2024. [58] Gabriel Sarch, Lawrence Jang, Michael J Tarr, William W Cohen, Kenneth Marino, and Katerina Fragkiadaki. Vlm agents generate their own memories: Distilling experience into embodied programs of thought. Advances in Neural Information Processing Systems , 37:75942–75985, 2024. [59] Florian Schroff, Dmitry Kalenichenko, and James Philbin. Facenet: A unified embedding for face recognition and clustering. In Proceedings of the IEEE conference on computer vision and pattern recognition , pages 815–823, 2015. [60] Renrong Shao, Wei Zhang, Jianhua Yin, and Jun Wang. Data-free knowledge distillation for fine-grained visual categorization. In Proceedings of the IEEE/CVF international conference on computer vision , pages 1515–1525, 2023. [61] Yucheng Shi, Quanzheng Li, Jin Sun, Xiang Li, and Ninghao Liu. Enhancing cognition and explainability of multimodal foundation models with self-synthesized data. arXiv preprint arXiv:2502.14044 , 2025. [62] Yangyang Shu, Anton Van den Hengel, and Lingqiao Liu. Learning common rationale to improve self-supervised representation for fine-grained visual recognition problems. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 11392–11401, 2023. [63] Oriane Siméoni, Huy V Vo, Maximilian Seitzer, Federico Baldassarre, and Maxime Oquab. Cijo jose, vasil khalidov, marc szafraniec, seungeun yi, michaël ramamonjisoa, et al. dinov3. arXiv preprint arXiv:2508.10104 ,2(4):5, 2025. [64] Joar Skalse, Nikolaus Howe, Dmitrii Krasheninnikov, and David Krueger. Defining and characterizing reward gaming. Advances in Neural Information Processing Systems , 35:9460–9471, 2022. [65] Gemma Team, Thomas Mesnard, Cassidy Hardin, Robert Dadashi, Surya Bhupatiraju, Shreya Pathak, Laurent Sifre, Morgane Rivière, Mihir Sanjay Kale, Juliette Love, et al. Gemma: Open models based on gemini research and technology. arXiv preprint arXiv:2403.08295 , 2024. [66] Omkar Thawakar, Dinura Dissanayake, Ketan Pravin More, Ritesh Thawkar, Ahmed Heakl, Noor Ahsan, Yuhao Li, Ilmuz Zaman Mohammed Zumri, Jean Lahoud, Rao Muhammad Anwer, et al. Llamav-o1: Rethinking step-by-step visual reasoning in llms. In Findings of the Association for Computational Linguistics: ACL 2025 , pages 24290–24315, 2025. [67] Yonglong Tian, Dilip Krishnan, and Phillip Isola. Contrastive multiview coding. In European conference on computer vision , pages 776–794. Springer, 2020. [68] Shengbang Tong, Zhuang Liu, Yuexiang Zhai, Yi Ma, Yann LeCun, and Saining Xie. Eyes wide shut? exploring the visual shortcomings of multimodal llms. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 9568–9578, 2024. [69] Xiu-Shen Wei, Yi-Zhe Song, Oisin Mac Aodha, Jianxin Wu, Yuxin Peng, Jinhui Tang, Jian Yang, and Serge Belongie. Fine-grained image analysis with deep learning: A survey. IEEE transactions on pattern analysis and machine intelligence , 44(12):8927–8948, 2021. [70] Tobias Weyand, Andre Araujo, Bingyi Cao, and Jack Sim. Google landmarks dataset v2-a large-scale benchmark for instance-level recognition and retrieval. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 2575–2584, 2020. [71] Penghao Wu and Saining Xie. V*: Guided visual search as a core mechanism in multimodal llms. 2024 ieee. In 
+
+CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 13084–13094, 2023. [72] Guowei Xu, Peng Jin, Ziang Wu, Hao Li, Yibing Song, Lichao Sun, and Li Yuan. Llava-cot: Let vision language models reason step-by-step. In Proceedings of the IEEE/CVF International Conference on Computer Vision ,pages 2087–2098, 2025. 
+
+14 [73] Jinglin Xu, Sibo Yin, Guohao Zhao, Zishuo Wang, and Yuxin Peng. Fineparser: A fine-grained spatio-temporal action parser for human-centric action quality assessment. In Proceedings of the IEEE/CVF Conference on computer vision and pattern recognition , pages 14628–14637, 2024. [74] Jihan Yang, Shusheng Yang, Anjali W Gupta, Rilyn Han, Li Fei-Fei, and Saining Xie. Thinking in space: How multimodal large language models see, remember, and recall spaces. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 10632–10643, 2025. [75] Jinyu Yang, Jiali Duan, Son Tran, Yi Xu, Sampath Chanda, Liqun Chen, Belinda Zeng, Trishul Chilimbi, and Junzhou Huang. Vision-language pre-training with triple contrastive learning. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 15671–15680, 2022. [76] Xuzheng Yang, Junzhuo Liu, Peng Wang, Guoqing Wang, Yang Yang, and Heng Tao Shen. New dataset and methods for fine-grained compositional referring expression comprehension via specialist-mllm collaboration. 
+
+IEEE Transactions on Pattern Analysis and Machine Intelligence , 2025. [77] Linli Yao, Weiying Wang, and Qin Jin. Image difference captioning with pre-training and contrastive learning. In Proceedings of the AAAI Conference on Artificial Intelligence , volume 36, pages 3108–3116, 2022. [78] Moon Ye-Bin, Nam Hyeon-Woo, Wonseok Choi, and Tae-Hyun Oh. Beaf: Observing before-after changes to evaluate hallucination in vision-language models. In European Conference on Computer Vision , pages 232–248. Springer, 2024. [79] Tianyu Yu, Yuan Yao, Haoye Zhang, Taiwen He, Yifeng Han, Ganqu Cui, Jinyi Hu, Zhiyuan Liu, Hai-Tao Zheng, Maosong Sun, et al. Rlhf-v: Towards trustworthy mllms via behavior alignment from fine-grained correctional human feedback. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition ,pages 13807–13816, 2024. [80] Eric Zelikman, Yuhuai Wu, Jesse Mu, and Noah Goodman. Star: Bootstrapping reasoning with reasoning. 
+
+Advances in Neural Information Processing Systems , 35:15476–15488, 2022. [81] Yanzhao Zhang, Mingxin Li, Dingkun Long, Xin Zhang, Huan Lin, Baosong Yang, Pengjun Xie, An Yang, Day-iheng Liu, Junyang Lin, et al. Qwen3 embedding: Advancing text embedding and reranking through foundation models. arXiv preprint arXiv:2506.05176 , 2025. [82] Yi-Fan Zhang, Huanyu Zhang, Haochen Tian, Chaoyou Fu, Shuangqing Zhang, Junfei Wu, Feng Li, Kun Wang, Qingsong Wen, Zhang Zhang, et al. Mme-realworld: Could your multimodal llm challenge high-resolution real-world scenarios that are difficult for humans? arXiv preprint arXiv:2408.13257 , 2024. [83] Yuhui Zhang, Alyssa Unell, Xiaohan Wang, Dhruba Ghosh, Yuchang Su, Ludwig Schmidt, and Serena Yeung-Levy. Why are visually-grounded language models bad at image classification? Advances in Neural Information Processing Systems , 37:51727–51753, 2024. [84] Jie Zhu, Yiyang Su, and Xiaoming Liu. Can textual reasoning improve the performance of mllms on fine-grained visual classification? arXiv preprint arXiv:2601.06993 , 2026. 
+
+15

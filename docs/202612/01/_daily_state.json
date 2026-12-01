@@ -1,0 +1,89 @@
+{
+  "date": "20261201",
+  "date_label": "",
+  "generated_at": "2026-12-01 09:41:28 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2611.41501v1",
+      "route": "202612/01/2611.41501v1-c2ft-enhancing-fine-grained-perception-in-mllms-via-confuse-then-contrast-fine-tuning",
+      "title": "C2FT: Enhancing Fine-Grained Perception in MLLMs via Confuse-then-Contrast Fine-Tuning",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "fgvr-mllm"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "通过对比微调增强多模态大模型细粒度感知与判别边界",
+      "first_seen_at": "2026-12-01 09:41:28 UTC",
+      "updated_at": "2026-12-01 09:41:28 UTC"
+    },
+    {
+      "paper_id": "2611.34083v1",
+      "route": "202612/01/2611.34083v1-mulclip-a-multi-level-alignment-framework-for-enhancing-fine-grained-long-context-clip",
+      "title": "MulCLIP: A Multi-level Alignment Framework for Enhancing Fine-grained Long-context CLIP",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "fgvr-mllm"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "细粒度多层级视觉语言对齐",
+      "first_seen_at": "2026-12-01 09:41:28 UTC",
+      "updated_at": "2026-12-01 09:41:28 UTC"
+    },
+    {
+      "paper_id": "2611.35319v1",
+      "route": "202612/01/2611.35319v1-from-signs-to-sequences-compositional-synthesis-for-cuneiform-recognition-across-periods-and-collections",
+      "title": "From Signs to Sequences: Compositional Synthesis for Cuneiform Recognition Across Periods and Collections",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "oracle-bones"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "用合成监督做古文字行图像识别",
+      "first_seen_at": "2026-12-01 09:41:28 UTC",
+      "updated_at": "2026-12-01 09:41:28 UTC"
+    },
+    {
+      "paper_id": "2611.40521v1",
+      "route": "202612/01/2611.40521v1-hypergpt-toward-hyperspectral-image-understanding-via-multimodal-large-language-models",
+      "title": "HyperGPT: Toward Hyperspectral Image Understanding via Multimodal Large Language Models",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "fgvr-mllm"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "多模态大模型结合指令数据与基准实现细粒度视觉理解",
+      "first_seen_at": "2026-12-01 09:41:28 UTC",
+      "updated_at": "2026-12-01 09:41:28 UTC"
+    },
+    {
+      "paper_id": "2611.30603v1",
+      "route": "202612/01/2611.30603v1-towards-an-armenian-epigraphic-corpus",
+      "title": "Towards an Armenian Epigraphic Corpus",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "oracle-bones"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "用OCR与视觉语言模型将古代铭文数字化为结构化语料",
+      "first_seen_at": "2026-12-01 09:41:28 UTC",
+      "updated_at": "2026-12-01 09:41:28 UTC"
+    }
+  ]
+}

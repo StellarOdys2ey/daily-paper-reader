@@ -1,0 +1,205 @@
+Title: Towards an Armenian Epigraphic Corpus
+
+URL Source: https://arxiv.org/pdf/2611.30603v1
+
+Published Time: Tue, 24 Nov 2026 05:27:02 GMT
+
+Number of Pages: 10
+
+Markdown Content:
+# Towards an Armenian Epigraphic Corpus 
+
+Chahan Vidal-Gorène 1 , Arpine Avetisyan 2 , Edita Matevosyan 1, Seda Kirakosyan 1,Victoria Khurshudyan 3,4 , and Pollet Samvelian 2,5  
+
+> 1
+
+Calfa, Paris, France  
+
+> 2
+
+Université Sorbonne Nouvelle, Paris, France  
+
+> 3
+
+SeDyL (UMR 8202), Villejuif, France  
+
+> 4
+
+Inalco, Paris, France  
+
+> 5
+
+Lattice, Paris, France 
+
+Abstract 
+
+The Divan hay vimagrut‘yan (1960–2017), the printed corpus of Armenian inscriptions, com-prises nearly 7,600 records; a growing number of the inscriptions they describe, damaged or destroyed in recent decades, survive only in its pages. Armenian epigraphy nevertheless lacks a digital resource of the kind available for Greek, Latin or Georgian. This paper presents the 
+
+Corpus Inscriptionum Armenicarum Electronicum , which turns the ten volumes of the Divan 
+
+into an open digital corpus. Layout detection, OCR and a vision-language model produce a first structured reading of each record, which specialists then check on a proofreading platform. First corrections show that letters are read reliably and that residual errors concentrate in the editorial signs. The corpus is designed as a lasting platform for documenting Armenian inscriptions and as a source of silver data in Classical and Middle Armenian for language models and computational linguistics. 
+
+Keywords: Armenian epigraphy, OCR, endangered heritage, vision-language models 
+
+1 Introduction 
+
+Armenian inscriptions have been used as historical sources since the Middle Ages, by Step‘anos Orbelean among others. In the nineteenth century, Catholicos Ners¯ es Ashtarakets‘i had them col-lected to save them from loss, and scholars such as Sargis Jalaleants‘, Ghevond Alishan and Makar Barkhudareants‘ recorded many more, but without a common method [15; 23]. The scientific col-lection of Armenian inscriptions began with the excavations of Ani, where N. Marr and H. Orbeli set its editorial principles: every inscription was to be published with the utmost accuracy, whatever its size or state of preservation. A permanent epigraphic expedition of the Academy of Sciences of Armenia later applied them, with the aim of documenting every Armenian inscription [23]. Since 1960, the Institute of Archaeology and Ethnography of the National Academy of Sciences of Arme-nia has published the results as the Divan hay vimagrut‘yan (Դիվան հայ վիմագրության , Corpus of Armenian Inscriptions) 1: ten volumes, organised by region, whose nearly 7,600 records describe inscriptions from the fifth to the eighteenth century [9]. For Orbeli, these texts are a primary source on the secular, economic and social life that historiography largely ignores [23]. Each record gives the location of the inscription, a description of its position and state of preser-vation, its previous editions and a diplomatic transcription, in which conventional signs mark la-cunae, the editor’s restorations and line divisions. The editors chose to document letter forms and the several hundred ligatures of Armenian inscriptions by facsimile drawings, placed beside the typeset transcription. Armenian inscriptions themselves are at risk. By the 1960s, some previously recorded inscrip-tions had already disappeared [5]; weathering, neglect, war and deliberate destruction have since   
+
+> © 2027 by the authors. Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
+> 1Scans of the ten volumes are available from the Fundamental Scientific Library of the National Academy of Sciences of Armenia; volume I: http://serials.flib.sci.am/openreader/vimagrutyun_1/book/content.html .
+
+1arXiv:2611.30603v1 [cs.CV] 23 Nov 2026 EXTRACTION 
+
+> Divan scans
+> YOLO
+> facsimile drawings; 300 annotated pages
+> Calfa OCR
+> CRNN recognition; drawings masked
+> VLM
+> records and fields; 6 in-context examples
+> Parser
+> records; automatic checks
+> notices.jsonl
+> 7,592 records
+> facsimile crops
+> Platform / GitHub website
+> read, cite, export; specialists edit text, signs and facsimile box
+> GitHub issue
+> pre-filled by the platform
+> GitHub Action
+> checks record, fields, box, brackets; team: commit; others: pull request reviewed by an editor
+> corrections/ Datasets
+> boxes, in-context examples, drawing–text pairs
+> served with the page scans send corrections.json rebuilt on publication in-context examples retraining
+> PROOFREADING
+
+Figure 1: Extraction (top) and proofreading (bottom). Corrections are stored alongside the ma-chine output; corrected boxes and transcriptions feed back into the detector, the in-context exam-ples of the VLM and training data for reading models (dashed). damaged or erased whole sites, from the cross-stones of Julfa [25] to the churches and cemeter-ies of Artsakh (Nagorno-Karabakh), whose destruction satellite imagery has documented since 2021 [21]. For a growing number of inscriptions, the Divan is now the only surviving witness, yet, beyond printed thematic corpora [13; 14], Armenian epigraphy has no digital corpus of its texts, whereas Greek and Latin epigraphy increasingly rests on open digital corpora [7] and a dig-ital corpus of Georgian inscriptions 2 has existed since 2015. Systematic 3D documentation of the monuments now complements these records: the Armenian Cultural Heritage Institute 3, which grew out of a scanning project launched in 2020, has recorded hundreds of sites in Armenia and Artsakh by photogrammetry and 3D scanning, and makes the models freely accessible [2]. The Corpus Inscriptionum Armenicarum Electronicum (CIAE) 4 turns the Divan into an open digital corpus with three aims: to make the printed volumes searchable; to provide a lasting plat-form on which the records of Armenian epigraphic heritage can be corrected and enriched; and to supply silver data in Classical and Middle Armenian for computational linguistics, the digital humanities and language models, for instance to decipher damaged inscriptions. 
+
+2 Related work in computational epigraphy 
+
+Deep learning now assists epigraphers with damaged texts [27]: Ithaca restores missing characters in Greek inscriptions and attributes them to a region and a period, raising historians’ restoration accuracy from 25 to 72 % [4], 5 and Aeneas extends the approach to Latin and retrieves textual parallels [3]. 6 Zottin et al. [35] pursue Ithaca’s restoration task in a low-resource setting: they  
+
+> 2
+
+Epigraphic Corpus of Georgia: https://epigraphy.iliauni.edu.ge ; on Old Georgian inscriptions, see also Hoenen and Samushia [17].  
+
+> 3
+
+https://armenianculturalheritageinstitute.org/en  
+
+> 4
+
+https://epigraphy.calfa.fr  
+
+> 5
+
+Ithaca is trained on I.PHI, 78,608 inscriptions derived from the Searchable Greek Inscriptions of the Packard Human-ities Institute [24].  
+
+> 6
+
+Aeneas is trained on 176,861 inscriptions from the Epigraphic Database Roma, the Epigraphic Database Heidelberg and the Epigraphik-Datenbank Clauss/Slaby [8; 10; 11], only 5 % of them paired with images. Both models have since 
+
+2recast lacuna filling as a constrained visual-linguistic inference based on character n-gram statistics, which sharply reduces the number of candidate restorations that epigraphists must inspect. Image analysis has also been applied to inscriptions, and Armenian has already been the sub-ject of experiments: Vidal-Gorène and Decours-Perez [31] detect inscriptions, characters and lines in 150 images of damaged inscriptions and graffiti (7,294 characters) using YOLOv8, with a pre-cision of 0.91 and a recall of 0.88 for localising inscriptions and of 0.91 and 0.84 for detecting characters; a Siamese network with a Vision Transformer backbone then identifies characters by similarity (precision 0.67, recall 0.71). The small size of the dataset and the severe damage to the inscriptions remain the main limitations, but the results are promising for better-preserved in-scriptions. A new strategy was introduced at ICDAR 2026 with EpiSAM [26], which extends the promptable segmentation of Segment Anything (SAM) [20] to inscriptions: prompted on a charac-ter, the model also predicts its neighbours so as to resolve the boundaries between them. Applied to 148 images of degraded Indic stone inscriptions (13,498 characters), it reaches a per-character IoU of 66.5 % against 60.0 % for the original SAM, and transfers without retraining to unseen scripts such as Roman, Brahmi and Thai. Other recent work includes a multi-task benchmark for Khmer inscriptions [30] and the recognition of the medieval graffiti of Saint Sophia Cathedral, Kyiv [19]. More broadly, multimodal language models now rival dedicated OCR on historical documents [16; 18]. They remain prone to hallucination [16; 33], to the reproduction of in-context examples and to the loss of small glyphs, but constrained tasks guided by in-context learning have proved effective on sources in under-resourced languages and scripts, from the Western Armenian press [33] to Arabic-script handwriting, where they reach competitive character error rates and provide first-pass annotations [34]. To date, no Armenian epigraphic corpus comparable in scale to those behind Ithaca and Ae-neas, and no model of this kind, is available. Such a corpus is a prerequisite for computational approaches of the kind presented above, and is also important for preserving this epigraphic her-itage. Projects addressing this need are under way [28], notably on the encoding of Armenian inscriptions in EpiDoc [12]: Tamrazyan et al. [29] map Armenian editorial conventions onto the Leiden and EpiDoc frameworks. The same need motivates the present work. 
+
+3 Methodology and results 
+
+3.1 Extraction pipeline 
+
+The pipeline (Figure 1) combines three models. (i) A YOLO11n object detection model, trained on 300 page images annotated with a single class, the facsimile drawing, locates the drawings, which are cropped for display on the platform and masked on the page so that they do not add noise to the OCR output; plates and blank sheets are discarded at this stage. (ii) Calfa OCR, a CRNN recogniser [32], then reads the printed text: specialised CRNNs remain more accurate than VLMs [33; 34], and the recogniser limits the hallucinations of the VLM, leaving it to structure the page, a task that would otherwise require a separate layout model. (iii) A vision-language model (VLM), 7
+
+guided by six annotated pages given as in-context examples, structures each page into records and fields from the OCR text and the page image, read at high resolution so that the small editorial signs remain legible, and returns one tagged block per record. A deterministic parser then converts these blocks to JSON (Appendix A), joining records that run across pages and normalising lacuna dots and line divisions. Automatic checks finally flag the records to be proofread first: unbalanced or empty brackets, numbering gaps, and failures of the VLM such as repeated character sequences   
+
+> been coupled with a large language model, Gemini, which historians can query in natural language to attribute, restore and analyse inscriptions: https://deepmind.google/science/workflows/conversing-with-antiquity/ .
+> 7The pipeline reproduces the strategy of Vidal-Gorène et al. [33], where Gemini 3 Flash outperformed open-weight VLMs (Qwen2.5-VL, Qwen3-VL) on Armenian text (6.3 % CER against 33–37 %); it is the model retained here.
+
+3Sign Meaning Occ. Error rate                         
+
+> ⎡ ⎤ text restored by the editor 134 100.7 %
+> ⎣ ⎦ editor’s correction or addition (omission, abbreviation) 68 244.1 % [ ] square brackets as printed, usually letters supplied by the editor 475.0 % a
+> ... lost text (lacuna) 195 0.0 % /line division as printed 165 63.0 % ( ) editor’s parenthesis, usually a year converted to AD 56 0.0 %
+> ։Ա։ letters used as numerals 79 1.3 % Armenian letters 4,132 2.5 % All characters 6,027 6.7 %
+
+Table 1: Editorial signs and error rates of the machine reading on the 39 checked records, computed as (missed + spurious characters) / occurrences, above 100 % when signs are inserted; last row: CER. aToo few occurrences. or the copy of an in-context example instead of the page. The final extracted corpus comprises 7,592 records from 2,305 pages, 7,347 transcriptions (about 900,000 characters, 11,479 bracketed editorial spans) and 5,458 detected drawings. 
+
+3.2 Editorial signs 
+
+Editorial signs are the main difficulty of the transcriptions (Table 1). Their use varies between volumes, each volume’s table of conventional signs remaining authoritative: in volume V, ⎣ ⎦ 
+
+encloses letters omitted or abbreviated by the engraver and [ ] superfluous letters on the stone [5], whereas elsewhere square brackets usually enclose letters supplied by the editor; volume IX marks line divisions by line breaks rather than slashes [6]. Some signs are also rare: square brackets occur in fewer than 4 % of the machine transcriptions, which limits both learning and evaluation. The CIAE reproduces the signs as printed, normalising only the length of dot runs and the vertical bar that some volumes use for line divisions. The platform describes them in terms that hold across volumes, ignores them in search, so that ՍՈՒՐԲ also finds Ս[ՈՒՐ ]Բ, and rejects any correction whose brackets do not balance. 
+
+3.3 Online platform and proofreading 
+
+The platform (Figure 2) gives access to the corpus: each record can be searched, read beside its page scan, cited and exported, with machine values, corrected values or both. It is a static website whose data are stored in a public GitHub repository, corrections being kept apart from the machine output. The same interface serves proofreading: specialists edit the fields of a record, with dedi-cated controls for the editorial signs, and submit the validated or corrected record as a pre-filled GitHub issue; an automated workflow checks the submission, then, depending on the contributor’s role, commits it or opens a pull request that an editor reviews against the scan. Proofreading also covers the drawings: the reviewer accepts, redraws or rejects the facsimile box, and assigns a drawing to its record where the pairing was ambiguous, a case the pipeline leaves undecided to avoid false positives. Work queues list the records flagged by the automatic checks, such as unbalanced brackets, missing fields and unpaired drawings. Each correction thus also provides annotations: adjusted boxes for the detector, corrected pages as in-context examples for the VLM, and checked drawing–transcription pairs for reading models. 41234567
+
+Figure 2: Editing Divan V, p. 13, no. 4: (1) text and facsimile-box status; (2) transcription; (3) editorial-sign buttons; (4) machine reading, kept; (5) YOLO detections and the editor’s box; (6) box tools; (7) resulting facsimile. 
+
+3.4 First results 
+
+The output was first assessed qualitatively: specialists inspected it volume by volume, judged it usable for search and located most errors in the editorial signs. Rather than defer publication until a complete ground truth was available, the corpus was opened to collaborative correction, which provides a quantitative evaluation as it proceeds. As of November 2026, the text of 39 records has been checked, starting with volume V; on these (6,027 characters), the character error rate is 6.7 % with the editorial signs and 2.4 % without them (see Table 1). Lacunae, parentheses and numerals are reproduced almost without error, whereas restoration brackets, correction brackets and line divisions concentrate the errors. Most errors involve thin strokes: restoration brackets read as correction brackets (52 of the 101 missed) or omitted (39), line divisions read as brackets (62 of the 101 missed) or omitted (34), and correction brackets inserted where the edition has none (45). Across the 7,592 records, the pipeline paired a drawing automatically in 46 % of cases; in 39 %, several candidates could not be disambiguated, and in 15 %, none was detected. 8 Of the 36 facsimile boxes examined so far, 22 were accepted, 13 redrawn and one rejected. 
+
+4 Limitations and perspectives 
+
+The evaluation remains preliminary: the 39 records were selected by the proofreaders rather than sampled, and the error rates will evolve as correction proceeds. The confusions between thin  
+
+> 8Only detections with a confidence above 40 % are kept for display: correcting the remaining cases by hand is faster than reviewing confidence scores, and the detector can be retrained and run again on the proofread corpus.
+
+5strokes could be reduced by choosing in-context examples rich in these signs among the corrected records, or by a post-correction model trained on them. Most facsimiles still await manual con-firmation, and the corpus inherits the readings of the printed edition, errors included, which the platform allows specialists to correct. Contributions also require a GitHub account, which not all epigraphers have. An associated project uses the platform to build the first digital corpus of Armenian inscrip-tions from Artsakh: volume V is checked first, then the corpus is extended from photographs and drawings, starting with Martakert. Each inscription receives a diplomatic transcription and an aligned normalised text that expands abbreviations and regularises spelling, a linguistic markup also explored for the dialectal variants of Cretan inscriptions [1], with metadata following a schema inspired by EpiDoc. The project builds on a pilot corpus for Shirak (Master’s thesis, Inalco, 2022– 2023). The MESROP project (Machine learning for Epigraphic Study and Recognition Of the Ar-menian Patrimony) pursues three further aims: training a language model on the corpus, able to propose readings for lost or worn passages; turning the platform into a hub where photographs of inscriptions are deposited and linked to their records and to the 3D models of the monuments; and producing new facsimile drawings, ideally automatically from photographs and 3D models, for the inscriptions that the Divan does not draw and for palaeographic research [22]. An EpiDoc export following Tamrazyan et al. [29] and the retraining of the detector on corrected boxes are also planned. Beyond Armenian, the platform and the process form a proof of concept for similar corpora: the interface is ready to use and easily adapted to display and correct structured data produced by VLMs, whatever the language. 
+
+Code and data availability 
+
+The code of the platform and the data are available on GitHub; the data are released under CC BY-SA 4.0 and can also be exported from the platform in CSV, JSON or JSON Lines. Any use should cite the printed volume as well as the digital record. • Platform (public link): https://epigraphy.calfa.fr 
+
+• Platform (code): https://github.com/calfa-co/armenian-inscriptions-websi te 
+
+• Data: https://github.com/calfa-co/armenian-inscriptions-data 
+
+Acknowledgements 
+
+The CIAE is led by Calfa in collaboration with Inalco, within the ANR project DALiH (Digitizing Armenian Linguistic Heritage, ANR-21-CE38-0006). Its work on silver data is pursued with the MESROP project, funded by the IR* Huma-Num DISTAM+, and the Artsakh corpus with DALiH, Calfa and AGBU. The CIAE rests above all on the work of compilation and description carried out over nearly six decades by the editors of the Divan hay vimagrut‘yan .
+
+Disclosure of generative AI use 
+
+Besides the VLM of the extraction pipeline (Section 3.1), Claude Opus 5.5 (Anthropic) was used to assist in developing the code of the platform, under the authors’ supervision. The same model was used to check the English of the paper and to help make it more concise. The scientific content, analyses and conclusions remain the sole responsibility of the authors. 6References 
+
+[1] Alonso Déniz, Alcorac. “Linguistic Markup and Dialectal Variants: The Perspective of the Digital Corpus Supplementum Epigraphicum Creticum (e-SEC)”. In: Epigraphy in the Dig-ital Age: Opportunities and Challenges in the Recording, Analysis and Dissemination of Inscriptions , ed. by Isabel Velázquez Soriano and David Espinosa Espinosa. Oxford: Ar-chaeopress, 2021, pp. 129–138. [2] Armenian Cultural Heritage Institute (dir. H. Kechichian). “Heritage Alive”. 2026. [3] Assael, Yannis, Sommerschield, Thea, Cooley, Alison, et al. “Contextualizing Ancient Texts with Generative Neural Networks”. In: Nature 645 (2025), pp. 141–147. DOI: 10.1038/s 41586-025-09292-5 .[4] Assael, Yannis, Sommerschield, Thea, Shillingford, Brendan, Bordbar, Mahyar, Pavlopou-los, John, Chatzipanagiotou, Marita, Androutsopoulos, Ion, Prag, Jonathan, and Freitas, Nando de. “Restoring and Attributing Ancient Texts Using Deep Neural Networks”. In: 
+
+Nature 603 (2022), pp. 280–283. DOI: 10.1038/s41586-022-04448-z .[5] Barkhudaryan, S. G. Divan hay vimagrut‘yan . Vol. 5: Arts‘akh , ed. by B. N. Arakelyan. Yerevan: Academy of Sciences of the Armenian SSR, 1982. [6] Barkhudaryan, S. G., Ghafadaryan, K. G., and Saghumyan, S. T. Divan hay vimagrut‘yan .Vol. 9: Lo˙ ru marz . Yerevan: Gitut‘yun, 2012. [7] Bodel, John, Prag, Jonathan, and Roueché, Charlotte. “Open Scholarship: Epigraphic Cor-pora in the Digital Age”. In: L’épigraphie au XXI e siècle. Actes du XVI e Congrès interna-tional d’épigraphie grecque et latine (Bordeaux, 29 août–2 septembre 2022) , ed. by Pierre Fröhlich and Milagros Navarro Caballero. Bordeaux: Ausonius, 2024, pp. 91–117. [8] Clauss, Manfred and Slaby, Wolfgang A. “Epigraphik-Datenbank Clauss/Slaby (EDCS)”. URL: https://edcs.hist.uzh.ch (visited on 11/11/2026). [9] Divan hay vimagrut‘yan . [Corpus of Armenian Inscriptions]. 10 vols. Yerevan: Institute of Archaeology and Ethnography, National Academy of Sciences of Armenia, 1960–2017. [10] “EDH: Epigraphic Database Heidelberg”. URL: https://edh.ub.uni-heidelberg.de 
+
+(visited on 11/11/2026). [11] “EDR: Epigraphic Database Roma”. URL: http://www.edr-edr.it (visited on 11/11/2026). [12] Elliott, Tom, Bodard, Gabriel, Mylonas, Elli, Stoyanova, Simona, Tupman, Charlotte, Van-derbilt, Scott, et al. “EpiDoc Guidelines: Ancient Documents in TEI XML”. Version 9. 2017–2026. URL: https://epidoc.stoa.org/gl/latest/ .[13] Greenwood, Tim. “A Corpus of Early Medieval Armenian Inscriptions”. In: Dumbarton Oaks Papers 58 (2004), pp. 27–91. DOI: 10.2307/3591380 .[14] Greenwood, Tim. “A Corpus of Early Medieval Armenian Silver”. In: Dumbarton Oaks Papers 69 (2015), pp. 115–146. [15] Greenwood, Tim. “Armenian Epigraphy”. In: Armenian Philology in the Modern Era: From Manuscript to Digital Text , ed. by Valentina Calzolari. Handbook of Oriental Studies. Sec-tion 8: Uralic & Central Asian Studies 23. Leiden: Brill, 2014, pp. 101–121. DOI: 10.116 3/9789004270961_005 .[16] Greif, Gavin, Griesshaber, Niclas, and Greif, Robin. “Multimodal LLMs for OCR, OCR Post-Correction, and Named Entity Recognition in Historical Documents”. 2025. arXiv: 
+
+2504.00414 .7[17] Hoenen, Armin and Samushia, Lela. “Gepi: An Epigraphic Corpus for Old Georgian and a Tool Sketch for Aiding Reconstruction”. In: Journal for Language Technology and Compu-tational Linguistics 31 , no. 2 (2016), pp. 25–38. DOI: 10.21248/jlcl.31.2016.210 .[18] Humphries, Mark, Leddy, Lianne C., Downton, Quinn, Legace, Meredith, McConnell, John, Murray, Isabella, and Spence, Elizabeth. “Unlocking the Archives: Using Large Language Models to Transcribe Handwritten Historical Documents”. In: Historical Methods: A Jour-nal of Quantitative and Interdisciplinary History 58 , no. 3 (2025), pp. 175–193. DOI: 10.1 080/01615440.2025.2500309 .[19] Karimi, Aram, Westin, Jonathan, and Almevik, Gunnar. “Multi-channel Deep Learning for Medieval Inscription Recognition: A Study of Saint Sophia Cathedral Graffiti”. In: Doc-ument Analysis and Recognition – ICDAR 2026. Proceedings, Part IV , ed. by Gernot A. Fink, Alicia Fornés, Koichi Kise, and Daniel Lopresti. Lecture Notes in Computer Science. Cham: Springer, 2026, pp. 87–104. DOI: 10.1007/978-3-032-36042-7_6 .[20] Kirillov, Alexander et al. “Segment Anything”. In: 2023 IEEE/CVF International Confer-ence on Computer Vision (ICCV) . 2023, pp. 3992–4003. DOI: 10.1109/ICCV51070.202 3.00371 .[21] Lindsay, Ian, Smith, Adam T., Ghulyan, Husik, and Khatchadourian, Lori. “Caucasus Her-itage Watch Monitoring Report #7”. Monitoring report. Caucasus Heritage Watch, June 2024. URL: https://caucasusheritage.cornell.edu/wp-content/uploads/202 4/06/Report-2024-07Spread.pdf .[22] Mercier, Charles. “Notes de paléographie arménienne”. In: Revue des études arméniennes .New ser. 13 (1978–1979), pp. 51–58. [23] Orbeli, H. A. Divan hay vimagrut‘yan . Vol. 1: Ani k‘aghak‘ . [The City of Ani]. Introduction by S. G. Barkhudaryan. Yerevan: Academy of Sciences of the Armenian SSR, 1966. [24] Packard Humanities Institute. “Searchable Greek Inscriptions”. URL: https://inscript ions.packhum.org (visited on 11/11/2026). [25] Petrosyan, Hamlet. “The Culture of Julfa khachkars and their Repatriation Movement”. In: 
+
+L’arte armena. Storia critica e nuove prospettive , ed. by Aldo Ferrari, Stefano Riccioni, Marco Ruffilli, and Beatrice Spampinato. Eurasiatica 16. Venezia: Edizioni Ca’ Foscari, 2020, pp. 181–204. DOI: 10.30687/978-88-6969-469-1/009 .[26] Sharma, Arnav, Jena, Pratyush, Joseph, Amal, and Sarvadevabhatla, Ravi Kiran. “EpiSAM: Character Segmentation in Challenging Stone Inscriptions”. In: Document Analysis and Recognition – ICDAR 2026. Proceedings, Part III , ed. by Gernot A. Fink, Alicia Fornés, Koichi Kise, and Daniel Lopresti. Lecture Notes in Computer Science. Cham: Springer, 2026, pp. 299–315. DOI: 10.1007/978-3-032-36039-7_18 .[27] Sommerschield, Thea, Assael, Yannis, Pavlopoulos, John, et al. “Machine Learning for An-cient Languages: A Survey”. In: Computational Linguistics 49 , no. 3 (2023), pp. 703–747. DOI: 10.1162/coli_a_00481 .[28] Tamrazyan, Hamest and Hovhannisyan, Gayane. “Digital Guardianship: Innovative Strate-gies in Preserving Armenian’s Epigraphic Legacy”. In: Heritage 7 , no. 5 (2024), pp. 2296– 2312. DOI: 10.3390/heritage7050109 .[29] Tamrazyan, Hamest, Hovhannisyan, Gayane, and Harutyunyan, Arsen. “From Stone to Standards: A Digital Heritage Interoperability Model for Armenian Epigraphy Within the Leiden and EpiDoc Frameworks”. In: Heritage 9 , no. 1, 27 (2026). DOI: 10.3390/herit age9010027 .8[30] Thuon, Nimol, Du, Jun, Thuon, Ranysakol, and Theang, Panhapin. “Angkorian-KSI: A Multi-task Benchmark for Khmer Stone Inscription Analysis”. In: Document Analysis and Recognition – ICDAR 2026. Proceedings, Part III , ed. by Gernot A. Fink, Alicia Fornés, Koichi Kise, and Daniel Lopresti. Lecture Notes in Computer Science. Cham: Springer, 2026, pp. 387–404. DOI: 10.1007/978-3-032-36039-7_23 .[31] Vidal-Gorène, Chahan and Decours-Perez, Aliénor. “Detecting and Deciphering Damaged Medieval Armenian Inscriptions Using YOLO and Vision Transformers”. In: Document Analysis and Recognition – ICDAR 2024 Workshops , ed. by Harold Mouchère and Anna Zhu. Lecture Notes in Computer Science 14936. Cham: Springer, 2024, pp. 22–36. DOI: 
+
+10.1007/978-3-031-70642-4_2 .[32] Vidal-Gorène, Chahan, Dupin, Boris, Decours-Perez, Aliénor, and Riccioli, Thomas. “A Modular and Automated Annotation Platform for Handwritings: Evaluation on Under-Resourced Languages”. In: Document Analysis and Recognition – ICDAR 2021. Proceed-ings, Part III , ed. by Josep Lladós, Daniel Lopresti, and Seiichi Uchida. Lecture Notes in Computer Science 12823. Cham: Springer, 2021, pp. 507–522. DOI: 10.1007/978-3-03 0-86334-0_33 .[33] Vidal-Gorène, Chahan, Kirakosyan, Seda, and Matevosyan, Edita. “Mapping Armenian Paris: Extracting and Geocoding Commercial Advertisements from the 20th-Century Dias-pora Press”. 2026. arXiv: 2608.05911 . Presented at HIP@ICDAR 2026; proceedings in press. [34] Vidal-Gorène, Chahan, Lucas, Noëmie, Salah, Clément, and Decours-Perez, Aliénor. “Is a Generic Dataset and Foundation VLM for Arabic HTR Worth It? Lessons from AMIDDA”. 2026. HAL: hal-05693582 . Presented at HIP@ICDAR 2026; proceedings in press. [35] Zottin, Silvia, De Nardin, Axel, Zunino, Maddalena, Mignosa, Valentina, and Foresti, Gian Luca. “Bridging the Gaps: Learning to Estimate Missing Text in Fragmentary Greek Inscrip-tions”. In: Document Analysis and Recognition – ICDAR 2026. Proceedings, Part III , ed. by Gernot A. Fink, Alicia Fornés, Koichi Kise, and Daniel Lopresti. Lecture Notes in Computer Science. Cham: Springer, 2026, pp. 370–386. DOI: 10.1007/978-3-032-36039-7_22 .9A Data formats 
+
+(a) VLM output, tagged text 
+
+DESCRIPTION: ներսում , հարավային որմնամույթի մեջ ագուցված բարձրարվեստ խաչքարի ներքևի մասում , 4 տող .NB_LIGNES: 4 TRANSCRIPTION: Թ⎣Վ⎦ԻՆ ⎣Ն⎦ ։ՈՀԲ։ (1223). ԵՍ ՏՐ . ՍԱՐ -
+
+ԳԻՍ ԿԱՆԳՆԵՑԻ ԶԽԱ /ԶՍ Ի ՏԱՊԱՆԻ ԵՂԲԱՒՐ ԻՄՈ ՏՐ . ՅԱԿՈՎ ⎣Բ⎦ՈՍԻ ԱՐ -
+
+ՀԻԵՊԻՍԿՈՊՈՍԻ ԵՎ ՄԵԾԱՐԱՆՑ Հ ⎣ԱՅ -
+
+ՐԱՊԵՏԻ։ ՅԱՂԱՒԹՍ ՅԻՇԵՑԷՔ։ 
+
+REFERENCE: Հրատ . Դադեան , 145 ։ Բարխուդարեանց , 170. 
+
+(b) Record in notices.jsonl (abridged) 
+
+{"id": "v5-n4", "volume": "5", "page": "13", "numero": "4", "monument": " ԳԱՎԹԻ ", "description": " ներսում , հարավային որմնամույթի մեջ ... 4 տող ", "transcription": " Թ⎣Վ⎦ԻՆ ⎣Ն⎦ ։ՈՀԲ։ (1223). ԵՍ ՏՐ . ՍԱՐԳԻՍ ԿԱՆԳՆԵՑԻ ԶԽԱ /ԶՍ Ի ՏԱՊԱՆԻ \n ԵՂԲԱՒՐ ԻՄՈ ՏՐ . ՅԱԿՈՎ ⎣Բ⎦ՈՍԻ ԱՐՀԻԵՊԻՍԿՈՊՈՍԻ ԵՎ ՄԵԾԱՐԱՆՑ Հ ⎣ԱՅՐԱՊԵՏԻ։ ՅԱՂԱՒԹՍ ՅԻՇԵՑԷՔ ", ↪→
+
+"nb_lignes": "4", "reference": " Հրատ . Դադեան , 145 ։ Բարխուդարեանց , 170", "note": "", "pages": ["CatInsc_5_000015"], "page_geometry": {"CatInsc_5_000015": {"width": 5400, "height": 7200}}, ↪→
+
+"yolo_boxes": [{"box": [1752, 2448, 2660, 2798], "conf": 0.7969, "angle": 0}, {"box": [1764, 3000, 2470, 3395], "conf": 0.8107, "angle": 0}, {"box": [1771, 3518, 2588, 4445], "conf": 0.8841, "angle": 0}], "yolo_box": null, "yolo_pairing": "ambiguous", "raw_text": "DESCRIPTION: ... 170."} 
+
+(c) Correction in corrections/v5-n4.json 
+
+{"crop": {"box": [1752, 2448, 2660, 2798], "page": "CatInsc_5_000015"}, "crop_status": "accepted", "fields": {"transcription": " Թ⎡Վ⎤Ի⎡Ն⎤ ։ՈՀԲ։ (1223). ԵՍ ՏՐ . ՍԱՐԳԻՍ ԿԱՆԳՆԵՑԻ ԶԽԱ /ՉՍ Ի ՏԱՊԱՆԻ \n ԵՂԲԱՒՐ ԻՄՈ ՏՐ . ՅԱԿՈՎԲ /ՈՍԻ ԱՐՀԻԵՊԻՍԿՈՊՈՍԻ ԵՎ ՄԵԾԱՐԱՆՑ Հ /ԱՅՐԱՊԵՏԻ։ ՅԱՂԱՒԹՍ ՅԻՇԵՑԷՔ "}, 
+
+> ↪→
+> ↪→
+
+"id": "v5-n4", "review_status": "reviewed", "source_issue": 36, "updated_at": "2026-10-14T04:50:46+00:00", "updated_by": "AADH2022"} 
+
+Figure 3: Record v5-n4 (Figure 2): (a) tagged output of the VLM; (b) record in notices.jsonl, abridged; (c) correction in corrections/v5-n4.json. 10
