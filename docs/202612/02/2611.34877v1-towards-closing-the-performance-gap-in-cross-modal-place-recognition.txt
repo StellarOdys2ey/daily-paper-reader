@@ -1,0 +1,482 @@
+Title: Towards Closing the Performance Gap in Cross-Modal Place Recognition
+
+URL Source: https://arxiv.org/pdf/2611.34877v1
+
+Published Time: Thu, 26 Nov 2026 03:53:46 GMT
+
+Number of Pages: 15
+
+Markdown Content:
+# Towards Closing the Performance Gap in Cross-Modal Place Recognition 
+
+# Ofer Idan Dan Badur Yoli Shavit *
+
+# Faculty of Engineering, Bar-Ilan University, Ramat Gan, Israel 
+
+{ofer.idan, badur.dan, yoli.shavit }@biu.ac.il 
+
+# Abstract 
+
+Cross-modal place recognition (CMPR) matches nat-ural language descriptions against databases of geo-tagged reference images, enabling localization without visual queries. Despite its potential for language-guided navigation, existing vision-language models lag far be-hind visual place recognition (VPR) baselines, even af-ter task adaptation. Unlike general-purpose text-to-image retrieval, place recognition relies on subtle local cues to distinguish visually similar locations. We there-fore hypothesize that a primary bottleneck in CMPR is capturing fine-grained correspondences between im-age regions and text details, which requires higher vi-sual token granularity, strong text representation capac-ity, and local cross-modal matching. To address this challenge, we propose CrossPlace, a two-stage CMPR framework. Stage 1 performs global retrieval by pair-ing a jointly aligned DINOv2-B/14 visual backbone with a progressively fine-tuned BGE-Large text encoder, while Stage 2 refines top candidates using a lightweight token-level cross-attention reranker. Through system-atic analysis, we isolate the drivers of retrieval ac-curacy and show that visual token density provides the largest performance improvement, while text en-coder capacity and task fine-tuning offer complementary gains. To evaluate robustness under realistic conditions, we also extend CMPR evaluation to city-scale and se-vere weather and illumination settings. Across all exist-ing and new benchmarks, CrossPlace achieves double-digit Recall@1 improvements over prior cross-modal methods, closes the gap to unimodal text retrieval, and narrows it to unimodal VPR. Code and benchmarks are available at https://github.com/oferidan1/ CrossPlace 
+
+# 1. Introduction 
+
+Visual place recognition (VPR) matches visual queries against geo-localized image databases for global relo-         
+
+> *Corresponding author.
+> 20 40 60 80 Recall@1 (%)
+> 85.9
+> 38.0 53.8 60.1
+> LaVPR CP-S1 CP-S2
+> (a) MSLS Val
+> 20 40 60 80 100 93.2
+> 50.2 61.2 66.4
+> LaVPR CP-S1 CP-S2
+> (b) Pitts30k
+> LaVPR T2T (BGE-L) CP-S1: CrossPlace Stage 1 (ours) I2I (CricaVPR) CP-S2: CrossPlace Stage 2 (ours)
+
+Figure 1. Cross-modal place recognition performance (Re-call@1) on the MSLS Val and Pitts30k benchmarks. Bars de-pict cross-modal models: LaVPR denotes the LaVPR cross-modal model (its best-performing variant, using BLIP). Cross-Place Stage 1 (CP-S1) is our global retrieval model, and Cross-Place Stage 2 (CP-S2) adds cross-attention reranking. Hori-zontal reference lines contextualize cross-modal retrieval rela-tive to unimodal performance: the dotted cyan line marks uni-modal text-to-text retrieval using BGE-Large, while the dashed orange line gives the performance of visual (image-to-image) place recognition using CricaVPR. 
+
+calization across diverse applications [22, 35]. Cross-modal place recognition (CMPR), introduced by LaVPR [13], extends this task to natural language, re-trieving geographic locations purely from textual de-scriptions without an input image. CMPR addresses a fundamental operational gap. For example, in search-and-rescue operations, first respon-ders verbally describe observed landmarks that must be geolocated immediately. Similarly, human-in-the-loop navigation requires operators to direct autonomous sys-tems through language when camera feeds are unavail-able. More broadly, text queries offer unique flexibility when image acquisition is corrupted, physically impos-sible, or operationally impractical, conditions that fun-damentally limit or break standard VPR pipelines. 1arXiv:2611.34877v1 [cs.CV] 25 Nov 2026 Despite the promise of cross-modal localization, language-to-image retrieval substantially trails uni-modal visual place recognition. For example, on the MSLS-Val benchmark [38], the best-performing cross-modal method (LaVPR [13]) achieves a Recall@1 of 
+
+38 .0% , whereas state-of-the-art vision-only models ex-ceed 85% [14, 22]. Unlike general-purpose text-to-image retrieval, which focuses on coarse semantic cat-egories, place recognition distinguishes specific loca-tions through subtle local cues, such as door styles, win-dow shapes, and facade textures, and their spatial layout within the scene. We propose CrossPlace , a two-stage CMPR frame-work designed to address this challenge through higher visual token granularity, strong text representation ca-pacity, and local cross-modal matching. In Stage 1, CrossPlace performs global candidate retrieval by pair-ing a jointly aligned DINOv2-B/14 visual backbone with a progressively fine-tuned BGE-Large text encoder. In Stage 2, inspired by spatial reranking in visual place recognition [36], we employ a lightweight token-level cross-attention reranker over text tokens and local im-age patches to refine candidate scores. Through systematic analysis of CrossPlace and al-ternative configurations, we isolate the drivers of re-trieval accuracy in practice. Our investigation shows that visual token density (spatial patch granularity) is the primary source of performance gains: increasing patch density from 49 tokens in ViT-B/32 to 256 in DINOv2-B/14 yields the largest performance improve-ment across all benchmarks, further reinforced by self-supervised spatial representations. Meanwhile, text en-coder capacity and progressive task fine-tuning provide complementary, supporting gains once sufficient visual granularity is established. Furthermore, because Cross-Place matches or closely approaches the unimodal text-to-text retrieval reference (Fig. 1, dotted cyan line), these findings suggest that global cross-modal alignment is a secondary bottleneck. To establish a broader benchmark suite and assess scalability and domain generalization, we evaluate our approach on established LaVPR benchmarks and intro-duce new cross-modal benchmarks derived from San Francisco eXtra Large (SF-XL) and SVOX. Across these diverse settings, our global retrieval stage alone substantially outperforms existing baselines, improving Recall@1 by 5.2–20 .3 percentage points (pp). Incorpo-rating our lightweight cross-attention reranking module yields an overall improvement of 9.7–32 .4 pp over prior cross-modal state of the art across all benchmarks, while introducing negligible latency. Moreover, CrossPlace narrows the gap to unimodal VPR baselines (Fig. 1, dashed orange line). In summary, our key contributions are as follows: • We propose CrossPlace , a two-stage CMPR frame-work designed to capture fine-grained image–text correspondences, pairing a jointly aligned DINOv2-B/14 visual backbone with a progressively fine-tuned BGE-Large text encoder in Stage 1, followed by a lightweight token-level cross-attention reranker in Stage 2. • Through systematic architectural analysis, we pin-point the drivers of CMPR accuracy, showing that visual token density is the primary source of per-formance improvement, while text encoder capacity and progressive task alignment provide complemen-tary gains, effectively closing the gap to unimodal text retrieval. • We extend CMPR evaluation to city-scale (SF-XL) and severe weather and illumination (SVOX) settings, demonstrating that CrossPlace achieves double-digit Recall@1 improvements over prior cross-modal base-lines across all existing and new benchmarks. 
+
+# 2. Related Work 
+
+2.1. Visual Place Recognition 
+
+Image-based Place Recognition. Visual place recog-nition (VPR) identifies the location of a query image by retrieving nearest matches from a geo-tagged database. Global descriptors are typically formed via pooling lay-ers such as NetVLAD [3] or GeM [29], with recent efforts boosting discriminability through optimal trans-port [14], feature fusion [2, 22] and foundation model adaptation [23, 36]. Training objectives primarily rely on the contrastive multi-similarity loss [1, 37] to enforce condition invariance, or classification proxies [5, 6]. De-spite their effectiveness, image-only place recognition fails whenever query images cannot be acquired due to sensor failure, severe visual degradation [35, 38], or human-in-the-loop operation, motivating cross-modal paradigms that localize places directly from descriptive language queries [13]. 
+
+2.2. Cross-Modal Place Recognition (CMPR) 
+
+While standard visual localization typically operates in a unimodal mode, related efforts explore heteroge-neous inputs. One line of work examines multimodal fusion, combining 2D imagery with 3D LiDAR point clouds [11, 17, 18, 28], or augmenting visual queries with extracted scene text [9], descriptive language [13], and multi-sensor streams [25]. Unified architectures like UniLoc [39] further support diverse query modalities mapped against 3D submaps. Other formulations ad-dress text-to-3D localization [16, 21, 40, 42] by mapping descriptions directly to 3D point cloud coordinates, or match text against overhead satellite and map tiles [44], diverging from scalable street-level visual databases. 2Recent cross-modal geo-localization methods also ex-plore multi-anchor projection similarity for geometric alignment [12], multi-view text-vision registration [33], and semantic-anchored multi-view foundation models bridging images and text for geo-localization [34]. These formulations rely on multi-view imagery or spe-cialized geometric anchors, and do not apply directly to standard text-to-image place recognition or its estab-lished benchmarks [13]. Our work focuses on cross-modal text-to-image place recognition, where geographic locations in a street-level image database are retrieved purely from an input nat-ural language description. LaVPR [13] formalized this setting, showing that adapting vision-language models via LoRA [10] with Multi-Similarity loss [37] substan-tially outperforms zero-shot baselines. However, even after task-specific adaptation these models trail VPR baselines. In this work, we aim to narrow this gap by introducing CrossPlace. 
+
+2.3. Reranking in Place Recognition 
+
+Two-stage coarse-to-fine pipelines are well established in VPR. Retrieval precision beyond global descrip-tors is typically enhanced through geometric verifi-cation [30], local patch matching [8], learned key-point correspondence networks [31], or learned candi-date re-scorers [46]. More recently, foundation model approaches like SelaVPR++ [24] and EffoVPR [36] demonstrate that adapting token-level features from frozen backbones yields highly efficient two-stage vi-sual retrieval. However, all existing place recognition rerankers operate exclusively on image-to-image corre-spondences, comparing visual query features directly to database visual representations. In contrast, two-stage reranking remains completely unexplored in cross-modal place recognition, where ex-isting formulations like LaVPR [13] rely strictly on single-stage global descriptor retrieval. While fine-grained late-interaction has been explored in general vision-and-language domains [15, 26], those formula-tions do not transfer straightforwardly to cross-modal place recognition. General text-to-image retrieval meth-ods like TERAN [26] align words to salient object pro-posals produced by pre-trained detectors. Such object-centric proposals are computationally prohibitive across city-scale databases and discard the background archi-tectural context and structural textures essential for dis-ambiguating places. To bridge this gap, we introduce the first lightweight cross-attention reranker tailored for language-to-vision place recognition. Our architecture refines candidate similarity by attending text tokens di-rectly to precomputed visual image patches, capturing fine-grained spatial correspondences with modest la-tency. 
+
+# 3. Method 
+
+We formulate the cross-modal place recognition prob-lem (Section 3.1), detail our Stage 1 global retrieval ar-chitecture and its alignment scheme (Section 3.2), and present our lightweight token-to-patch reranking mod-ule (Section 3.3). 
+
+3.1. Problem Formulation 
+
+Let D = {Ii}Ni=1 denote a database of geo-tagged im-ages and tq a natural language query describing a tar-get location. The cross-modal place recognition task re-trieves the database image I∗ ∈ D that corresponds to the described location. In a coarse-to-fine framework, retrieval begins by projecting the text query and database images into a shared metric space to select a shortlist of the top-K candidate images based on global embed-ding similarity (e.g., cosine similarity). The shortlist is then reranked using fine-grained token-level correspon-dences to determine the final prediction. 
+
+3.2. Cross-Modal Global Retrieval (Stage 1) 
+
+Backbone Formulation. Let fv denote the visual backbone that extracts a global representation fv (I) ∈
+
+Rdv from an input image I, and let ft denote the text encoder that maps an input description t to a pooled sentence embedding ft(t) ∈ Rdt . Both encoders are adapted using Low-Rank Adaptation (LoRA) [10] ap-plied to all linear projection layers with rank r following LaVPR [13]. Learned linear heads hv : Rdv → Rdc and 
+
+ht : Rdt → Rdc map the respective pooled representa-tions into a shared dc-dimensional metric space: 
+
+zv = hv (fv (I)) , zt = ht(ft(t)) , zv , zt ∈ Rdc
+
+(1) Both descriptors are L2-normalised. Global similarity between query tq and candidate image Ii is evaluated via cosine similarity S(zt, ziv ) = z⊤ 
+
+> t
+
+ziv . In our imple-mentation, we instantiate the visual backbone fv with DINOv2-B [27] ( dv = 768 ), the text encoder ft with BGE-Large [41] ( dt = 1024 ), and set r = 64 and 
+
+dc = 768 .
+
+Alignment and Training Objectives. Directly opti-mizing cross-modal alignment from generic pretrained checkpoints can cause representations to drift, because the text encoder must simultaneously adapt to domain-specific place descriptions and align with visual features. To prevent this, we adopt a two-stage training strategy governed by a general Multi-Similarity (MS) loss for-mulation [37]. For a batch of queries B, the loss over 3pairwise cosine similarities Sqp and Sqn is defined as 
+
+LMS = 1
+
+|B| 
+
+X
+
+> q∈B
+
+(
+
+1
+
+γp
+
+log 
+
+1 + X
+
+> p∈P q
+
+e−γp(Sqp −λ)
+
+
+
++ 1
+
+γn
+
+log 
+
+1 + X
+
+> n∈N q
+
+eγn(Sqn −λ)
+
+)
+
+(2) where Pq and Nq denote the mined positive and negative candidate sets for query q, and γp, γn, and λ are scaling hyperparameters. We instantiate Eq. (2) across two successive training phases: 1. Text-to-Text Domain Adaptation. We first align the text encoder exclusively on text-to-text retrieval. Given paired descriptions of the same geographic lo-cation viewed from different viewpoints, we optimize BGE-Large via LoRA where Sqp and Sqn repre-sent pairwise text-to-text similarities Stt = S(zqt , zit).This unimodal stage establishes strong linguistic rep-resentations tailored specifically to place discrimina-tion. 2. Joint Cross-Modal Alignment. Using the text encoder weights from the first step as initialization, we then jointly train the adapted BGE-Large encoder and the DINOv2 vision backbone. Here, the similarities in Eq. (2) become cross-modal text-to-vision similari-ties Stv = S(zqt , ziv ). This joint alignment anchors the shared metric space, enabling the model to re-trieve a candidate shortlist of top-K database images for subsequent reranking. 
+
+3.3. Cross-Modal Reranking (Stage 2) 
+
+Token-to-Patch Cross-Attention. While Stage 1 re-trieval maps an image into a single global vector, queries frequently describe multiple specific spatial landmarks. To resolve fine-grained ambiguities, our Stage 2 mod-ule computes interactions between language tokens and local visual regions. For a query tq , we extract unpooled text token repre-sentations Tq ∈ RL×dt from the Stage 1 text encoder, where L is the token sequence length. For candidate im-age Ii, we extract unpooled visual tokens Pi ∈ RNp×dv
+
+from the Stage 1 visual backbone, where Np is the num-ber of local patches. To extract local features efficiently without backpropagating into the heavy backbones, we merge the LoRA adapters from Stage 1 into their re-spective base models and keep all backbone parameters frozen during reranker training. Because both encoders are optimized under global pooling objectives, their local token spaces lack ele-mentwise alignment, which prevents the effective use of parameter-free late-interaction operators. We therefore introduce a lightweight learned cross-attention module. The text and visual tokens are linearly projected to a shared inner dimension d to form matrices X0 ∈ RL×d
+
+and P ∈ RNp×d, respectively. The sequence is then processed through nℓ interaction blocks. Each block ap-plies cross-attention from text tokens to visual patches, followed by text self-attention and a feed-forward net-work: 
+
+X′ 
+
+> ℓ
+
+= Xℓ−1 + MHA (LN (Xℓ−1), LN (P), LN (P)) ,
+
+(3) 
+
+X′′  
+
+> ℓ
+
+= X′ 
+
+> ℓ
+
++ MHA (LN (X′
+
+> ℓ
+
+), LN (X′
+
+> ℓ
+
+), LN (X′
+
+> ℓ
+
+)) , (4) 
+
+Xℓ = X′′  
+
+> ℓ
+
++ FFN (LN (X′′  
+
+> ℓ
+
+)) (5) where LN denotes Layer Normalization, MHA denotes multi-head attention with h heads, and ℓ ∈ { 1, . . . , n ℓ}.After nℓ blocks, the contextualized text CLS token is passed through a linear projection vector w ∈ Rd to produce a scalar reranking score: 
+
+R(tq , I i) = w⊤LN 
+
+
+
+x(nℓ)
+
+> CLS
+
+
+
+. (6) At inference time, the final match score combines both stages linearly as: 
+
+ˆS(tq , I i) = α S (tq , I i) + (1 − α) R(tq , I i) (7) where S(tq , I i) and R(tq , I i) denote the scores from Stage 1 retrieval (cosine similarity) and Stage 2 rerank-ing (Eq. (6)), respectively, and α is a weighting coeffi-cient. 
+
+Reranking Objective. The reranker is trained using hard negatives mined offline via the Stage 1 global re-triever. For each training query q, Stage 1 retrieval pro-duces a ranked candidate pool from which we sample a training shortlist containing at least one positive match. We optimize the reranker using a listwise cross-entropy objective over the candidate shortlist: 
+
+Llistwise = − 1
+
+|B| 
+
+X
+
+> q∈B
+
+X
+
+> k∈V q
+
+˜yk log exp( Rk)
+
+P 
+
+> j∈V q
+
+exp( rj ) , (8) where B denotes the training batch, Vq is the set of short-list candidate indices for query q, and Rk = R(tq , I k) is the predicted reranking score for candidate k. The nor-malized target distribution ˜yk = yk/ P 
+
+> j∈V q
+
+yj assigns uniform probability mass across all positive candidates (yk ∈ { 0, 1}) in Vq and zero to negatives. We provide an extended description of our method, along with a visual overview of its inference pipeline, in the supplementary (suppl.) material. 44. Experimental Setup 
+
+Datasets. We evaluate CrossPlace on the cross-modal place recognition (CMPR) benchmarks intro-duced by LaVPR [13], which pair the Pittsburgh30k (Pitts30k) [35], MSLS-val [38], and AmsterTime [45] datasets with textual query descriptions. To estab-lish a broader evaluation suite, we further apply the description-generation pipeline, available from LaVPR, to two challenging benchmarks: SVOX [7], spanning se-vere weather and illumination shifts, and San Francisco eXtra Large (SF-XL) [5], a large-scale urban dataset. 
+
+Baselines. We compare CrossPlace against the prior cross-modal state of the art (LaVPR), adopting LoRA-MS-BLIP [13] as our primary baseline. In the sys-tematic LaVPR evaluation, which spans zero-shot and PEFT-tuned variants of CLIP, BLIP, SigLIP2, and EVA-CLIP2, LoRA-MS-BLIP achieved the strongest CMPR performance. All fine-tuned LaVPR variants apply LoRA ( r=64 ) across all linear projections, matching our Stage 1 setup and ensuring that our comparison isolates backbone architecture rather than the adaptation recipe. We evaluate LaVPR using the authors’ publicly released code and checkpoints under our unified protocol. Re-sults on standard benchmarks reproduce those reported in [13], and the same checkpoint is evaluated directly on SVOX and SF-XL. 
+
+Evaluation Protocol. We report Recall@ k (R@ k) for 
+
+k ∈ { 1, 5, 10 }, following the standard VPR evaluation protocol [38]. A retrieved image is considered a cor-rect match if it lies within 25 m of the query location for Pittsburgh30k, MSLS, and SF-XL, or shares the same place identity for AmsterTime and SVOX. Stage 1 R@ k
+
+refers to global embedding retrieval, while Stage 2 R@ k
+
+reports results after cross-modal reranking of the top-K
+
+shortlist. 
+
+Training and Implementation Details. For Stage 1 training, we use batches of 80 places with 4 images each (320 images per batch) and the MS loss (Eq. (2)) with γp=2 , γn=40 , λ=0 .5. Optimization uses AdamW with initial learning rate 2×10 −5, decayed at epochs 10 and 16, for 20 epochs total. LoRA ( r=64 ) is ap-plied to all linear projections of both BGE-Large and DINOv2-B. For DINOv2-B, this covers the query, key, value, and output projections and the MLP layers across all 12 transformer blocks. DINOv2-B processes images at 224 ×224 resolution, yielding Np=256 patch tokens of dimension 768 with patch size 14. BGE-Large to-kenises descriptions with a maximum sequence length of 512 tokens (covering the maximal length of LaVPR descriptions). All experiments are conducted on a single RTX Pro 6000 Blackwell GPU with 96 GB VRAM. For Stage 2, local patch and text tokens are pre-computed from the frozen Stage 1 encoders (where the LoRA matrices are included in the frozen encoder) and stored on disk, so the backbone never runs at reranker training time. We use d=128 , h=4 attention heads, 
+
+nℓ=1 layers, batch size 64, AdamW with learning rate 
+
+10 −4 and cosine decay for 10 epochs. The candidate pool for the Listwise loss (Eq. (8)) is constructed by tak-ing the top-Kcand = 50 entries from a Stage 1 shortlist of 100 images per query. Score fusion (Eq. (7)) uses 
+
+α=0 .2, selected by ablation on Pitts30k validation set (see Fig. 4). All cross-modal retrieval models are trained on GSV-Cities [1] ( 529 ,506 images across 67 ,331 places, with four views per place) augmented with LaVPR textual descriptions [13], and evaluated using the standard VPR protocol adopted in prior work [13]. The CrossPlace re-ranker is trained on an offline hard-negative dataset mined from GSV-Cities via CrossPlace Stage 1 retrieval: for each training query, we retrieve the top-100 candi-date images and treat all non-positive matches in this shortlist as hard negatives. Extended training and implementation details are provided in the suppl. material. 
+
+# 5. Experimental Results 
+
+We first compare CrossPlace against prior work (Ta-ble 1). Guided by our motivating hypothesis, we then isolate the primary drivers of retrieval accuracy (Sec. 5.2). We then compare our re-ranking module to alternative methods (Sec. 5.3), analyze storage and latency tradeoffs Sec. 5.4 and ablate our core design choices Sec. 5.5. Full Recall@5/10 results, significance tests, qualitative examples, and additional ablations are provided in the suppl. material. 
+
+5.1. Cross-Model Place Recognition 
+
+Table 1 reports Recall@1 across all evaluated datasets. Our Stage 1 global retrieval outperforms LaVPR across every benchmark. On the AmsterTime, MSLS-val, and Pitts30k datasets (’Common’ benchmarks), Stage 1 im-proves Recall@1 by +7 .8, +15 .8, and +11 .0 pp, re-spectively. Under challenging weather and illumination conditions on SVOX, Stage 1 improves upon LaVPR by 
+
++5 .2 to +20 .3 pp across all settings. Similarly, on the city-scale SF-XL benchmark, Recall@1 rises from 9.5% 
+
+to 16 .3% on SF-XL-v1 ( +6 .8 pp) and from 19 .6% to 
+
+34 .6% on SF-XL-v1 ( +15 .0 pp). Adding Stage 2 re-ranking consistently yields fur-ther performance gains. On the Common benchmarks, re-ranking improves Recall@1 to 24 .0% , 60 .1% , and 
+
+66 .4% on AmsterTime, MSLS-val, and Pitts30k, re-spectively, yielding overall gains of +10 .8, +22 .1, and 5+16 .2 pp over LaVPR. Paired bootstrap tests across 1,000 resamples confirm that the Stage 2 gains over Stage 1 are statistically significant at all recall lev-els across all three datasets ( p< 0.05 ). On SVOX, CrossPlace achieves total improvements ranging from 
+
++9 .7 pp under night illumination to +32 .4 pp under overcast skies (from 36 .8% to 69 .2% ), demonstrating stability across strong photometric shifts. Similarly, on SF-XL, Stage 2 adds +6 .4 and +7 .0 pp over Stage 1, more than doubling Recall@1 relative to LaVPR (from 
+
+9.5% to 22 .7% on SF-XL-v1 and 19 .6% to 41 .6% 
+
+on SF-XL-v2). Qualitatively (Fig. 2), CrossPlace at-tends to specific landmark cues described in the text query, whereas LaVPR focuses on uninformative back-ground regions (illustrated through Gradient-weighted Class Activation Mapping (Grad-CAM) analysis [32]).      
+
+> (a) LaVPR (b) CrossPlace
+> (c) LaVPR gradcam (d) CrossPlace gradcam
+> Figure 2. Qualitative comparison on an AmsterTime query (“dark double doors... arched windows...” ). LaVPR (a) re-trieves an incorrect candidate (red), whereas CrossPlace (b) re-trieves the correct location (green). Grad-CAM visualizations show that LaVPR activates on unrelated regions (c), while CrossPlace focuses on the architectural landmarks described in the query (d).
+
+5.2. Drivers of Performance Gains 
+
+To understand what drives retrieval accuracy, we isolate the contribution of each architectural component along two main axes: visual encoder granularity and pretrain-ing, text encoder capacity and task alignment. Figure 3 reports Stage 1 Recall@1 across AmsterTime, MSLS-val, and Pitts30k. 
+
+Visual Encoder Granularity and Pretraining. Vi-sual token density is the primary driver of retrieval per-formance, outweighing text encoder capacity. Across every benchmark, upgrading visual granularity with the smaller text encoder (ViT-B/16 + BGE-B) outperforms upgrading text capacity with coarser patches (ViT-B/32 + BGE-L), for example, achieving 43 .8% vs. 37 .8% on MSLS-val and 15 .4% vs. 13 .7% on AmsterTime. Hold-ing both the CLIP initialization and BGE-B fixed, in-creasing patch granularity from ViT-B/32 ( 49 tokens) to ViT-B/16 ( 196 tokens) isolates this effect, improv-ing Recall@1 by +7 .7 pp on MSLS-val (from 36 .1% to 
+
+43 .8% ) and +4 .4 pp on Pitts30k (from 48 .6% to 53 .0% ). Switching to DINOv2-B/14 ( 256 tokens) with BGE-B, consistently raises Recall@1 further, showing that self-supervised spatial representations reinforce higher patch density even before scaling the text encoder. 
+
+Text Encoder Capacity. Scaling the text backbone from BGE-B to BGE-L yields consistent improvements across all visual encoders. Paired with DINOv2-B/14, increasing text encoder capacity raises Recall@1 from 
+
+18 .1 to 20 .6% on AmsterTime, 49 .2% to 50 .3% on MSLS-val, and 54 .7 to 57 .8% on Pitts30k. 
+
+Text Encoder Task Alignment. Progressively fine-tuning BGE-L on place descriptions (BGE-L ft ) provides further gains across every visual backbone and bench-mark. When paired with DINOv2-B/14, task alignment brings Recall@1 to 21 .0% on AmsterTime, 53 .8% on MSLS-val, and 61 .2% on Pitts30k, outperforming the fine-tuned CLIP ViT-B/16 floor baseline by 6.7, 10 .3,and 9.5 pp, respectively. Across datasets, encoder ca-pacity and domain fine-tuning provide complementary, comparable gains on the text side, with fine-tuning of-fering the largest boost on MSLS-val ( +3 .5 pp) and Pitts30k ( +3 .4 pp). Taken together, these results show that all three de-sign choices contribute additively: higher visual token density and self-supervised pretraining (DINOv2-B/14) provide the primary performance lift, while increasing text encoder capacity and aligning it to place descrip-tions yield steady, complementary improvements. Our full Stage 1 configuration (DINOv2-B/14 + BGE-L ft )achieves the highest accuracy across all three bench-marks. 
+
+Cross-Modal Alignment Gap. To examine whether cross-modal alignment itself remains a limiting fac-tor, we isolate the text representation by evaluating unimodal text-to-text retrieval, where both queries and database places are represented solely by text embed-dings. Using the same fine-tuned text encoder, re-trieval achieves 67 .6% , 58 .1% , and 22 .5% Recall@1 on Pitts30k, MSLS-val, and AmsterTime, respectively. CrossPlace closely matches, and on MSLS-val and Am-sterTime surpasses, these unimodal reference points 6Table 1. Recall@1 (%) on the ’common’ cross-modal benchmarks and on condition-specific SVOX and city-scale SF-XL splits. The last row gives the gain of our full pipeline over LaVPR [13]. Best results in bold .Common SVOX SF-XL Method AmsterTime MSLS Pitts30k Night Sun Rain Snow Overcast v1 v2 BLIP (zero-shot) [19] 1.3 1.6 8.1 1.5 0.8 0.5 1.6 1.6 0.1 1.3 LaVPR [13] 13.2 38.0 50.2 15.7 30.9 30.7 29.5 36.8 9.5 19.6 CrossPlace (Retrieval) 21.0 53.8 61.2 20.9 45.1 46.7 49.5 57.1 16.3 34.6 CrossPlace (Reranking) 24.0 60.1 66.4 25.4 52.0 59.7 61.5 69.2 22.7 41.6 
+
+∆ vs. LaVPR +10.8 +22.1 +16.2 +9.7 +21.1 +29.0 +32.0 +32.4 +13.2 +22.0           
+
+> 12 14 16 18 20 22 Recall@1 (%) BGE-B BGE-L BGE-L ft
+> Ours
+> (a) AmsterTime
+> 35 40 45 50 55 BGE-B BGE-L BGE-L ft
+> Ours
+> (b) MSLS-val
+> 48 52 56 60 BGE-B BGE-L BGE-L ft
+> Ours
+> (c) Pittsburgh30k
+> ViT-B/32 (CLIP init, 49 vis) ViT-B/16 (CLIP init., 196 vis) DINOv2-B/14, (256 vis) Ours (DINOv2 + BGE-L ft )
+> CLIP ViT-B/32 (Floor) CLIP ViT-B/16 (Floor)
+
+Figure 3. Cross-modal encoder ablation across AmsterTime, MSLS-val, and Pittsburgh30k. All models (including the CLIP floor baselines) are fine-tuned using LoRA and Multi-Similarity (MS) loss. Visual encoders vary in token granularity and pretraining initialization (CLIP vs. DINOv2). Textual encoders differ by parameter scale and domain fine-tuning. DINOv2-B/14 paired with fine-tuned BGE-L ft achieves top performance across datasets ( Ours ). 
+
+(66 .4% vs. 67 .6% on Pitts30k, 60 .1% vs. 58 .1% on MSLS-val, and 24 .0% vs. 22 .5% on AmsterTime). Our observation that text-to-image retrieval with CrossPlace closely matches unimodal text-to-text retrieval suggests that cross-modal alignment becomes a secondary bottle-neck once strong visual representations are paired with fine-grained reranking. 
+
+5.3. Comparison with Alternative Re-Ranking Paradigms 
+
+To evaluate whether our token-to-patch cross-attention design is necessary, we compare it against alternative re-ranking strategies applied to the exact same Stage 1 candidate shortlists in Table 2. We benchmark our approach against learned bottleneck queries adopting the Q-Former module from [20], token-level contrastive matching following FILIP [43] which applies ColBERT-style [15] MaxSim late interaction between text to-kens and image patches, and large zero-shot vision-language models including BLIP-2 ITM and Qwen2.5-VL-72B [4]. Across all benchmarks, our token-to-patch cross-attention module achieves the highest re-ranking per-formance, reaching 65 .1% R@1 on Pitts30k, 57 .0% 
+
+on MSLS-val, and 23 .0% on AmsterTime. The Q-Former baseline reaches 60 .2% on Pitts30k and 55 .3% 
+
+on MSLS-val despite a comparable parameter budget, while a FILIP-style baseline [43] with token-level con-trastive supervision drops to 37 .9% on Pitts30k, falling below our Stage 1 CrossPlace retriever. Zero-shot vision-language models degrade perfor-mance even further on the shortlisted candidates. BLIP-2 ITM [20] gives 28 .6% R@1 on Pitts30k, while Qwen2.5-VL-72B [4] reaches 11 .5% on AmsterTime, 
+
+37 .3% on MSLS-val, and 48 .8% on Pitts30k, falling below LaVPR across all three benchmarks. Consis-tent with our encoder-level findings in suppl. sec-tion G, where a LoRA-adapted BGE-Small outperforms a frozen BGE-Large, our ≈0.6M-parameter re-ranker trained on in-distribution hard negatives outperforms an unaligned 72B model. Overall, aligning to the place recognition task on hard negatives outweighs model scale for cross-modal re-ranking. 
+
+5.4. Storage and Latency Tradeoffs 
+
+Table 3 compares query latency, database storage foot-print, and Recall@1 on the MSLS-val dataset. Com-pared to LaVPR, CrossPlace Stage-1 (global retrieval) 7Table 2. Cross-modal reranking of top-20 candidates obtained with CrossPlace Stage 1. All methods are evaluated as standalone scores ( α=0 ). Best results per dataset in bold . †Reranks the top-10 candidates only, thus R@10 is omitted.                                                         
+
+> Method Amstertime MSLS Val Pitts30k R@1 R@5 R@10 R@1 R@5 R@10 R@1 R@5 R@10
+> General-purpose cross-modal rerankers (zero-shot)
+> BLIP-2 ITM [20] 2.4 14.5 31.4 17.6 49.3 69.1 28.6 68.5 84.4 Qwen2.5-VL-72B [4] †11.5 36.1 –37.3 67.6 –48.8 79.9 –
+> Cross-modal rerankers for place recognition (Finetuned)
+> FILIP-based 9.7 32.3 47.8 28.5 58.8 73.6 37.9 74.6 86.1 QFormer + ListWise Loss (baseline, ours) 20.7 41.7 53.5 55.3 74.3 80.3 60.2 82.5 88.8 Patch-based Cross Attention + Listwise Loss (CrossPlace, , ours) 23.0 47.4 56.1 57.0 76.2 81.9 65.1 84.4 89.8
+
+reduces query latency from 9.7 ms to 8.5 ms while in-creasing Recall@1 by +15 .8 pp ( 38 .0% to 53 .8% ) at a relatively modest storage cost of 3 KB per image (56 .6 MB total). Adding Stage 2 re-ranking increases Recall@1 to 60 .1% while introducing a direct trade-off between memory footprint and runtime latency. Pre-computing and caching dense patch tokens ( 750 KB per image, or 13 .4 GB on MSLS-val) adds only 0.5 ms over Stage 1, keeping total query latency at 9.0 ms. Con-versely, computing patch tokens on-the-fly from stored 
+
+224 × 224 images ( 20 KB per image, or 369 MB on MSLS-val) cuts storage requirements by over 36 × while requiring 17 .5 ms per query to run K DINOv2 forward passes. Because re-ranking operates strictly on the top-
+
+K (=20) candidates, on-the-fly latency remains constant regardless of total database size N , making cached ex-ecution ideal when memory is abundant and on-the-fly execution preferable for large-scale databases. 
+
+Table 3. Latency, storage, and accuracy trade-offs across re-trieval and re-ranking configurations. Evaluation is conducted on MSLS-val using K=20 shortlisted candidates, where N
+
+denotes the number of database images.                           
+
+> Configuration Latency Storage (MSLS) R@1
+> LaVPR 9.7 ms 1KB ×N(18.9 MB) 38.0 CrossPlace Stage-1 (S1) 8.5 ms 3KB ×N(56.6 MB) 53.8 S1 + Cached reranking 9 ms 750KB ×N (13.4 GB) 60.1 S1 + On-the-fly reranking 17.5 ms 20KB ×N(369 MB) 60.1
+
+5.5. Ablations 
+
+Score fusion weight ( α, Eq. (7)). Fusing global re-trieval similarity with the Stage 2 reranking score con-sistently outperforms reranking alone. On Pitts30k-val (Fig. 4), adding a small retrieval weight ( α=0 .2)improves Recall@1 from 62 .9% (α=0 ) to 65 .0% 
+
+(+2 .1 pp), after which accuracy declines steadily toward Stage 1 retrieval. This suggests that global and local sig-nals are complementary, and a small global weight sta-bilizes reranking.     
+
+> 59 61 63 65 0.0 0.2 0.4 0.6 0.8
+> baseline
+> 65 .0
+> α∗
+> α
+> Recall@1 (%)
+
+Figure 4. Score fusion weight α on Pitts30k-val. Recall@1 peaks at α∗=0 .2 (65.0% ), outperforming the reranker-only baseline ( α=0 , 62 .9% , dashed line), and declines monoton-ically toward Stage 1 retrieval at larger α.Table 4. Reranker loss ablation (Recall@1, evaluated at α=0 
+
+using the reranker score alone). We also show our selected configuration ( α=0 .2) as a reference. Configuration AmsterTime MSLS Pitts30k 
+
+Selected model ( α=0 .2)
+
+Listwise 24.0 60.1 66.4 
+
+Loss comparison ( α=0 , reranker only) 
+
+BCE 20.4 56.9 61.4 Margin 19.8 48.5 60.2 Listwise 23.0 57.0 65.1 
+
+Reranker loss. Listwise cross-entropy outperforms binary cross-entropy (BCE) and pairwise margin loss across all benchmarks (Tab. 4). Margin loss degrades noticeably on MSLS-val ( 48 .5% vs. 57 .0% ), whereas BCE remains closer ( 56 .9% ). Combining listwise super-vision with score fusion ( α=0 .2) adds another +1 .3 pp on Pitts30k and +3 .1 pp on MSLS-val, suggesting their complementary effect. 
+
+# 6. Conclusion 
+
+Summary. We introduced CrossPlace, a two-stage cross-modal place recognition framework designed to capture fine-grained correspondences between image re-8gions and text. Systematic analysis confirm that vi-sual token density is a primary driver of retrieval accu-racy, complemented by text encoder scale and task fine-tuning. Across existing and newly introduced bench-marks, presenting diverse environmental challenges, CrossPlace achieves double-digit Recall@1 gains over prior cross-modal baselines, closes the gap to unimodal text retrieval, and narrows it to unimodal VPR. 
+
+Limitations and Future Work. A performance gap remains relative to unimodal VPR, which may be nar-rowed through query-conditioned visual encoding. In addition, re-ranking tradeoffs can be mitigated through compression and quantization methods. 
+
+# References 
+
+[1] Amar Ali-bey, Brahim Chaib-draa, and Philippe Giguere. Gsv-cities: Toward appropriate supervised visual place recognition. Neurocomputing , 2022. 2, 5 [2] Amar Ali-Bey, Brahim Chaib-Draa, and Philippe Giguere. Mixvpr: Feature mixing for visual place recog-nition. In Proceedings of the IEEE/CVF winter confer-ence on applications of computer vision , pages 2998– 3007, 2023. 2 [3] Relja Arandjelovic, Petr Gronat, Akihiko Torii, Tomas Pajdla, and Josef Sivic. Netvlad: Cnn architecture for weakly supervised place recognition. In Proceedings of the IEEE conference on computer vision and pattern recognition , pages 5297–5307, 2016. 2 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wen-bin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2.5-vl technical report. arXiv preprint arXiv:2502.13923 , 2025. 7, 8, 12 [5] Gabriele Berton, Carlo Masone, and Barbara Caputo. Rethinking visual geo-localization for large-scale appli-cations. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 4878– 4888, 2022. 2, 5, 14 [6] Gabriele Berton, Gabriele Trivigno, Barbara Caputo, and Carlo Masone. Eigenplaces: Training viewpoint robust models for visual place recognition. In Proceedings of the IEEE/CVF International Conference on Computer Vision , pages 11080–11090, 2023. 2 [7] Gabriele Moreno Berton, Valerio Paolicelli, Carlo Ma-sone, and Barbara Caputo. Adaptive-attentive geolocal-ization from few queries: A hybrid approach. In Pro-ceedings of the IEEE/CVF Winter Conference on Appli-cations of Computer Vision , pages 2918–2927, 2021. 5 [8] Stephen Hausler, Sourav Garg, Ming Xu, Michael Mil-ford, and Tobias Fischer. Patch-netvlad: Multi-scale fusion of locally-global descriptors for place recogni-tion. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 14141– 14152, 2021. 3 [9] Ziyang Hong, Yvan Petillot, David Lane, Yishu Miao, and Sen Wang. Textplace: Visual place recognition and topological localization through reading scene texts. In 
+
+Proceedings of the IEEE/CVF International Conference on Computer Vision , pages 2861–2870, 2019. 2 [10] Edward J Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, Weizhu Chen, et al. Lora: Low-rank adaptation of large language mod-els. ICLR , 1(2):3, 2022. 3 [11] Hanjiang Hu, Zhijian Qiao, Ming Cheng, Zhe Liu, and Hesheng Wang. Dasgil: Domain adaptation for seman-tic and geometric-aware image-based localization. IEEE Transactions on Image Processing , 30:1342–1353, 2020. 2[12] Yutong Hu, Siyuan Tan, Shaocheng Yan, Pengcheng Shi, Qingwu Hu, and Jiayuan Li. Maps: Multi-anchor projec-tion similarity for joint vision-language geo-localization. 
+
+arXiv preprint arXiv:2606.22543 , 2026. 3 [13] Ofer Idan, Dan Badur, Yosi Keller, and Yoli Shavit. Lavpr: Benchmarking language and vision for place recognition. arXiv preprint arXiv:2602.03253 , 2026. 1, 2, 3, 5, 7, 11, 12, 13, 14, 15 [14] Sergio Izquierdo and Javier Civera. Optimal transport aggregation for visual place recognition. In Proceedings of the ieee/cvf conference on computer vision and pattern recognition , pages 17658–17668, 2024. 2 [15] Omar Khattab and Matei Zaharia. ColBERT: Efficient and effective passage search via contextualized late in-teraction over BERT. In Proceedings of the 43rd Inter-national ACM SIGIR Conference on Research and De-velopment in Information Retrieval , pages 39–48, 2020. 3, 7 [16] Manuel Kolmet, Qunjie Zhou, Aljoˇ sa Oˇ sep, and Laura Leal-Taix´ e. Text2pos: Text-to-point-cloud cross-modal localization. In Proceedings of the IEEE/CVF Confer-ence on Computer Vision and Pattern Recognition , pages 6687–6696, 2022. 2 [17] Jacek Komorowski, Monika Wysocza´ nska, and Tomasz Trzcinski. Minkloc++: lidar and monocular image fusion for place recognition. In 2021 International Joint Con-ference on Neural Networks (IJCNN) , pages 1–8. IEEE, 2021. 2 [18] Haowen Lai, Peng Yin, and Sebastian Scherer. Adafu-sion: Visual-lidar fusion with adaptive weights for place recognition. IEEE Robotics and Automation Letters , 7 (4):12038–12045, 2022. 2 [19] Junnan Li, Dongxu Li, Caiming Xiong, and Steven Hoi. Blip: Bootstrapping language-image pre-training for uni-fied vision-language understanding and generation. In 
+
+International conference on machine learning , pages 12888–12900. PMLR, 2022. 7, 11, 13, 14 [20] Junnan Li, Dongxu Li, Silvio Savarese, and Steven Hoi. Blip-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. In 
+
+International conference on machine learning , pages 19730–19742. PmLR, 2023. 7, 8, 12 [21] Dunqiang Liu, Shujun Huang, Wen Li, Siqi Shen, and Cheng Wang. Text to point cloud localization with multi-level negative contrastive learning. In Proceedings of the AAAI Conference on Artificial Intelligence , pages 5397– 5405, 2025. 2 
+
+9[22] Feng Lu, Xiangyuan Lan, Lijun Zhang, Dongmei Jiang, Yaowei Wang, and Chun Yuan. Cricavpr: Cross-image correlation-aware representation learning for visual place recognition. In Proceedings of the IEEE/CVF Confer-ence on Computer Vision and Pattern Recognition , pages 16772–16782, 2024. 1, 2 [23] Feng Lu, Lijun Zhang, Xiangyuan Lan, Shuting Dong, Yaowei Wang, and Chun Yuan. Towards seamless adap-tation of pre-trained models for visual place recogni-tion. In The Twelfth International Conference on Learn-ing Representations , 2024. 2 [24] Feng Lu, Tong Jin, Xiangyuan Lan, Lijun Zhang, Yun-peng Liu, Yaowei Wang, and Chun Yuan. Selavpr++: Towards seamless adaptation of foundation models for efficient place recognition. IEEE Transactions on Pat-tern Analysis and Machine Intelligence , 2025. 3 [25] Alexander Melekhin, Dmitry Yudin, Ilia Petryashin, and Vitaly Bezuglyj. Mssplace: Multi-sensor place recogni-tion with visual and text semantics. IEEE Access , 2025. 2[26] Nicola Messina, Giuseppe Amato, Andrea Esuli, Fab-rizio Falchi, Claudio Gennaro, and St´ ephane Marchand-Maillet. Fine-grained visual textual alignment for cross-modal retrieval using transformer encoders. ACM Trans-actions on Multimedia Computing, Communications, and Applications (TOMM) , 17(4):1–23, 2021. 3 [27] Maxime Oquab, Timoth´ ee Darcet, Th´ eo Moutakanni, Huy Vo, Marc Szafraniec, Vasil Khalidov, Pierre Fer-nandez, Daniel Haziza, Francisco Massa, Alaaeldin El-Nouby, et al. Dinov2: Learning robust visual features without supervision. arXiv preprint arXiv:2304.07193 ,2023. 3 [28] Nathan Piasco, D´ esir´ e Sidib´ e, Val´ erie Gouet-Brunet, and C´ edric Demonceaux. Improving image description with auxiliary modality for visual localization in challenging conditions. International Journal of Computer Vision ,129(1):185–202, 2021. 2 [29] Filip Radenovi´ c, Giorgos Tolias, and Ondˇ rej Chum. Fine-tuning cnn image retrieval with no human annota-tion. IEEE transactions on pattern analysis and machine intelligence , 41(7):1655–1668, 2018. 2 [30] Paul-Edouard Sarlin, Cesar Cadena, Roland Siegwart, and Marcin Dymczyk. From coarse to fine: Robust hi-erarchical localization at large scale. In Proceedings of the IEEE/CVF conference on computer vision and pat-tern recognition , pages 12716–12725, 2019. 3 [31] Paul-Edouard Sarlin, Daniel DeTone, Tomasz Mal-isiewicz, and Andrew Rabinovich. Superglue: Learning feature matching with graph neural networks. In Pro-ceedings of the IEEE/CVF conference on computer vi-sion and pattern recognition , pages 4938–4947, 2020. 3 [32] Ramprasaath R Selvaraju, Michael Cogswell, Abhishek Das, Ramakrishna Vedantam, Devi Parikh, and Dhruv Batra. Grad-cam: Visual explanations from deep net-works via gradient-based localization. In Proceedings of the IEEE international conference on computer vision ,pages 618–626, 2017. 6 [33] Tianyi Shang, Zhenyu Li, Pengjie Xu, Jinwei Qiao, Gang Chen, Zihan Ruan, and Weijun Hu. Bridging text and vision: A multi-view text-vision registration ap-proach for cross-modal place recognition. arXiv preprint arXiv:2502.14195 , 2025. 3 [34] Zixuan Song, Jing Zhang, Di Wang, Zidie Zhou, Wenbin Liu, Haonan Guo, En Wang, and Bo Du. Geobridge: A semantic-anchored multi-view foundation model bridg-ing images and text for geo-localization. In Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition , pages 27793–27803, 2026. 3 [35] Akihiko Torii, Josef Sivic, Tomas Pajdla, and Masatoshi Okutomi. Visual place recognition with repetitive struc-tures. In Proceedings of the IEEE conference on com-puter vision and pattern recognition , pages 883–890, 2013. 1, 2, 5 [36] Issar Tzachor, Boaz Lerner, Matan Levy, Michael Green, Tal Berkovitz Shalev, Gavriel Habib, Dvir Samuel, Noam Zailer, Or Shimshi, Nir Darshan, et al. Effovpr: Effec-tive foundation model utilization for visual place recog-nition. In International Conference on Learning Repre-sentations , pages 42817–42839, 2025. 2, 3 [37] Xun Wang, Xintong Han, Weilin Huang, Dengke Dong, and Matthew R Scott. Multi-similarity loss with general pair weighting for deep metric learning. In Proceedings of the IEEE/CVF conference on computer vision and pat-tern recognition , pages 5022–5030, 2019. 2, 3 [38] Frederik Warburg, Soren Hauberg, Manuel Lopez-Antequera, Pau Gargallo, Yubin Kuang, and Javier Civera. Mapillary street-level sequences: A dataset for lifelong place recognition. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition , pages 2626–2635, 2020. 2, 5 [39] Yan Xia, Zhendong Li, Yun-Jin Li, Letian Shi, Hu Cao, Jo˜ ao F Henriques, and Daniel Cremers. Uniloc: Towards universal place recognition using any single modality. 
+
+arXiv preprint arXiv:2412.12079 , 2024. 2 [40] Yan Xia, Letian Shi, Zifeng Ding, Joao F Henriques, and Daniel Cremers. Text2loc: 3d point cloud localization from natural language. In Proceedings of the IEEE/CVF conference on computer vision and pattern recognition ,pages 14958–14967, 2024. 2 [41] Shitao Xiao, Zheng Liu, Peiyuan Zhang, Ni Wang, , et al. C-pack: Packged resources for general chinese embed-ding. arXiv preprint arXiv:2309.07597 , 2023. 3 [42] Yanlong Xu, Haoxuan Qu, Jun Liu, Wenxiao Zhang, and Xun Yang. Cmmloc: Advancing text-to-pointcloud localization with cauchy-mixture-model based frame-work. In Proceedings of the Computer Vision and Pattern Recognition Conference , pages 6637–6647, 2025. 2 [43] Lewei Yao, Runhui Huang, Lu Hou, Guansong Lu, Minzhe Niu, Hang Xu, Xiaodan Liang, Zhiyuan Liu, Chunjing Xu, and Langfu Kuang. FILIP: Fine-grained interactive language-image pre-training. In International Conference on Learning Representations , 2022. 7, 12 [44] Junyan Ye, Honglin Lin, Leyan Ou, Dairong Chen, Zihao Wang, Qi Zhu, Conghui He, and Weijia Li. Where am i? cross-view geo-localization with natural language de-scriptions. In 2025 IEEE/CVF International Conference on Computer Vision (ICCV) , pages 5890–5900. IEEE, 2025. 2 
+
+10 [45] Burak Yildiz, Seyran Khademi, Ronald Maria Siebes, and Jan Van Gemert. Amstertime: A visual place recog-nition benchmark dataset for severe domain shift. In    
+
+> 2022 26th International Conference on Pattern Recog-nition (ICPR) , pages 2749–2755. IEEE, 2022. 5 [46] Sijie Zhu, Linjie Yang, Chen Chen, Mubarak Shah, Zhi-wei Shen, Xiaohui Chen, and Yifan Huang. R2former: Unified retrieval and reranking transformer for place recognition. In Proceedings of the IEEE/CVF Confer-ence on Computer Vision and Pattern Recognition , pages 19370–19380, 2023. 3
+
+# Supplementary Material 
+
+This supplementary material provides additional details and results that complement the main paper: • Section A gives an overview of the full pipeline and its implementation details. • Section B describes the baselines and reference sys-tems we compare against. • Section C reports full Recall@ k results on the com-mon benchmarks from LaVPR [13]. • Section D describes how we generated text descrip-tions for SVOX and SF-XL and reports full Recall@ k
+
+results on both datasets. • Section E reports statistical significance tests for the re-ranking gains. • Section F studies the impact of query length on cross-modal retrieval. • Section G reports the text-to-text retrieval diagnostic. • Section H shows additional qualitative examples. 
+
+# A. Pipeline Overview and Implementation Details 
+
+Figure 5 illustrates our two-stage pipeline. In Stage 1, fine-tuned BGE-Large encodes the text query and DINOv2-B encodes the database images, and both en-coders are adapted with LoRA. Learned projection heads map their global features into a shared 768-dim embedding space, and the top-K images by cosine sim-ilarity form a shortlist. In Stage 2, a lightweight cross-attention re-ranker rescores each shortlisted image. It works directly on the token-level features of the Stage 1 encoders and by-passes the projection heads. Each text token attends to the patch tokens of the candidate image, and the result-ing local score is fused with the Stage 1 global score. Since only the K candidates are processed, with patch tokens either cached or recomputed on the fly, the cost of Stage 2 does not depend on the gallery size. 
+
+Text queries. Each query is a textual description of a place. For AmsterTime, MSLS, and Pitts-burgh30k (Pitts30k) we use the descriptions released with LaVPR [13], so that our results are directly compa-rable with theirs. For SVOX and SF-XL, we generated our own descriptions (Section D). 
+
+Stage 1: dual encoder. The text encoder, BGE-Large, is a BERT-large model with 335M parameters. The im-age encoder, DINOv2-B, is a ViT-B/14 with 86M pa-rameters. We keep their base weights frozen and add LoRA adapters to the attention and MLP layers of both. The database images are encoded once, offline, so at query time we only need to encode the text query and retrieve the top-K images. 
+
+Stage 2: cross-attention re-ranker. The re-ranker works on the last-layer tokens of the Stage 1 encoders: one BGE token per word-piece, and the DINOv2 patch tokens. Since it skips the projection heads, it can use details that the global embeddings lose. Its interaction block (Eqs. (3)–(5) in the main paper) has three steps. First, each text token attends to the image patches, so a word such as “sign” or “arch” can focus on the part of the image that shows it. Second, self-attention be-tween the text tokens shares this visual evidence across the whole description. Third, a feed-forward network (hidden size 4d=512 , GELU) refines each token. The re-ranker training uses weight decay 10 −3, 200 warm-up steps, and dropout 0.1. For each training query, the candidate list contains the images of its own place together with the highest-ranked images of other places, found by running the Stage 1 model on GSV-Cities. 
+
+# B. Baselines and Reference Systems 
+
+Below we describe every system that appears in the re-sult tables: the retrieval baselines BLIP and LaVPR, our own reference points and ablation variants, and the re-ranking baselines of Table 2 in the main paper. 
+
+BLIP (zero-shot). BLIP [19] is a vision–language model pretrained with image–text contrastive, image– text matching, and captioning objectives on large web-scale data. We use it without any fine-tuning to measure how far a general-purpose vision–language model gets on place retrieval without task adaptation. Its R@1 stays below 2% on every benchmark except Pitts30k ( 8.1% ), so place-specific training is clearly needed. 
+
+LaVPR. LaVPR [13] is the closest prior method for text-to-image place retrieval. The configuration we compare against adapts BLIP’s text and image encoders with LoRA and trains them with a multi-similarity loss. Because we use the same adaptation and train-ing objective, CrossPlace differs structurally in only two ways: replacing BLIP’s encoders with BGE-Large and 11 Figure 5. Overview of our two-stage pipeline. Stage 1 retrieves a top-K shortlist via cosine similarity between LoRA-tuned BGE and DINOv2 global embeddings. Stage 2 re-ranks the shortlist with a lightweight cross-attention module operating on raw text tokens and image patch tokens from the frozen Stage 1 encoders, bypassing the projection heads, and fuses the local score with the global score. 
+
+DINOv2-B/14, and adding a second stage that re-ranks the shortlist via token-level cross-attention. Critically, our contribution lies not in introducing a complex archi-tecture, but in diagnosing what actually governs CMPR accuracy, showing that fine-grained visual token granu-larity, dense text capacity, and local token–patch match-ing resolve a primary bottleneck and narrows the perfor-mance gap to unimodal visual place recognition. 
+
+Text-to-text reference. We use text-to-text as a refer-ence system rather than a direct cross-modal baseline. In this setting, query and database are both text, encoded by the best-performing text-only encoder within our comparisons (BGE-Large with all-linear LoRA, r=64 ,trained with the multi-similarity loss, denoted LoRA-MS) and matched by cosine similarity. Since no cross-modal alignment is involved, it shows how well the text encoder alone can separate places. The gap between it and the cross-modal systems is the alignment gap dis-cussed in Section G. 
+
+Re-ranking baselines. Table 2 in the main paper com-pares our re-ranker with four alternatives, all applied to the same Stage 1 shortlists and evaluated as standalone scorers ( α=0 ). 
+
+BLIP-2 ITM [20]: we use the pretrained image–text matching head of BLIP-2 without any fine-tuning and rank the top-K candidates by its matching score. 
+
+Qwen2.5-VL [4]: we use the pretrained Qwen2.5-VL-72B model, quantized to 8 bits, without any fine-tuning. For computational reasons it re-ranks only the top-10 candidates. 
+
+FILIP-based [43]: we train a token-level late-interaction model in the style of FILIP, with a max-similarity (MaxSim) contrastive loss between the text tokens and the image patch tokens. The original FILIP model was trained with a very large batch (65,536) on roughly 300M image–text pairs from many domains. Our training set, GSV-Cities, contains only about 0.5M image–text pairs from a single urban domain, and we train with a much smaller batch. We attribute the low ac-curacy of this baseline to these differences, since token-level contrastive learning relies on many in-batch nega-tives and large-scale data. 
+
+Q-Former : a set of learned bottleneck queries, fol-lowing the Q-Former design of BLIP-2 [20], is trained on top of the frozen CrossPlace Stage 1 encoders. The queries attend to the image patch tokens and to the text tokens, and their pooled output is mapped to a scalar score. It is trained with the same listwise loss and the same hard-negative shortlists as our re-ranker. 
+
+# C. Full Results on the Common Bench-marks 
+
+Supplemenrary Table 5 extends Table 1 of the main pa-per with R@5 and R@10 results on the three common benchmarks, and adds the text-to-text reference row for comparison with the cross-modal methods. CrossPlace outperforms cross-modal baselines across datasets and R@ k ∈ { 1, 5, 10 }.
+
+# D. SVOX and SF-XL: Text Descriptions and Full Results 
+
+Text descriptions. SVOX and SF-XL were not anno-tated in LaVPR [13], so we generated their text descrip-tions ourselves with Gemini 2.5 Flash, following the captioning protocol of LaVPR, whose pipeline was ver-ified in that work. 12 Table 5. Full Recall@ k (%) results on the common benchmarks. The Text-to-Text reference uses text embeddings for both query and database. Best cross-modal results in bold .AmsterTime MSLS-val Pitts30k Method R@1 R@5 R@10 R@1 R@5 R@10 R@1 R@5 R@10 BLIP (zero-shot) [19] 1.3 4.1 7.0 1.6 5.9 8.2 8.1 26.8 41.1 LaVPR [13] 13.2 31.8 42.3 38.0 60.5 68.4 50.2 74.2 82.8 CrossPlace (Retrieval) 21.0 44.5 53.9 53.8 72.4 79.6 61.2 81.2 87.8 CrossPlace (Reranking) 24.0 48.5 57.2 60.1 76.8 81.9 66.4 84.4 89.6          
+
+> Text-to-Text reference 22.5 42.1 51.7 58.1 75.8 82.7 67.6 86.9 92.0
+
+Full results. Table 6 reports R@1, R@5, and R@10 on SVOX across its five imaging conditions, and Table 7 reports the same metrics on the two SF-XL query sets. These tables extends the results shown in the main text. 
+
+# E. Re-ranking Significance Analysis 
+
+Table 8 reports 95% confidence intervals from a paired bootstrap over the test queries (1,000 resamples). Since both stages are evaluated on the same resampled queries, the interval on their difference accounts for the corre-lation between them. ∆ is computed from unrounded values, so it may differ by 0.1 from the difference of the rounded numbers in Table 5. Re-ranking improves significantly over Stage 1 at R@1, R@5, and R@10 on all three benchmarks ( p ≤ 0.006 ). The gain is usually largest at R@1, reaching +6 .4 pp on MSLS-val, and shrinks as k grows. On AmsterTime it peaks at R@5. The last column counts queries whose outcome changes: re-ranking fixes 1.5–3.1× more Stage 1 errors than it in-troduces. 
+
+# F. Impact of Query Length on Cross-Modal Retrieval 
+
+Our main experiments use the full text descriptions as queries. To study how sensitive cross-modal retrieval is to query length, we created shorter versions of the queries: each full description was rewritten with Claude Opus 5.5 into a shorter, more natural text of about 40 words that keeps only its most discriminative content. Only the queries are shortened; the image database is unchanged. We evaluate on AmsterTime and MSLS-val. Table 9 reports the 40-word results, and the full-description results are given in Table 5. Shorter queries reduce accuracy for all methods, showing that richer descriptions carry useful informa-tion for localization. Nevertheless, CrossPlace still clearly outperforms LaVPR with 40-word queries, and Stage 2 re-ranking still improves over Stage 1 retrieval. 
+
+# G. Text-to-Text Retrieval Diagnostic 
+
+Table 10 isolates the effect of the modality gap by com-paring cross-modal (text-to-image) retrieval against a uni-modal (text-to-text) diagnostic reference in which both queries and database entries are textual descrip-tions. Within the uni-modal experiments, task adapta-tion outweighs model scale. On Pitts30k, full LoRA adaptation lifts BGE-Large from 36 .5% (frozen) to 
+
+67 .6% Recall@1, whereas Learned Language Pooling (LLP) [13] alone reaches only 46 .8% . Adapting all lin-ear layers also proves more effective than increasing rank: all-linear LoRA at r=16 (64 .7% ) outperforms QV LoRA at r=64 (63 .2% ). Furthermore, a fully adapted BGE-Small ( 61 .5% R@1), despite being roughly 10 ×
+
+smaller, substantially outperforms frozen BGE-Large (36 .5% ) and even surpasses BGE-Large adapted with QV LoRA at r=16 (57 .5% ). Across all three datasets, the strongest uni-modal configuration (BGE-Large with all-linear LoRA at r=64 ) establishes a text-only refer-ence of 22 .5% , 58 .1% , and 67 .6% R@1 on AmsterTime, MSLS-val, and Pitts30k, respectively, with substantial gains compared to the frozen and LLP configurations. Comparing the cross-modal block against this uni-modal reference shows how effectively CrossPlace bridges the modality gap. While LaVPR [13] trails the best text-to-text model by 9.3, 20 .1, and 17 .4 pp Recall@1 on Amstertime, MSLS-val and Pitts30k, re-spectively, CrossPlace closes most of this margin in Stage 1 ( 21 .0% , 53 .8% , and 61 .2% R@1) and elimi-nates it with Stage 2 re-ranking, surpassing the text-to-text reference on AmsterTime ( 24 .0% vs. 22 .5% ) and MSLS-val ( 60 .1% vs. 58 .1% ) while closely matching it on Pitts30k ( 66 .4% vs. 67 .6% ). CrossPlace’s near-parity with pure text-to-text matching suggests that when com-bining dense visual tokens, strong adapted text represen-tations, and local cross-modal matching, cross-modal alignment becomes a secondary limiting factor rather than the primary bottleneck. 13 Table 6. Recall@ k (%) on SVOX across five imaging conditions. Best results per column are highlighted in bold .Night Sun Rain Snow Overcast Method R@1 R@5 R@10 R@1 R@5 R@10 R@1 R@5 R@10 R@1 R@5 R@10 R@1 R@5 R@10 BLIP (zero-shot) [19] 1.5 5.0 7.7 0.8 4.0 6.6 0.5 4.7 6.7 1.6 4.5 6.4 1.6 3.8 6.0 LaVPR [13] 15.7 31.7 41.3 30.9 52.7 63.3 30.7 52.6 63.7 29.5 53.6 64.7 36.8 61.1 71.4 CrossPlace (Retrieval) 20.9 38.0 48.4 45.1 68.9 78.0 46.7 70.0 79.3 49.5 73.1 80.8 57.1 81.7 88.4 CrossPlace (Reranking) 25.4 42.3 51.4 52.0 74.2 80.2 59.7 77.7 84.0 61.5 79.2 85.4 69.2 85.1 90.4 
+
+Table 7. Recall@ k (%) on SF-XL [5] for the two query sets (v1 and v2 in the main paper). Best results per column are highlighted in bold .Method Queries-v1 Queries-v2 R@1 R@5 R@10 R@1 R@5 R@10 BLIP (zero-shot) [19] 0.1 0.6 1.3 1.3 3.2 4.5 LaVPR [13] 9.5 19.9 26.4 19.6 37.0 46.7 CrossPlace (Retrieval) 16.3 31.5 39.6 34.6 54.0 63.7 CrossPlace (Reranking) 22.7 36.7 43.8 41.6 61.5 67.6 
+
+Table 8. Paired bootstrap analysis of CrossPlace Stage 2 re-ranking vs. CrossPlace Stage 1 retrieval (1,000 resamples, 95% CIs). “Fixed / broken” counts queries that are correct only after re-ranking / only before. 
+
+Dataset Metric Stage 1 Stage 2 ∆ p Fixed / broken AmsterTime R@1 21.0 [18.8, 23.4] 24.0 [21.6, 26.4] +2.9 [+1.0, +4.9] 0.006 102 / 66 R@5 44.5 [41.8, 47.1] 48.5 [45.5, 51.3] +4.0 [+1.9, +6.2] <0.001 110 / 61 R@10 53.9 [51.2, 56.8] 57.2 [54.2, 60.0] +3.2 [+1.6, +4.8] <0.001 73 / 33 MSLS-val R@1 53.8 [50.1, 57.0] 60.1 [56.8, 63.4] +6.4 [+4.1, +9.1] <0.001 73 / 26 R@5 72.4 [69.2, 75.5] 76.8 [73.6, 79.6] +4.3 [+2.2, +6.4] <0.001 47 / 15 R@10 79.6 [76.6, 82.4] 81.9 [79.1, 84.6] +2.3 [+0.8, +3.9] 0.002 27 / 10 Pitts30k R@1 61.2 [60.1, 62.4] 66.4 [65.3, 67.5] +5.2 [+4.3, +6.1] <0.001 689 / 335 R@5 81.2 [80.3, 82.1] 84.4 [83.5, 85.3] +3.2 [+2.5, +3.9] <0.001 410 / 192 R@10 87.8 [87.0, 88.5] 89.6 [88.8, 90.2] +1.7 [+1.2, +2.2] <0.001 224 / 105 
+
+Table 9. Recall@ k (%) with 40-word queries on AmsterTime and MSLS-val. Best results in bold .AmsterTime (40 words) MSLS-val (40 words) Method R@1 R@5 R@10 R@1 R@5 R@10 LaVPR [13] 10.7 27.9 36.3 27.4 47.8 54.9 CrossPlace (Retrieval) 16.2 34.3 44.6 36.9 55.0 61.5 CrossPlace (Reranking) 17.4 37.0 45.9 42.4 59.2 64.6 
+
+# H. Qualitative Results 
+
+Figures 6 and 7 show additional qualitative comparisons of the top-1 retrieved image for a text query. Figure 6 compares LaVPR with our Stage 1 retrieval, and Fig-ure 7 adds our Stage 2 re-ranking, showing how the retrieved place changes from the baseline to the full pipeline. 14 Table 10. Text-to-text retrieval diagnostic. In the uni-modal rows, both query and database entries are textual descriptions, which removes cross-modal alignment entirely. LoRA adaptation matters more than model size, and the best text-to-text result (BGE-Large, LoRA-MS All r=64 ) serves as the reference for cross-modal (text-to-image) retrieval. Cross-modal scores that exceed this reference are shown in blue. LoRA-MS denotes LoRA fine-tuning with the multi-similarity loss, applied either to the query and value projections (QV) or to all linear layers (All). LLP denotes Learned Language Pooling [13]. 
+
+Model Method Dim AmsterTime MSLS-val Pitts30k R@1 R@5 R@10 R@1 R@5 R@10 R@1 R@5 R@10 
+
+Cross-modal (text-to-image) 
+
+LaVPR [13] LoRA-MS All r=64 256 13.2 31.8 42.3 38.0 60.5 68.4 50.2 74.2 82.8 CrossPlace (Retrieval) LoRA-MS All r=64 768 21.0 44.5 53.9 53.8 72.4 79.6 61.2 81.2 87.8 CrossPlace (Reranking) LoRA-MS All r=64 768 24.0 48.5 57.2 60.1 76.8 81.9 66.4 84.4 89.6 
+
+Uni-modal (text-to-text) 
+
+BGE-Large Frozen 1024 9.5 18.0 23.5 26.5 43.9 51.5 36.5 62.4 73.3 BGE-Large LLP 1024 12.9 25.8 34.8 37.6 57.7 66.6 46.8 72.7 82.0 BGE-Large LoRA-MS QV r=16 1024 19.3 36.8 44.9 46.1 69.7 76.6 57.5 81.8 88.5 BGE-Large LoRA-MS QV r=64 1024 21.4 39.4 48.1 54.1 73.8 80.7 63.2 84.7 90.3 BGE-Large LoRA-MS All r=16 1024 22.2 40.9 51.0 55.5 74.9 81.6 64.7 85.5 90.9 BGE-Large LoRA-MS All r=64 1024 22.5 42.1 51.7 58.1 75.8 82.7 67.6 86.9 92.0 
+
+BGE-Small Frozen 384 7.9 17.5 23.1 23.4 43.2 50.3 34.0 60.2 71.5 BGE-Small LoRA-MS QV r=16 384 14.8 30.5 37.5 41.4 62.4 69.3 50.6 75.2 83.1 BGE-Small LoRA-MS All r=64 384 19.2 38.0 46.6 52.0 74.2 80.0 61.5 83.3 90.2 SBERT-Small Frozen 384 5.4 11.8 16.2 17.4 31.9 38.8 29.0 55.7 67.5 SBERT-Small LoRA-MS QV r=16 384 10.6 24.4 33.0 35.1 59.1 67.0 46.7 72.2 81.7 SBERT-Small LoRA-MS All r=64 384 18.5 35.3 44.8 49.2 70.4 78.0 58.4 81.5 88.5 
+
+Partially visible building with a gabled roof on the left, large multi-story commercial building with a dark facade, numerous rectangular windows, and decorative elements, prominent central gable, mansard roof with dormer windows, “ PETRUS CLOPPENBORG ”signage on the roof, repeating decorative balustrades below upper-floor windows, “REGENJAS” signage on the ground floor, large display windows and arched entrances on the ground floor, wide open street or square in the foreground, side facade of the main building extending to the right. (a) Query text (b) LaVPR (c) CrossPlace Retrieval 
+
+Figure 6. Qualitative R@1 comparison between LaVPR and CrossPlace Stage 1 retrieval. For the query text (a), LaVPR (b) retrieves an incorrect place, whereas CrossPlace (c) retrieves the correct location, matching distinctive cues such as the “PETRUS CLOPPENBORG” signage.  
+
+> Part of dark building facade, dark lower section of main building with white vertical trim, gray stone steps, white arched entrance frame, dark main entrance door with ‘11’ number plate, red brick facade with white horizontal bands and vertical accents, ground-level dark double doors with white frame, two arched windows on first floor, two arched windows on second floor, three arched windows on third floor , part of dark building facade, patterned street pavement, two dark bollards.
+
+(a) Query text (b) LaVPR (c) CrossPlace Retrieval (d) CrossPlace Reranking 
+
+Figure 7. Qualitative R@1 comparison between LaVPR, CrossPlace Stage 1 retrieval, and CrossPlace Stage 2 re-ranking. For the query text (a), both LaVPR (b) and Stage 1 retrieval (c) return incorrect places, whereas Stage 2 re-ranking (d) recovers the correct location by matching fine-grained cues such as the dark double doors and the arched windows. 
+
+15

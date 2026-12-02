@@ -1,0 +1,54 @@
+{
+  "label": "2026-12-02",
+  "date": "2026-12-02",
+  "generated_at": "2026-12-02T16:01:31",
+  "count": 3,
+  "papers": [
+    {
+      "paper_id": "202612/02/2611.35339v1-tabletvlm-end-to-end-cuneiform-tablet-transcription-with-a-spatially-grounded-vision-language-model",
+      "section": "deep",
+      "title_en": "TabletVLM: End-to-End Cuneiform Tablet Transcription with a Spatially Grounded Vision Language Model",
+      "authors": "Jerry Cheng, Tiantong Lu, Adam G. Anderson",
+      "date": "2026-11-26",
+      "pdf": "https://arxiv.org/pdf/2611.35339v1",
+      "score": "9.0",
+      "evidence": "面向古楔形文字转录的视觉语言模型",
+      "tldr": "楔形文字泥板转录需同时解决空间定位、阅读顺序重建与符号识别，而现有检测方法依赖不完整的符号级标注。作者提出TabletVLM，一种端到端的空间接地视觉语言模型，直接从泥板图像生成转录序列。实验表明其在低资源与图像质量差异较大的条件下仍能取得稳健的转录效果，减少了对昂贵标注的依赖，为古文字自动释读提供了新路径。",
+      "tags": "query:oracle-bones",
+      "abstract_en": "Transcription of cuneiform tablets requires solving spatial localization, reading-order reconstruction, and sign recognition across substantial variations in image quality, tablet condition, and scribal style. Most current approaches are detection-based, relying on sign-level bounding-box supervision, but existing cuneiform datasets often contain incomplete box annotations and inconsistent sign labels, limiting the reliable supervision available for training in this already low-resource domain. Obtaining additional sign-level annotations requires costly and time-consuming manual work. End-to-end image-to-sequence models offer an alternative by learning transcription directly from paired images and text; however, learning sign appearance, spatial alignment, and sequence structure jointly from limited full-tablet supervision remains challenging. We propose TabletVLM, a vision-language model for cuneiform transcription, and investigate how various training curricula can help improve convergence and transcription performance. On 4,805 held-out tablet-side images, the full curriculum achieved a pooled sign-error rate of 30.01 $\\pm$ 1.03%, compared with 77.08 $\\pm$ 0.05% for the recent eBL detector fine-tuned on our data, and 105.20% for TabletVLM trained without curriculum pretraining. On 879 held-out annotated signs, the full curriculum achieves 70.99 $\\pm$ 2.09% peak-in-box localization during free generation. More broadly, our results suggest that end-to-end VLMs trained with structured curricula can help address limited and uneven supervision in low-resource visual recognition tasks.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "202612/02/2611.36074v1-sears-semantic-expert-allocation-with-retention-guided-synthesis-for-multimodal-continual-instruction-tuning",
+      "section": "quick",
+      "title_en": "SEARS: Semantic Expert Allocation with Retention-guided Synthesis for Multimodal Continual Instruction Tuning",
+      "authors": "Huaijie Wang, De Cheng, Jie Li, Nannan Wang, Xinbo Gao",
+      "date": "2026-11-26",
+      "pdf": "https://arxiv.org/pdf/2611.36074v1",
+      "score": "7.0",
+      "evidence": "面向多模态大模型的多模态持续视觉指令微调",
+      "tldr": "针对多模态大模型需持续适应新领域与指令、却易遗忘既有视觉理解与指令遵循能力的问题，本文提出SEARS方法。它依据指令语义分配任务专家模块以缓解任务间干扰，并利用保留引导的合成数据巩固旧任务能力。研究揭示了指令语义重叠导致专家选择歧义的挑战，为多模态持续指令微调提供了新方案。",
+      "tags": "query:fgvr-mllm",
+      "abstract_en": "Real-world vision--language applications require multimodal large language models to continually adapt to new domains and instruction requirements. Multimodal continual instruction tuning must preserve both visual understanding and adherence to earlier instruction-defined task goals and response requirements. Expert-based adaptation can mitigate inter-task interference by retaining task-specific capabilities in separate modules. Instructions provide a natural cue for selecting these modules. However, we observe that most tasks have distinct instruction semantics, whereas some exhibit substantial overlap, making instruction-based selection between task-specific experts ambiguous. The challenge is therefore to organize experts according to instruction semantics while preserving earlier functions when experts are reused for new tasks. To address this challenge, we propose Semantic Expert Allocation with Retention-guided Synthesis (SEARS), which combines instruction-guided expert allocation with post-training adaptive synthesis. It retains task-specific instruction prototypes while selectively allocating or reusing projector-- Low-Rank Adaptation (LoRA) experts, termed logical roots, based on instruction similarity. For reused roots, Adaptive Retention Synthesis (ARS) combines historical and newly adapted effective LoRA weights, incorporating new-task adaptation while limiting interference with previously learned capabilities. Relative weight amplitudes determine the initial update proportion for each weight, and change confidence adjusts the retained fraction based on the strength of the change relative to an empirical module-wise scale. Truncated SVD restores the prescribed rank, and ARS adds no learnable parameters or stored importance statistics.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "202612/02/2611.34877v1-towards-closing-the-performance-gap-in-cross-modal-place-recognition",
+      "section": "quick",
+      "title_en": "Towards Closing the Performance Gap in Cross-Modal Place Recognition",
+      "authors": "Ofer Idan, Dan Badur, Yoli Shavit",
+      "date": "2026-11-25",
+      "pdf": "https://arxiv.org/pdf/2611.34877v1",
+      "score": "6.0",
+      "evidence": "图像区域与文本细节的细粒度局部跨模态匹配",
+      "tldr": "跨模态地点识别需用自然语言描述匹配地理标记图像库，但现有视觉语言模型即使经任务适配仍远落后于视觉地点识别基线。作者认为瓶颈在于图像区域与文本细节的细粒度对应，于是提高视觉token粒度、增强文本表示并引入局部跨模态匹配。实验明显缩小了性能差距，说明细粒度跨模态对齐是语言引导定位的关键。",
+      "tags": "query:fgvr-mllm",
+      "abstract_en": "Cross-modal place recognition (CMPR) matches natural language descriptions against databases of geo-tagged reference images, enabling localization without visual queries. Despite its potential for language-guided navigation, existing vision-language models lag far behind visual place recognition (VPR) baselines, even after task adaptation. Unlike general-purpose text-to-image retrieval, place recognition relies on subtle local cues to distinguish visually similar locations. We therefore hypothesize that a primary bottleneck in CMPR is capturing fine-grained correspondences between image regions and text details, which requires higher visual token granularity, strong text representation capacity, and local cross-modal matching. To address this challenge, we propose CrossPlace, a two-stage CMPR framework. Stage 1 performs global retrieval by pairing a jointly aligned DINOv2-B/14 visual backbone with a progressively fine-tuned BGE-Large text encoder, while Stage 2 refines top candidates using a lightweight token-level cross-attention reranker. Through systematic analysis, we isolate the drivers of retrieval accuracy and show that visual token density provides the largest performance improvement, while text encoder capacity and task fine-tuning offer complementary gains. To evaluate robustness under realistic conditions, we also extend CMPR evaluation to city-scale and severe weather and illumination settings. Across all existing and new benchmarks, CrossPlace achieves double-digit Recall@1 improvements over prior cross-modal methods, closes the gap to unimodal text retrieval, and narrows it to unimodal VPR. Code and benchmarks are available at https://github.com/oferidan1/CrossPlace",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "errors": []
+}

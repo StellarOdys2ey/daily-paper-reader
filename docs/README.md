@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-12-01</span>
+      <span class="dpr-home-dashboard-kicker">2026-12-02</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 5 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 3 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
     <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
     <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>1</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>4</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>2</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-12-01 09:41:28 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-12-02 16:01:30 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,9 +69,7 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>今日筛选 5 篇论文、精读 1 篇：C2FT 以“先混淆再对比”的微调思路提升多模态大模型细粒度感知，拿下 9.0 分。</p>
-<p>最值得看的是细粒度视觉理解这条线：C2FT 的对比式微调，以及 MulCLIP 的多级对齐增强长上下文 CLIP，都指向“让模型看得更细”。</p>
-<p>普通读者可先读 C2FT 摘要与方法图，再按需扫 MulCLIP 的对齐设计，其余速读篇目留作领域扩展。</p>
+<p>今日精选 3 篇论文，聚焦多模态视觉语言模型：精读 1 篇、速读 2 篇。最值得关注的是 9.0 分的 TabletVLM，它用带空间定位的视觉语言模型实现楔形文字泥板端到端转录。普通读者可先读这篇精读，再按需了解多模态持续学习与跨模态地点识别。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -83,9 +81,9 @@
     <strong class="dpr-home-dashboard-count">1 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="C2FT: Enhancing Fine-Grained Perception in MLLMs via Confuse-then-Contrast Fine-Tuning">C2FT: Enhancing Fine-Grained Perception in MLLMs via Confuse-then-Contrast Fine-Tuning</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="TabletVLM: End-to-End Cuneiform Tablet Transcription with a Spatially Grounded Vision Language Model">TabletVLM: End-to-End Cuneiform Tablet Transcription with a Spatially Grounded Vision Language Model</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">fgvr-mllm <strong>1</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">oracle-bones <strong>1</strong></span></div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-skim-card">
   <div class="dpr-home-dashboard-header">
@@ -93,12 +91,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">速读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">4 篇</strong>
+    <strong class="dpr-home-dashboard-count">2 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="MulCLIP: A Multi-level Alignment Framework for Enhancing Fine-grained Long-context CLIP">MulCLIP: A Multi-level Alignment Framework for Enhancing Fine-grained Long-context CLIP</span></li><li><span class="dpr-home-dashboard-paper-title" title="From Signs to Sequences: Compositional Synthesis for Cuneiform Recognition Across Periods and Collections">From Signs to Sequences: Compositional Synthesis for Cuneiform Recognition Across Periods and Collections</span></li><li><span class="dpr-home-dashboard-paper-title" title="HyperGPT: Toward Hyperspectral Image Understanding via Multimodal Large Language Models">HyperGPT: Toward Hyperspectral Image Understanding via Multimodal Large Language Models</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="SEARS: Semantic Expert Allocation with Retention-guided Synthesis for Multimodal Continual Instruction Tuning">SEARS: Semantic Expert Allocation with Retention-guided Synthesis for Multimodal Continual Instruction Tuning</span></li><li><span class="dpr-home-dashboard-paper-title" title="Towards Closing the Performance Gap in Cross-Modal Place Recognition">Towards Closing the Performance Gap in Cross-Modal Place Recognition</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">fgvr-mllm <strong>2</strong></span><span class="dpr-home-dashboard-tag">oracle-bones <strong>2</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">fgvr-mllm <strong>2</strong></span></div>
 </section>
 </div>
 

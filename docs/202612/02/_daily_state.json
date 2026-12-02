@@ -1,0 +1,57 @@
+{
+  "date": "20261202",
+  "date_label": "",
+  "generated_at": "2026-12-02 16:01:30 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2611.35339v1",
+      "route": "202612/02/2611.35339v1-tabletvlm-end-to-end-cuneiform-tablet-transcription-with-a-spatially-grounded-vision-language-model",
+      "title": "TabletVLM: End-to-End Cuneiform Tablet Transcription with a Spatially Grounded Vision Language Model",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "oracle-bones"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "面向古楔形文字转录的视觉语言模型",
+      "first_seen_at": "2026-12-02 16:01:30 UTC",
+      "updated_at": "2026-12-02 16:01:30 UTC"
+    },
+    {
+      "paper_id": "2611.36074v1",
+      "route": "202612/02/2611.36074v1-sears-semantic-expert-allocation-with-retention-guided-synthesis-for-multimodal-continual-instruction-tuning",
+      "title": "SEARS: Semantic Expert Allocation with Retention-guided Synthesis for Multimodal Continual Instruction Tuning",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "fgvr-mllm"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向多模态大模型的多模态持续视觉指令微调",
+      "first_seen_at": "2026-12-02 16:01:30 UTC",
+      "updated_at": "2026-12-02 16:01:30 UTC"
+    },
+    {
+      "paper_id": "2611.34877v1",
+      "route": "202612/02/2611.34877v1-towards-closing-the-performance-gap-in-cross-modal-place-recognition",
+      "title": "Towards Closing the Performance Gap in Cross-Modal Place Recognition",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "fgvr-mllm"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "图像区域与文本细节的细粒度局部跨模态匹配",
+      "first_seen_at": "2026-12-02 16:01:30 UTC",
+      "updated_at": "2026-12-02 16:01:30 UTC"
+    }
+  ]
+}
