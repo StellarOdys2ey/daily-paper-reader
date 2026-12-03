@@ -1,0 +1,109 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-03T20:54:19.347916+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 2,
+    "deep_divecandidates": 1,
+    "deep_cap": 7,
+    "deep_selected": 1,
+    "quick_candidates": 1,
+    "quick_skim_target": 12,
+    "quick_selected": 1
+  },
+  "deep_dive": [
+    {
+      "id": "2612.01735v2",
+      "source": "arxiv",
+      "title": "Explainable Oracle Bone Script Recognition via Multimodal Pictographic Reasoning",
+      "abstract": "We study explainable oracle bone script (OBS) recognition: identifying ancient Chinese characters and explaining how glyph shapes depict real-world objects or concepts. We introduce OracleVis, a human-validated multimodal dataset that connects oracle bone glyph images, real-world reference images, and pictographic explanations. We develop OBS-VM, a vision-language model based on Qwen2-VL-7B and fine-tuned in two stages for domain and multimodal adaptation. On the paper's oracle bone glyph benchmark, OBS-VM reaches 23.0% top-1 recognition accuracy versus 17.0% for GPT-4o, a gain of 6.0 percentage points (35.3% relative). Human raters score its pictographic explanations at 3.79 out of 5 versus 3.58 for GPT-4o. In a controlled study with 24 non-experts, participants using the interactive model improve their understanding scores by 5.5 points versus 1.7 points for participants using static resources. These results illustrate how pictographic reasoning can support ancient script interpretation and cultural heritage education.",
+      "authors": [
+        "Yin Wu",
+        "Zhengxuan Zhang",
+        "Jiayu Chen",
+        "Chang Xu",
+        "Yuyu Luo",
+        "Nan Tang",
+        "Hui Xiong"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ],
+      "published": "2026-12-01T13:02:19+00:00",
+      "link": "https://arxiv.org/pdf/2612.01735v2",
+      "tags": [
+        "keyword:oracle-bones",
+        "query:fgvr-mllm",
+        "query:oracle-bones"
+      ],
+      "llm_score": 10.0,
+      "llm_evidence_en": "Multimodal VLM for oracle bone script recognition and pictographic explanation",
+      "llm_evidence_cn": "用多模态视觉语言模型识别甲骨文并解释象形含义",
+      "llm_evidence": "用多模态视觉语言模型识别甲骨文并解释象形含义",
+      "canonical_evidence": "用多模态视觉语言模型识别甲骨文并解释象形含义",
+      "llm_tldr_en": "Introduces OracleVis, a multimodal dataset linking oracle bone glyphs, reference images and pictographic explanations, and OBS-VM, a fine-tuned Qwen2-VL model boosting top-1 recognition to 23.0% and yielding more faithful explanations than GPT-4o.",
+      "llm_tldr_cn": "该文研究可解释的甲骨文识别问题，既要识别古文字类别，又要解释字形如何描摹实物。作者构建了连接甲骨字形图像、实物参考图与象形解释的多模态数据集OracleVis，并基于Qwen2-VL-7B分两阶段微调出OBS-VM模型。在自建基准上其Top-1识别准确率达23.0%，较GPT-4o提升6个百分点，象形解释人工评分3.79分也优于GPT-4o的3.58分。该工作为甲骨文释读提供了可解释的多模态范式。",
+      "llm_tldr": "该文研究可解释的甲骨文识别问题，既要识别古文字类别，又要解释字形如何描摹实物。作者构建了连接甲骨字形图像、实物参考图与象形解释的多模态数据集OracleVis，并基于Qwen2-VL-7B分两阶段微调出OBS-VM模型。在自建基准上其Top-1识别准确率达23.0%，较GPT-4o提升6个百分点，象形解释人工评分3.79分也优于GPT-4o的3.58分。该工作为甲骨文释读提供了可解释的多模态范式。",
+      "llm_title_zh": "基于多模态象形推理的可解释甲骨文识别",
+      "llm_motivation_cn": "甲骨文识别缺乏可解释性，需要同时识别古文字并解释字形如何象形表意。",
+      "llm_method_cn": "构建OracleVis多模态数据集，并基于Qwen2-VL-7B分两阶段微调出OBS-VM视觉语言模型。",
+      "llm_result_cn": "在甲骨字形基准上Top-1识别率达23.0%，超GPT-4o六个百分点，象形解释人工评分3.79优于3.58。",
+      "llm_conclusion_cn": "为可解释的甲骨文释读提供了数据集与多模态模型范式。",
+      "llm_tags": [
+        "query:oracle-bones"
+      ],
+      "matched_query_tag": "query:oracle-bones",
+      "matched_query_text": "How can multimodal models interpret oracle bone inscriptions and recognize ancient Chinese characters?",
+      "matched_requirement_id": "req-12",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2612.03913v1",
+      "source": "arxiv",
+      "title": "DEAL: Dense Multi-Modal Alignment of Frozen Unimodal Encoders",
+      "abstract": "Self-supervised learning on spatial modalities, such as images and 3D point clouds, produces token features that capture rich spatial structure. However, existing cross-modal alignment methods typically operate on whole inputs, discarding fine-grained spatial information. We propose DEAL, a framework for dense cross-modal alignment that preserves spatial structure while keeping pretrained encoders frozen. DEAL maps tokens from both encoders into a shared space and models their interactions with a transformer, explicitly accounting for the absence of semantic overlap. Trained with dense soft-segmentation supervision, it predicts the degree of overlap between each spatial token and the content described by the other modality. We evaluate DEAL across image, text, and 3D encoders on segmentation, 3D localization, and dense feature quality. Across eight benchmarks, DEAL improves average mIoU from 49.5 to 54.6 over the strongest prior method, while retaining DINOv3's neighborhood purity. Thus, DEAL allows for dense cross-modal alignment and improves localization while preserving spatial structure. Our project page is available at https://ipsitmantri.github.io/deal/",
+      "authors": [
+        "Krishna Sri Ipsit Mantri",
+        "Huyen Vo",
+        "Isabel Valera",
+        "Zorah Lähner"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-02T14:28:56+00:00",
+      "link": "https://arxiv.org/pdf/2612.03913v1",
+      "tags": [
+        "keyword:fgvr-mllm",
+        "keyword:oracle-bones",
+        "query:fgvr-mllm",
+        "query:oracle-bones"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "dense cross-modal alignment preserving fine-grained spatial information",
+      "llm_evidence_cn": "保留细粒度空间信息的稠密跨模态对齐",
+      "llm_evidence": "保留细粒度空间信息的稠密跨模态对齐",
+      "canonical_evidence": "保留细粒度空间信息的稠密跨模态对齐",
+      "llm_tldr_en": "DEAL performs dense cross-modal alignment between frozen unimodal encoders by mapping tokens into a shared space and modeling their interactions with a transformer under dense soft-segmentation supervision, preserving fine-grained spatial structure that whole-input alignment discards.",
+      "llm_tldr_cn": "针对现有跨模态对齐多在整幅输入层面操作、丢失图像与点云等空间模态细粒度结构的问题，本文提出DEAL框架，在保持预训练编码器冻结的情况下把两模态token映射到共享空间，用Transformer建模交互，并以稠密软分割监督预测每个空间token与另一模态内容的重叠程度。在图像、文本与3D点云等任务上的实验表明，稠密对齐在保留空间结构的同时取得更优性能。该工作为细粒度跨模态理解提供了无需微调编码器的通用对齐方法。",
+      "llm_tldr": "针对现有跨模态对齐多在整幅输入层面操作、丢失图像与点云等空间模态细粒度结构的问题，本文提出DEAL框架，在保持预训练编码器冻结的情况下把两模态token映射到共享空间，用Transformer建模交互，并以稠密软分割监督预测每个空间token与另一模态内容的重叠程度。在图像、文本与3D点云等任务上的实验表明，稠密对齐在保留空间结构的同时取得更优性能。该工作为细粒度跨模态理解提供了无需微调编码器的通用对齐方法。",
+      "llm_title_zh": "DEAL：冻结单模态编码器的稠密多模态对齐",
+      "llm_motivation_cn": "现有跨模态对齐多在整幅输入层面进行，丢弃了图像与点云等空间模态的细粒度空间结构信息。",
+      "llm_method_cn": "提出DEAL，在冻结预训练编码器下将两模态token映射到共享空间并用Transformer建模交互，以稠密软分割监督预测token级重叠程度。",
+      "llm_result_cn": "在图像、文本与3D点云等任务上，稠密对齐在保留空间结构的同时取得优于整体对齐的效果。",
+      "llm_conclusion_cn": "为细粒度跨模态理解提供了一种无需微调编码器的稠密对齐方法。",
+      "llm_tags": [
+        "query:fgvr-mllm"
+      ],
+      "matched_query_tag": "query:fgvr-mllm",
+      "matched_query_text": "Fine grained visual understanding through multimodal alignment and visual instruction tuning.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}

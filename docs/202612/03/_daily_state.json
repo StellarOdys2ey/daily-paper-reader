@@ -1,0 +1,41 @@
+{
+  "date": "20261203",
+  "date_label": "",
+  "generated_at": "2026-12-03 20:55:47 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.01735v2",
+      "route": "202612/03/2612.01735v2-explainable-oracle-bone-script-recognition-via-multimodal-pictographic-reasoning",
+      "title": "Explainable Oracle Bone Script Recognition via Multimodal Pictographic Reasoning",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "oracle-bones"
+        }
+      ],
+      "score": 10.0,
+      "evidence": "用多模态视觉语言模型识别甲骨文并解释象形含义",
+      "first_seen_at": "2026-12-03 20:55:47 UTC",
+      "updated_at": "2026-12-03 20:55:47 UTC"
+    },
+    {
+      "paper_id": "2612.03913v1",
+      "route": "202612/03/2612.03913v1-deal-dense-multi-modal-alignment-of-frozen-unimodal-encoders",
+      "title": "DEAL: Dense Multi-Modal Alignment of Frozen Unimodal Encoders",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "fgvr-mllm"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "保留细粒度空间信息的稠密跨模态对齐",
+      "first_seen_at": "2026-12-03 20:55:47 UTC",
+      "updated_at": "2026-12-03 20:55:47 UTC"
+    }
+  ]
+}

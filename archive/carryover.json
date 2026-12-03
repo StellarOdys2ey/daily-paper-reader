@@ -1,15 +1,15 @@
 {
-  "generated_at": "2026-12-02T16:00:08.441060+00:00",
-  "updated_date": "20261202",
+  "generated_at": "2026-12-03T20:54:19.348765+00:00",
+  "updated_date": "20261203",
   "carryover_days": 9,
   "tag_states": {
     "fgvr-mllm": {
-      "updated_date": "20261202",
+      "updated_date": "20261203",
       "carryover_days": 9,
       "items": []
     },
     "oracle-bones": {
-      "updated_date": "20261202",
+      "updated_date": "20261203",
       "carryover_days": 9,
       "items": []
     }

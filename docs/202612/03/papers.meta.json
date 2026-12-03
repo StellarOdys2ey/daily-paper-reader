@@ -1,0 +1,39 @@
+{
+  "label": "2026-12-03",
+  "date": "2026-12-03",
+  "generated_at": "2026-12-03T20:55:49",
+  "count": 2,
+  "papers": [
+    {
+      "paper_id": "202612/03/2612.01735v2-explainable-oracle-bone-script-recognition-via-multimodal-pictographic-reasoning",
+      "section": "deep",
+      "title_en": "Explainable Oracle Bone Script Recognition via Multimodal Pictographic Reasoning",
+      "authors": "Yin Wu, Zhengxuan Zhang, Jiayu Chen, Chang Xu, Yuyu Luo, Nan Tang, Hui Xiong",
+      "date": "2026-12-01",
+      "pdf": "https://arxiv.org/pdf/2612.01735v2",
+      "score": "10.0",
+      "evidence": "用多模态视觉语言模型识别甲骨文并解释象形含义",
+      "tldr": "该文研究可解释的甲骨文识别问题，既要识别古文字类别，又要解释字形如何描摹实物。作者构建了连接甲骨字形图像、实物参考图与象形解释的多模态数据集OracleVis，并基于Qwen2-VL-7B分两阶段微调出OBS-VM模型。在自建基准上其Top-1识别准确率达23.0%，较GPT-4o提升6个百分点，象形解释人工评分3.79分也优于GPT-4o的3.58分。该工作为甲骨文释读提供了可解释的多模态范式。",
+      "tags": "query:oracle-bones",
+      "abstract_en": "We study explainable oracle bone script (OBS) recognition: identifying ancient Chinese characters and explaining how glyph shapes depict real-world objects or concepts. We introduce OracleVis, a human-validated multimodal dataset that connects oracle bone glyph images, real-world reference images, and pictographic explanations. We develop OBS-VM, a vision-language model based on Qwen2-VL-7B and fine-tuned in two stages for domain and multimodal adaptation. On the paper's oracle bone glyph benchmark, OBS-VM reaches 23.0% top-1 recognition accuracy versus 17.0% for GPT-4o, a gain of 6.0 percentage points (35.3% relative). Human raters score its pictographic explanations at 3.79 out of 5 versus 3.58 for GPT-4o. In a controlled study with 24 non-experts, participants using the interactive model improve their understanding scores by 5.5 points versus 1.7 points for participants using static resources. These results illustrate how pictographic reasoning can support ancient script interpretation and cultural heritage education.",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "paper_id": "202612/03/2612.03913v1-deal-dense-multi-modal-alignment-of-frozen-unimodal-encoders",
+      "section": "quick",
+      "title_en": "DEAL: Dense Multi-Modal Alignment of Frozen Unimodal Encoders",
+      "authors": "Krishna Sri Ipsit Mantri, Huyen Vo, Isabel Valera, Zorah Lähner",
+      "date": "2026-12-02",
+      "pdf": "https://arxiv.org/pdf/2612.03913v1",
+      "score": "6.0",
+      "evidence": "保留细粒度空间信息的稠密跨模态对齐",
+      "tldr": "针对现有跨模态对齐多在整幅输入层面操作、丢失图像与点云等空间模态细粒度结构的问题，本文提出DEAL框架，在保持预训练编码器冻结的情况下把两模态token映射到共享空间，用Transformer建模交互，并以稠密软分割监督预测每个空间token与另一模态内容的重叠程度。在图像、文本与3D点云等任务上的实验表明，稠密对齐在保留空间结构的同时取得更优性能。该工作为细粒度跨模态理解提供了无需微调编码器的通用对齐方法。",
+      "tags": "query:fgvr-mllm",
+      "abstract_en": "Self-supervised learning on spatial modalities, such as images and 3D point clouds, produces token features that capture rich spatial structure. However, existing cross-modal alignment methods typically operate on whole inputs, discarding fine-grained spatial information. We propose DEAL, a framework for dense cross-modal alignment that preserves spatial structure while keeping pretrained encoders frozen. DEAL maps tokens from both encoders into a shared space and models their interactions with a transformer, explicitly accounting for the absence of semantic overlap. Trained with dense soft-segmentation supervision, it predicts the degree of overlap between each spatial token and the content described by the other modality. We evaluate DEAL across image, text, and 3D encoders on segmentation, 3D localization, and dense feature quality. Across eight benchmarks, DEAL improves average mIoU from 49.5 to 54.6 over the strongest prior method, while retaining DINOv3's neighborhood purity. Thus, DEAL allows for dense cross-modal alignment and improves localization while preserving spatial structure. Our project page is available at https://ipsitmantri.github.io/deal/",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "errors": []
+}

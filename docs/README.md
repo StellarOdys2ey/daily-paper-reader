@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-12-02</span>
+      <span class="dpr-home-dashboard-kicker">2026-12-03</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 3 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 2 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
     <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
     <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>1</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>2</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>1</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-12-02 16:01:30 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-12-03 20:55:47 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,7 +69,9 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>今日精选 3 篇论文，聚焦多模态视觉语言模型：精读 1 篇、速读 2 篇。最值得关注的是 9.0 分的 TabletVLM，它用带空间定位的视觉语言模型实现楔形文字泥板端到端转录。普通读者可先读这篇精读，再按需了解多模态持续学习与跨模态地点识别。</p>
+<p>今日筛读2篇论文：1篇精读、1篇速读，重点聚焦多模态可解释识别与对齐。</p>
+<p>最值得看的是满分精读《Explainable Oracle Bone Script Recognition via Multimodal Pictographic Reasoning》，它把多模态象形推理用于甲骨文可解释识别；速读的DEAL则关注冻结单模态编码器的稠密多模态对齐。</p>
+<p>普通读者可优先读精读篇的摘要与图示，理解“象形线索+多模态推理”如何提升可解释性，再把DEAL当作多模态对齐背景速览。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -81,7 +83,7 @@
     <strong class="dpr-home-dashboard-count">1 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="TabletVLM: End-to-End Cuneiform Tablet Transcription with a Spatially Grounded Vision Language Model">TabletVLM: End-to-End Cuneiform Tablet Transcription with a Spatially Grounded Vision Language Model</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Explainable Oracle Bone Script Recognition via Multimodal Pictographic Reasoning">Explainable Oracle Bone Script Recognition via Multimodal Pictographic Reasoning</span></li></ul>
   </div>
   <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">oracle-bones <strong>1</strong></span></div>
 </section>
@@ -91,12 +93,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">速读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">2 篇</strong>
+    <strong class="dpr-home-dashboard-count">1 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="SEARS: Semantic Expert Allocation with Retention-guided Synthesis for Multimodal Continual Instruction Tuning">SEARS: Semantic Expert Allocation with Retention-guided Synthesis for Multimodal Continual Instruction Tuning</span></li><li><span class="dpr-home-dashboard-paper-title" title="Towards Closing the Performance Gap in Cross-Modal Place Recognition">Towards Closing the Performance Gap in Cross-Modal Place Recognition</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="DEAL: Dense Multi-Modal Alignment of Frozen Unimodal Encoders">DEAL: Dense Multi-Modal Alignment of Frozen Unimodal Encoders</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">fgvr-mllm <strong>2</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">fgvr-mllm <strong>1</strong></span></div>
 </section>
 </div>
 
